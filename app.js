@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const $ = (s, root=document) => root.querySelector(s);
-  const state = {token:sessionStorage.getItem('nova_token')||'',user:null,data:null,account:null,view:'store',authMode:'login',resetIdentifier:'',category:'ทั้งหมด',query:'',sort:'popular',modal:null,cartOpen:false,wishlist:[],selectedProduct:null,editProduct:null,productImage:'',orders:[],adminTab:'dashboard',adminData:null,chatThreadId:'',forceShopId:'',vendorTab:'overview',busy:false};
+  const state = {token:sessionStorage.getItem('nova_token')||'',user:null,data:null,account:null,view:'store',authMode:'login',resetIdentifier:'',category:'ทั้งหมด',query:'',sort:'popular',modal:null,cartOpen:false,wishlist:[],selectedProduct:null,editProduct:null,productImage:'',orders:[],adminTab:'dashboard',adminData:null,adminDataByTab:{},chatThreadId:'',forceShopId:'',vendorTab:'overview',busy:false};
   const categoryIcons={'ทั้งหมด':'🛍️','อิเล็กทรอนิกส์':'💻','แฟชั่น':'👕','บ้านและเครื่องใช้ไฟฟ้า':'🏠','สุขภาพและความงาม':'🧴','อาหารและเครื่องดื่ม':'🍱','แม่และเด็ก':'🧸','กีฬาและกิจกรรม':'⚽','ยานยนต์และอุปกรณ์':'🚗','สัตว์เลี้ยง':'🐾','เครื่องเขียนและสำนักงาน':'✏️','สินค้าเกษตร':'🌱','อื่น ๆ':'📦'};
   const fmt=n=>new Intl.NumberFormat('th-TH',{maximumFractionDigits:2}).format(Number(n)||0);
   const cash=n=>(state.data?.settings?.currency==='MMK'?'Ks ':state.data?.settings?.currency==='USD'?'$':'฿')+fmt(n);
@@ -13,11 +13,46 @@
   });
   function exportCsv(filename,headers,rows){const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const csv=[headers.map(quote).join(','),...rows.map(r=>headers.map(h=>quote(r[h])).join(','))].join('\r\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url)}
   function toast(message,type='success'){const root=$('#toast-root');root.innerHTML=`<div class="toast">${type==='error'?'⚠':'✓'} ${esc(message)}</div>`;clearTimeout(toast.timer);toast.timer=setTimeout(()=>root.innerHTML='',3300)}
-  function loading(on,text='กำลังบันทึกข้อมูล...'){const root=$('#loading-root');root.innerHTML=on?`<div class="loading"><div class="loading-card"><div class="spinner"></div>${esc(text)}</div></div>`:''}
-  async function run(name,...args){loading(true);try{const result=await call(name,...args);if(!result||!result.ok)throw new Error(result?.message||'ไม่สามารถดำเนินการได้');return result;}finally{loading(false)}}
+  async function run(name,...args){const result=await call(name,...args);if(!result||!result.ok)throw new Error(result?.message||'ไม่สามารถดำเนินการได้');return result;}
   async function refreshPublic(){const r=await run('getAppData',state.token);state.data=r;state.user=r.user||null;return r}
   async function refreshAccount(){if(!state.token){state.account=null;return null}const r=await run('getAccountData',state.token);state.account=r;state.user=r.user||state.user;state.wishlist=r.wishlist||state.wishlist;return r}
-  async function init(){try{const r=await Promise.race([call('getAppData',state.token),new Promise((_,reject)=>setTimeout(()=>reject(new Error('ไม่ได้รับการตอบกลับจาก Google Apps Script ภายใน 45 วินาที กรุณาตรวจสอบ Apps Script > Executions และการอนุญาตสิทธิ์ Google Sheets แล้วลองใหม่')),45000))]);if(!r.ok)throw new Error(r.message);state.data=r;state.user=r.user||null;if(state.user){try{state.account=await call('getAccountData',state.token);if(!state.account.ok)throw new Error(state.account.message);state.wishlist=state.account.wishlist||[];if(state.user?.role==='admin'){state.adminTab='dashboard';await loadAdminModule('dashboard')}}catch(e){state.token='';state.user=null;sessionStorage.removeItem('nova_token')}}render();}catch(err){$('#app').innerHTML=`<div class="wrap" style="padding:60px 0"><div class="panel"><h2>ยังเชื่อมต่อฐานข้อมูลไม่ได้</h2><p class="muted">${esc(err.message)}</p><p class="small">เปิด Apps Script แล้วตรวจสอบว่ารัน setupSystem() และอนุญาตสิทธิ์ Google Sheets / Drive แล้ว</p></div></div>`}}
+  async function init(){
+    try{
+      const r=await Promise.race([
+        call('getAppData',state.token),
+        new Promise((_,reject)=>setTimeout(()=>reject(new Error('ไม่ได้รับการตอบกลับจาก Google Apps Script ภายใน 45 วินาที กรุณาตรวจสอบ Apps Script > Executions และการอนุญาตสิทธิ์ Google Sheets แล้วลองใหม่')),45000))
+      ]);
+      if(!r.ok)throw new Error(r.message);
+      state.data=r;
+      state.user=r.user||null;
+      if(state.user){
+        try{
+          state.account=await call('getAccountData',state.token);
+          if(!state.account.ok)throw new Error(state.account.message);
+          state.wishlist=state.account.wishlist||[];
+          if(state.user.role==='admin'){
+            state.adminTab='dashboard';
+            state.adminData=state.adminDataByTab.dashboard||{};
+          }
+          state.view=state.user.role==='admin'?'admin':state.user.role==='vendor'?'vendor':'store';
+        }catch(e){
+          state.token='';
+          state.user=null;
+          state.account=null;
+          state.view='store';
+          sessionStorage.removeItem('nova_token');
+        }
+      }
+      render();
+      if(state.user?.role==='admin'){
+        loadAdminModule('dashboard')
+          .then(()=>{if(state.view==='admin'&&state.adminTab==='dashboard')render()})
+          .catch(err=>toast(err.message||'โหลดแดชบอร์ดไม่สำเร็จ','error'));
+      }
+    }catch(err){
+      $('#app').innerHTML=`<div class="wrap" style="padding:60px 0"><div class="panel"><h2>ยังเชื่อมต่อฐานข้อมูลไม่ได้</h2><p class="muted">${esc(err.message)}</p><p class="small">เปิด Apps Script แล้วตรวจสอบว่ารัน setupSystem() และอนุญาตสิทธิ์ Google Sheets / Drive แล้ว</p></div></div>`;
+    }
+  }
   function nav(){return `<header class="topbar"><div class="wrap top-inner"><button class="brand" data-view="store" style="border:0;background:none;padding:0">NOVA<span>SHOP</span></button><div class="tagline">ช้อปปิ้งครบ จบในที่เดียว</div><div class="search-wrap"><input id="search-box" class="field" placeholder="ค้นหาสินค้า แบรนด์ หรือร้านค้า..." value="${esc(state.query)}"><button class="search-symbol" type="button" data-action="search-submit">ค้นหา</button></div><div class="header-actions"><button class="btn" data-action="cart">🛒 <span class="hide-mobile">ตะกร้า</span> <b id="cart-count" style="color:var(--primary)">${cartCount()}</b></button>${state.user?`<button class="btn hide-mobile" data-action="account">♙ ${esc(state.user.name.split(' ')[0])}</button><button class="btn hide-mobile" data-action="logout">ออกจากระบบ</button>`:`<button class="btn" data-action="auth">เข้าสู่ระบบ</button>`}</div></div></header><div class="main-nav"><div class="wrap nav-inner"><button class="nav-link ${state.view==='store'?'active':''}" data-view="store">หน้าร้านค้า</button>${state.user?.role==='vendor'?`<button class="nav-link ${state.view==='vendor'?'active':''}" data-view="vendor">🏪 ร้านค้าของฉัน</button>`:''}${state.user?.role==='admin'?`<button class="nav-link ${state.view==='admin'?'active':''}" data-view="admin">⚙ เจ้าของระบบ</button>`:''}${state.user?`<button class="nav-link ${state.view==='account'?'active':''}" data-view="account">บัญชีของฉัน</button><button class="nav-link mobile-only" data-action="logout">ออกจากระบบ</button>`:''}<span class="nav-spacer"></span><span class="small muted desktop-only">Marketplace · ${esc(state.data?.settings?.platform_name||'NOVA SHOP')}</span></div></div>`}
   function cartCount(){return (state.account?.cart||[]).reduce((s,x)=>s+Number(x.quantity),0)}
   function authPage(){
@@ -31,7 +66,6 @@
     if(mode==='login'){
       form=`<form id="auth-form" data-mode="login">
         <div class="form-group"><label class="field-label">ชื่อผู้ใช้หรืออีเมล</label><input class="field" name="identifier" autocomplete="username" required placeholder="กรอก Username หรือ Email"></div>
-        <div class="form-group"><label class="field-label">บทบาทผู้ใช้งาน</label><select class="field auth-role" name="role" required><option value="customer">🛍️ ลูกค้า</option><option value="vendor">🏪 ร้านค้าผู้ขาย</option><option value="admin">🛡️ เจ้าของระบบ</option></select><div class="auth-error-hint">ระบบจะเปิดเมนูตามสิทธิ์ของบัญชีที่เลือก</div></div>
         <div class="form-group"><label class="field-label">รหัสผ่าน</label><input class="field" type="password" name="password" autocomplete="current-password" required placeholder="กรอกรหัสผ่าน"></div>
         <div class="auth-links"><span style="color:#888">เข้าสู่ระบบด้วย Username หรือ Email</span><button type="button" class="auth-link" data-auth-mode="forgot">ลืมรหัสผ่าน?</button></div>
         <button class="btn primary block" type="submit">เข้าสู่ระบบ</button>
@@ -78,7 +112,7 @@
   ];
   const adminTabs=adminGroups.flatMap(g=>g.items.map(x=>({id:x[0],icon:x[1],label:x[2]})));
   const adminTitle=id=>adminTabs.find(x=>x.id===id)?.label||'แดชบอร์ด';
-  async function loadAdminModule(id=state.adminTab){const r=await run('getAdminModuleData',state.token,id);state.adminData=r.data||{};}
+  async function loadAdminModule(id=state.adminTab){const r=await run('getAdminModuleData',state.token,id);state.adminDataByTab[id]=r.data||{};if(state.adminTab===id)state.adminData=state.adminDataByTab[id];return state.adminDataByTab[id];}
   function adminSide(){return `<aside class="side-menu admin-side-menu">${adminGroups.map(g=>`<div class="admin-nav-group"><div class="admin-nav-label">${g.label}</div>${g.items.map(x=>`<button class="side-btn ${state.adminTab===x[0]?'active':''}" data-admin-tab="${x[0]}"><span class="side-icon">${x[1]}</span><span>${x[2]}</span></button>`).join('')}</div>`).join('')}</aside>`}
   function adminPanel(title,sub,body,action=''){return `<section class="table-panel"><div class="table-top"><div><b>${title}</b><div class="panel-sub">${sub||''}</div></div>${action}</div>${body}</section>`}
   function adminDate(v){if(!v)return '-';const d=new Date(v);return isNaN(d)?esc(v):d.toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'})}
@@ -137,7 +171,24 @@
   function checkoutModal(){const cart=state.account?.cart||[];const sum=cart.reduce((s,x)=>s+x.product.price*x.quantity,0);openModal(`<div class="modal-head"><div><h2>ยืนยันคำสั่งซื้อ</h2><div class="small muted" style="margin-top:4px">กรอกข้อมูลสำหรับจัดส่งสินค้า</div></div><button class="close-btn" data-action="close-modal">×</button></div><div class="modal-body"><form id="checkout-form"><div class="form-group"><label class="field-label">ชื่อผู้รับ *</label><input class="field" name="name" required value="${esc(state.user?.name||'')}"></div><div class="form-group"><label class="field-label">เบอร์โทรศัพท์ *</label><input class="field" name="phone" required value="${esc(state.user?.phone||'')}"></div><div class="form-group"><label class="field-label">ที่อยู่จัดส่ง *</label><textarea class="field" name="address" rows="3" required></textarea></div><div class="form-group"><label class="field-label">วิธีชำระเงิน</label><select class="field" name="paymentMethod"><option value="cod">เก็บเงินปลายทาง</option><option value="bank_transfer">โอนเงินผ่านธนาคาร (รอตรวจสอบ)</option></select></div><div class="form-group"><label class="field-label">คูปองส่วนลด (ถ้ามี)</label><input class="field" name="couponCode" maxlength="40" placeholder="กรอกรหัสคูปอง"></div><div class="form-group"><label class="field-label">หมายเหตุถึงร้านค้า</label><textarea class="field" name="note" rows="2"></textarea></div><div class="notice">คำสั่งซื้อจากหลายร้านค้าจะแยกเป็นออเดอร์ของแต่ละร้านโดยอัตโนมัติ</div><div style="display:flex;justify-content:space-between;margin:15px 0;font-size:14px"><b>ยอดรวมสินค้า (ยังไม่รวมค่าจัดส่ง)</b><b style="color:var(--primary)">${cash(sum)}</b></div><button class="btn primary block" type="submit">ยืนยันคำสั่งซื้อ</button></form></div>`)}
   function passwordModal(){openModal(`<div class="modal-head"><h2>เปลี่ยนรหัสผ่าน</h2><button class="close-btn" data-action="close-modal">×</button></div><div class="modal-body"><form id="password-form"><div class="form-group"><label class="field-label">รหัสผ่านปัจจุบัน</label><input class="field" type="password" name="currentPassword" required autocomplete="current-password"></div><div class="form-group"><label class="field-label">รหัสผ่านใหม่ (อย่างน้อย 10 ตัวอักษร)</label><input class="field" type="password" name="newPassword" minlength="10" required autocomplete="new-password"></div><button class="btn primary block">บันทึกรหัสผ่านใหม่</button></form></div>`)}
   function orderUpdateModal(orderId){const o=(state.account?.orders||[]).concat(state.adminData?.orders||state.adminData?.recentOrders||[]).find(x=>x.orderId===orderId);if(!o)return;openModal(`<div class="modal-head"><h2>อัปเดตคำสั่งซื้อ</h2><button class="close-btn" data-action="close-modal">×</button></div><div class="modal-body"><p class="small muted">${esc(o.orderId)} · ${cash(o.total)}</p><form id="order-update-form"><input type="hidden" name="orderId" value="${esc(o.orderId)}"><div class="form-group"><label class="field-label">สถานะคำสั่งซื้อ</label><select class="field" name="status">${[['new','รอดำเนินการ'],['confirmed','ยืนยันแล้ว'],['packing','กำลังเตรียมสินค้า'],['shipped','จัดส่งแล้ว'],['completed','สำเร็จ'],['cancelled','ยกเลิก']].map(x=>`<option value="${x[0]}" ${o.status===x[0]?'selected':''}>${x[1]}</option>`).join('')}</select></div><div class="form-group"><label class="field-label">เลขพัสดุ</label><input class="field" name="tracking" value="${esc(o.trackingNumber||'')}"></div><button class="btn primary block">บันทึกสถานะ</button></form></div>`)}
-  async function afterAuth(token){state.token=token;sessionStorage.setItem('nova_token',token);await refreshPublic();await refreshAccount();state.view=state.user.role==='admin'?'admin':state.user.role==='vendor'?'vendor':'store';if(state.user.role==='admin'){state.adminTab='dashboard';await loadAdminModule('dashboard')}state.modal=null;render()}
+  async function afterAuth(token){
+    state.token=token;
+    sessionStorage.setItem('nova_token',token);
+    await refreshPublic();
+    await refreshAccount();
+    state.view=state.user.role==='admin'?'admin':state.user.role==='vendor'?'vendor':'store';
+    if(state.user.role==='admin'){
+      state.adminTab='dashboard';
+      state.adminData=state.adminDataByTab.dashboard||{};
+    }
+    state.modal=null;
+    render();
+    if(state.user.role==='admin'){
+      loadAdminModule('dashboard')
+        .then(()=>{if(state.view==='admin'&&state.adminTab==='dashboard')render()})
+        .catch(err=>toast(err.message||'โหลดแดชบอร์ดไม่สำเร็จ','error'));
+    }
+  }
 
   document.addEventListener('click',async e=>{
     const b=e.target.closest('[data-action],[data-view],[data-category],[data-auth-mode],[data-admin-tab],[data-vendor-tab]');if(!b)return;
@@ -145,7 +196,7 @@
       if(b.dataset.view){state.view=b.dataset.view;state.cartOpen=false;render();return}
       if(b.dataset.category){state.category=b.dataset.category;render();return}
       if(b.dataset.authMode){state.authMode=b.dataset.authMode;state.view='auth';render();return}
-      if(b.dataset.adminTab){state.adminTab=b.dataset.adminTab;state.chatThreadId='';await loadAdminModule(state.adminTab);render();return}
+      if(b.dataset.adminTab){const tab=b.dataset.adminTab;state.adminTab=tab;state.chatThreadId='';state.adminData=state.adminDataByTab[tab]||{};render();loadAdminModule(tab).then(()=>{if(state.view==='admin'&&state.adminTab===tab)render()}).catch(err=>toast(err.message||'โหลดข้อมูลไม่สำเร็จ','error'));return}
       if(b.dataset.vendorTab){state.vendorTab=b.dataset.vendorTab;render();return}
       const a=b.dataset.action,id=b.dataset.id;
       if(a==='auth'){state.authMode='login';state.view='auth';render();return}
@@ -155,7 +206,7 @@
       if(a==='overlay-close'&&e.target===b){closeModal();return}
       if(a==='cart'){if(!state.user){authModal('login');toast('เข้าสู่ระบบลูกค้าก่อนใช้งานตะกร้า','error');return}if(state.user.role!=='customer'){toast('ตะกร้าสินค้าใช้งานได้ด้วยบัญชีลูกค้าเท่านั้น','error');return}await refreshAccount();renderCart();return}
       if(a==='close-cart'||a==='cart-overlay-close'){state.cartOpen=false;$('#modal-root').innerHTML='';return}
-      if(a==='account'){state.view='account';await refreshAccount();render();return}
+      if(a==='account'){state.view='account';render();refreshAccount().then(()=>{if(state.view==='account')render()}).catch(err=>toast(err.message||'โหลดบัญชีไม่สำเร็จ','error'));return}
       if(a==='change-password'){passwordModal();return}
       if(a==='logout'){await run('logoutUser',state.token);state.token='';state.user=null;state.account=null;state.data.user=null;sessionStorage.removeItem('nova_token');state.view='store';render();toast('ออกจากระบบแล้ว');return}
       if(a==='browse'){document.getElementById('products-section')?.scrollIntoView({behavior:'smooth'});return}
