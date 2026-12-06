@@ -144,6 +144,28 @@ function connectExistingStorage(spreadsheetId, driveFolderId) {
   return 'เชื่อมต่อฐานข้อมูลและโฟลเดอร์รูปภาพเรียบร้อย';
 }
 
+/**
+ * Run this from the Apps Script editor to verify that the Sheets backend is reachable.
+ * This bypasses the HTML/OAuth iframe and writes a safe summary to the execution log.
+ */
+function testNOVAConnection() {
+  const result = getAppData('');
+  if (!result || result.ok !== true) {
+    const message = result && result.message ? result.message : 'ไม่สามารถอ่านข้อมูล NOVA SHOP ได้';
+    Logger.log('NOVA CONNECTION FAILED: ' + message);
+    throw new Error(message);
+  }
+  const report = {
+    connected: true,
+    categories: (result.categories || []).length,
+    products: (result.products || []).length,
+    shops: (result.shops || []).length,
+    checkedAt: now_()
+  };
+  Logger.log('NOVA CONNECTION OK: ' + JSON.stringify(report));
+  return report;
+}
+
 function getAppData(token) {
   try {
     const ss = db_();
