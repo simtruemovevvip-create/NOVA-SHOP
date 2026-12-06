@@ -226,12 +226,11 @@ function loginUser(form) {
     const ss = db_();
     const identifier = clean_(form && (form.identifier || form.username || form.email),160).toLowerCase();
     const password = String((form && form.password) || '');
-    const requestedRole = String((form && form.role) || '').toLowerCase();
     if (!identifier || !password) throw new Error('กรุณากรอกชื่อผู้ใช้และรหัสผ่าน');
-    if (requestedRole && !['admin','vendor','customer'].includes(requestedRole)) throw new Error('กรุณาเลือกบทบาทให้ถูกต้อง');
+    // Resolve permissions from the matched account record; never trust a role submitted by the login form.
     const user = records_(ss,'Users').find(u => String(u.username || '').toLowerCase() === identifier || String(u.email || '').toLowerCase() === identifier);
-    if (!user || user.status !== 'active' || (requestedRole && user.role !== requestedRole) || passwordHash_(password,user.salt) !== user.password_hash) {
-      throw new Error('ชื่อผู้ใช้ รหัสผ่าน หรือบทบาทไม่ถูกต้อง หรือบัญชีถูกระงับ');
+    if (!user || user.status !== 'active' || passwordHash_(password,user.salt) !== user.password_hash) {
+      throw new Error('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง หรือบัญชีถูกระงับ');
     }
     const token = createSession_(ss,user.user_id);
     logActivity_(ss,user.user_id,user.role,'LOGIN',{identifier,role:user.role});
