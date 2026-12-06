@@ -206,6 +206,6 @@
   <div id="modal-root"></div>
   <div id="toast-root"></div>
   <div id="loading-root"></div>
-<script src="https://cdn.jsdelivr.net/gh/simtruemovevvip-create/NOVA-SHOP@d8f0ffaee8607f135620cc882197825383a92177/app.js" onerror="document.getElementById('app').textContent='โหลด JavaScript ของ NOVA SHOP ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วรีเฟรชหน้า'"></script>
+<script src="https://cdn.jsdelivr.net/gh/simtruemovevvip-create/NOVA-SHOP@7d12a750bfc12cb2e812aa885949b7bac0ebda7e/app.js" onerror="document.getElementById('app').textContent='โหลด JavaScript ของ NOVA SHOP ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วรีเฟรชหน้า'"></script>
 </body>
 </html>
