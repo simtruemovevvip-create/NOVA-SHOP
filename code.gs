@@ -20,8 +20,8 @@ const FOLDER_ID = '';
 
 const APP_CONFIG = {
   NAME: 'NOVA SHOP',
-  APP_VERSION: '1.3.45.1',
-  VERSION: '1.3.45', // Optimistic UI, instant cart/chat state synchronization and top-right toast feedback.
+  APP_VERSION: '1.4.0',
+  VERSION: '1.4.0', // Optimistic UI, instant cart/chat state synchronization and top-right toast feedback.
   SESSION_HOURS: 24,
   MAX_IMAGE_BYTES: 3 * 1024 * 1024,
   DEFAULT_COMMISSION: 5,
@@ -57,7 +57,8 @@ const TABLES = {
   Subscribers: ['subscriber_id','email','status','source','created_at','updated_at'],
   Backups: ['backup_id','file_id','file_name','size_bytes','created_at','created_by','status'],
   AccountPreferences: ['preference_id','user_id','role','display_name','phone','avatar_url','position_label','chat_available','sound_notifications','primary_address','bank_name','bank_account_name','bank_account_number','updated_at'],
-  WebhookEvents: ['event_id','event_name','payload_json','received_at','source']
+  WebhookEvents: ['event_id','event_name','payload_json','received_at','source'],
+  TenantConnections: ['connection_id','tenant_type','tenant_id','shop_id','spreadsheet_id','api_key_hash','api_key_last4','status','created_at','updated_at']
 };
 
 const DEFAULT_CATEGORIES = [
@@ -103,23 +104,55 @@ function doGet(e) {
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1');
 }
 
-/** Authenticated generic webhook receiver. API keys are stored as hashes and shown only once. */
+/** Authenticated webhook router. Each tenant API key can write only to its assigned spreadsheet. */
 function doPost(e) {
   try {
     const body = JSON.parse(String(e && e.postData && e.postData.contents || '{}'));
     const supplied = String(body.apiKey || '');
-    const expected = PropertiesService.getScriptProperties().getProperty('NOVA_API_KEY_HASH') || '';
-    if (!expected || !supplied || !constantTimeEqual_(tokenHash_(supplied), expected)) {
-      return ContentService.createTextOutput(JSON.stringify({ok:false,message:'Unauthorized'})).setMimeType(ContentService.MimeType.JSON);
+    if (!supplied) return jsonApiResponse_({ok:false,message:'Unauthorized'});
+    const suppliedHash = tokenHash_(supplied);
+    const master = db_();
+    const props = PropertiesService.getScriptProperties();
+    const adminHash = props.getProperty('NOVA_API_KEY_HASH') || props.getProperty('NOVA_API_KEY_A_HASH') || '';
+    let target = null, source = '', tenantType = '', tenantId = '';
+
+    if (adminHash && constantTimeEqual_(suppliedHash, adminHash)) {
+      target = master; source = 'admin'; tenantType = 'admin'; tenantId = 'ADMIN';
+    } else {
+      const connection = records_(master,'TenantConnections').find(row =>
+        row.status === 'active' && row.api_key_hash &&
+        constantTimeEqual_(suppliedHash, String(row.api_key_hash))
+      );
+      if (connection) {
+        tenantType = String(connection.tenant_type || '');
+        tenantId = String(connection.tenant_id || '');
+        target = SpreadsheetApp.openById(normalizeGoogleId_(connection.spreadsheet_id,'tenant spreadsheet'));
+        source = tenantType + ':' + tenantId;
+        ensureTenantSchema_(target, tenantType);
+      } else {
+        // Backward-compatible routing for legacy API Slots B-D.
+        const legacy = ['B','C','D'].find(letter => {
+          const hash = props.getProperty('NOVA_API_KEY_' + letter + '_HASH') || '';
+          return hash && constantTimeEqual_(suppliedHash, hash);
+        });
+        if (legacy) {
+          const id = apiSpreadsheetId_(legacy);
+          if (id) { target = SpreadsheetApp.openById(id); source = 'legacy-slot-' + legacy; }
+        }
+      }
     }
-    const ss = db_();
+    if (!target) return jsonApiResponse_({ok:false,message:'Unauthorized'});
+
     const eventName = clean_(body.event || 'webhook.received', 100);
     const payload = JSON.stringify(body.data === undefined ? {} : body.data).slice(0, 20000);
-    append_(ss, 'WebhookEvents', {event_id:id_('WHK'),event_name:eventName,payload_json:payload,received_at:now_(),source:'api-key'});
-    return ContentService.createTextOutput(JSON.stringify({ok:true,accepted:true,event:eventName})).setMimeType(ContentService.MimeType.JSON);
+    const eventId = appendApiWebhookEvent_(target, source || 'api', eventName, payload);
+    return jsonApiResponse_({ok:true,accepted:true,event:eventName,eventId,tenantType:tenantType||'legacy',tenantId:tenantId||''});
   } catch (err) {
-    return ContentService.createTextOutput(JSON.stringify({ok:false,message:String(err && err.message || err)})).setMimeType(ContentService.MimeType.JSON);
+    return jsonApiResponse_({ok:false,message:String(err && err.message || err)});
   }
+}
+function jsonApiResponse_(data) {
+  return ContentService.createTextOutput(JSON.stringify(data)).setMimeType(ContentService.MimeType.JSON);
 }
 
 /** Non-mutating diagnostics. Run from the Apps Script editor if the Web App cannot connect. */
@@ -1160,7 +1193,7 @@ function getAdminModuleData(token, module) {
       case 'reviews': data.reviews=records_(ss,'Reviews').sort(descDate_).map(r=>{const p=products.find(x=>x.product_id===r.product_id)||{};const u=users.find(x=>x.user_id===r.customer_id)||{};return Object.assign({},r,{productName:p.name||'',customerName:u.name||''});});break;
       case 'banners': data.banners=records_(ss,'Banners').sort((a,b)=>Number(a.sort_order)-Number(b.sort_order));break;
       case 'reports': data.reports=buildReports_(ss);break;
-      case 'store-settings': data.settings=settingsObject_(ss);data.shop=official?adminShop_(official):null;data.connectionSettings=connectionSettingsObject_();break;
+      case 'store-settings': data.settings=settingsObject_(ss);data.shop=official?adminShop_(official):null;data.shops=shops.filter(s=>String(s.is_official)!=='true').map(adminShop_);data.connectionSettings=connectionSettingsObject_(ss);break;
       case 'roles': data.users=users.slice().sort(descDate_).map(publicUser_);break;
       case 'activity': data.logs=records_(ss,'ActivityLogs').sort(descDate_).slice(0,500).map(x=>Object.assign({},x,{userName:(users.find(u=>u.user_id===x.user_id)||{}).name||'บัญชีที่ไม่พบ'}));break;
       case 'subscribers': data.subscribers=records_(ss,'Subscribers').sort(descDate_);break;
@@ -2018,7 +2051,303 @@ function apiSpreadsheetId_(slot) {
   return raw ? normalizeGoogleId_(raw, 'idsheet' + letter) : '';
 }
 
-function connectionSettingsObject_() {
+
+const TENANT_STORE_TABLES_ = {
+  customer: ['CustomerProfile','CartItems','Orders','OrderItems','Payments','ReturnRequests','Reviews','Wishlists','AccountPreferences','ChatMessages','ChatCRM','WebhookEvents'],
+  vendor: ['VendorProfile','Shops','Products','Orders','OrderItems','InventoryLogs','Payouts','ReturnRequests','Reviews','ChatMessages','ChatNotes','ChatCRM','ChatQuickReplies','WebhookEvents']
+};
+const TENANT_EXTRA_HEADERS_ = {
+  CustomerProfile: ['user_id','username','email','name','phone','status','created_at','updated_at'],
+  VendorProfile: ['user_id','shop_id','username','email','name','status','created_at','updated_at']
+};
+const TENANT_TABLE_KEYS_ = {
+  CustomerProfile:'user_id',VendorProfile:'user_id',Shops:'shop_id',CartItems:'cart_item_id',
+  Orders:'order_id',OrderItems:'order_item_id',Payments:'payment_id',ReturnRequests:'return_id',
+  Reviews:'review_id',Wishlists:'wishlist_id',AccountPreferences:'preference_id',
+  Products:'product_id',InventoryLogs:'log_id',Payouts:'payout_id',ChatMessages:'message_id',
+  ChatNotes:'note_id',ChatCRM:'crm_id',ChatQuickReplies:'quick_reply_id'
+};
+
+function tenantConnection_(ss,type,tenantId) {
+  return records_(ss,'TenantConnections').find(row =>
+    String(row.tenant_type)===String(type) &&
+    String(row.tenant_id)===String(tenantId) &&
+    String(row.status)==='active'
+  ) || null;
+}
+function tenantConnectionsObject_(ss) {
+  const rows=records_(ss,'TenantConnections');
+  const shops=records_(ss,'Shops');
+  const customer=rows.find(x=>x.tenant_type==='customer'&&x.tenant_id==='CUSTOMER'&&x.status==='active')||null;
+  return {
+    customer:customer?{configured:true,spreadsheetId:customer.spreadsheet_id,last4:customer.api_key_last4||'',apiConfigured:!!customer.api_key_hash,status:customer.status}: {configured:false,spreadsheetId:'',last4:'',apiConfigured:false,status:'not-configured'},
+    vendors:rows.filter(x=>x.tenant_type==='vendor').map(x=>{
+      const shop=shops.find(s=>String(s.shop_id)===String(x.shop_id))||{};
+      return {shopId:String(x.shop_id||x.tenant_id),shopName:String(shop.shop_name||'ร้านค้า'),spreadsheetId:String(x.spreadsheet_id||''),last4:String(x.api_key_last4||''),apiConfigured:!!x.api_key_hash,status:String(x.status||'inactive')};
+    })
+  };
+}
+function tenantHeaders_(type,table) {
+  if(table==='WebhookEvents')return ['event_id','event_name','payload_json','received_at','source'];
+  if(TENANT_EXTRA_HEADERS_[table])return TENANT_EXTRA_HEADERS_[table].slice();
+  if(!TENANT_STORE_TABLES_[type]||TENANT_STORE_TABLES_[type].indexOf(table)<0||!TABLES[table])return null;
+  return TABLES[table].slice();
+}
+function ensureTenantSchema_(ss,type) {
+  if(!TENANT_STORE_TABLES_[type])throw new Error('ประเภทฐานข้อมูลแยกไม่ถูกต้อง');
+  TENANT_STORE_TABLES_[type].forEach(table=>{
+    const headers=tenantHeaders_(type,table);
+    let sheet=ss.getSheetByName(table);
+    if(!sheet)sheet=ss.insertSheet(table);
+    if(sheet.getLastRow()===0){
+      sheet.getRange(1,1,1,headers.length).setValues([headers]);
+      sheet.setFrozenRows(1);
+      sheet.getRange(1,1,1,headers.length).setFontWeight('bold').setBackground('#2563eb').setFontColor('#ffffff');
+    }else{
+      const current=sheet.getRange(1,1,1,Math.max(sheet.getLastColumn(),1)).getDisplayValues()[0].map(String);
+      headers.forEach(header=>{if(current.indexOf(header)<0)sheet.getRange(1,sheet.getLastColumn()+1).setValue(header);});
+      sheet.setFrozenRows(1);
+    }
+  });
+}
+function tenantProfileRecord_(user,shop,type) {
+  if(type==='customer')return {user_id:user.user_id,username:user.username||'',email:user.email||'',name:user.name||'',phone:normalizePhone_(user.phone),status:user.status||'',created_at:user.created_at||'',updated_at:user.updated_at||''};
+  return {user_id:user.user_id,shop_id:shop?shop.shop_id:'',username:user.username||'',email:user.email||'',name:user.name||'',status:user.status||'',created_at:user.created_at||'',updated_at:user.updated_at||''};
+}
+function upsertTenantRecord_(target,type,table,record) {
+  const headers=tenantHeaders_(type,table),key=TENANT_TABLE_KEYS_[table];
+  if(!headers||!key||!record||record[key]===undefined)return false;
+  let sheet=target.getSheetByName(table);
+  if(!sheet){ensureTenantSchema_(target,type);sheet=target.getSheetByName(table);}
+  const currentHeaders=sheet.getRange(1,1,1,Math.max(sheet.getLastColumn(),1)).getDisplayValues()[0].map(String);
+  const idCol=currentHeaders.indexOf(key);
+  const values=sheet.getDataRange().getValues();
+  const dataRow=currentHeaders.map(h=>record[h]===undefined?'':(isPhoneColumn_(h)?normalizePhone_(record[h]):record[h]));
+  let rowNumber=0;
+  if(idCol>=0)for(let r=1;r<values.length;r++){if(String(values[r][idCol])===String(record[key])){rowNumber=r+1;break;}}
+  if(rowNumber){
+    currentHeaders.forEach((h,i)=>{if(isPhoneColumn_(h))sheet.getRange(rowNumber,i+1).setNumberFormat('@');});
+    sheet.getRange(rowNumber,1,1,currentHeaders.length).setValues([dataRow]);
+  }else{
+    rowNumber=sheet.getLastRow()+1;
+    currentHeaders.forEach((h,i)=>{if(isPhoneColumn_(h))sheet.getRange(rowNumber,i+1).setNumberFormat('@');});
+    sheet.getRange(rowNumber,1,1,currentHeaders.length).setValues([dataRow]);
+  }
+  return true;
+}
+function deleteTenantRecord_(target,type,table,recordId) {
+  const key=TENANT_TABLE_KEYS_[table],sheet=target.getSheetByName(table);
+  if(!key||!sheet||sheet.getLastRow()<2)return false;
+  const values=sheet.getDataRange().getValues(),headers=values[0].map(String),col=headers.indexOf(key);
+  if(col<0)return false;
+  for(let r=values.length-1;r>=1;r--)if(String(values[r][col])===String(recordId)){sheet.deleteRow(r+1);return true;}
+  return false;
+}
+function vendorShopForRecord_(ss,table,record) {
+  if(record.shop_id)return findBy_(ss,'Shops','shop_id',record.shop_id);
+  if(table==='Shops')return record;
+  if(table==='Products'&&record.product_id){const product=findBy_(ss,'Products','product_id',record.product_id);return product?findBy_(ss,'Shops','shop_id',product.shop_id):null;}
+  return null;
+}
+function tenantRecordTargets_(ss,table,record) {
+  const targets=[];
+  if(!record)return targets;
+  const add=(type,id,tableName,row)=>{if(id&&row)targets.push({type,id,tableName,row});};
+  const orderFor=(orderId)=>findBy_(ss,'Orders','order_id',orderId);
+  if(table==='Users'){
+    const role=String(record.role||'');
+    if(role==='customer'){
+      const c=tenantConnection_(ss,'customer','CUSTOMER');
+      if(c)add('customer','CUSTOMER','CustomerProfile',tenantProfileRecord_(record,null,'customer'));
+    }else if(role==='vendor'){
+      const shop=findBy_(ss,'Shops','owner_user_id',record.user_id);
+      const c=shop?tenantConnection_(ss,'vendor',shop.shop_id):null;
+      if(c)add('vendor',shop.shop_id,'VendorProfile',tenantProfileRecord_(record,shop,'vendor'));
+    }
+    return targets;
+  }
+  if(table==='Shops'){
+    const c=tenantConnection_(ss,'vendor',record.shop_id);
+    if(c)add('vendor',record.shop_id,'Shops',record);
+    return targets;
+  }
+  let shopId=String(record.shop_id||'');
+  if(!shopId&&table==='OrderItems'){const order=orderFor(record.order_id);shopId=String(order&&order.shop_id||'');}
+  if(!shopId&&table==='Payments'){const order=orderFor(record.order_id);shopId=String(order&&order.shop_id||'');}
+  if(!shopId&&table==='Reviews'){const product=findBy_(ss,'Products','product_id',record.product_id);shopId=String(product&&product.shop_id||'');}
+  if(shopId&&TENANT_STORE_TABLES_.vendor.indexOf(table)>=0){
+    const c=tenantConnection_(ss,'vendor',shopId);
+    if(c)add('vendor',shopId,table,record);
+  }
+  let customerId=String(record.customer_id||'');
+  if(!customerId&&['CartItems','Wishlists','AccountPreferences','CustomerProfile'].indexOf(table)>=0)customerId=String(record.user_id||'');
+  if(!customerId&&table==='OrderItems'){const order=orderFor(record.order_id);customerId=String(order&&order.customer_id||'');}
+  if(!customerId&&table==='Payments'){const order=orderFor(record.order_id);customerId=String(order&&order.customer_id||'');}
+  if(!customerId&&table==='Reviews')customerId=String(record.customer_id||'');
+  if(table==='AccountPreferences'&&String(record.role)!=='customer')customerId='';
+  if(customerId&&TENANT_STORE_TABLES_.customer.indexOf(table)>=0){
+    const c=tenantConnection_(ss,'customer','CUSTOMER');
+    if(c)add('customer','CUSTOMER',table,record);
+  }
+  if(table==='ChatCRM'){
+    const role=String(record.owner_role||'');
+    if(role==='vendor'){
+      const c=tenantConnection_(ss,'vendor',record.shop_id);
+      if(c)add('vendor',record.shop_id,'ChatCRM',record);
+    }else if(role==='customer'){
+      const c=tenantConnection_(ss,'customer','CUSTOMER');
+      if(c)add('customer','CUSTOMER','ChatCRM',record);
+    }
+  }
+  if(table==='ChatQuickReplies'&&record.owner_role==='vendor'){
+    const c=tenantConnection_(ss,'vendor',record.shop_id);
+    if(c)add('vendor',record.shop_id,'ChatQuickReplies',record);
+  }
+  if(table==='ChatNotes'){
+    const c=tenantConnection_(ss,'vendor',record.shop_id);
+    if(c)add('vendor',record.shop_id,'ChatNotes',record);
+  }
+  return targets;
+}
+function mirrorTenantRecord_(ss,table,record) {
+  try{
+    if(!ss||ss.getId()!==configuredSpreadsheetId_()||!record)return;
+    if(['TenantConnections','Sessions','PasswordResets','Settings','ActivityLogs','Backups','WebhookEvents'].indexOf(table)>=0)return;
+    const targets=tenantRecordTargets_(ss,table,record);
+    targets.forEach(target=>{
+      const c=tenantConnection_(ss,target.type,target.id);if(!c)return;
+      const tenant=SpreadsheetApp.openById(c.spreadsheet_id);
+      ensureTenantSchema_(tenant,target.type);
+      upsertTenantRecord_(tenant,target.type,target.tableName,target.row);
+    });
+  }catch(err){
+    try{PropertiesService.getScriptProperties().setProperty('NOVA_TENANT_SYNC_LAST_ERROR',String(err&&err.message||err).slice(0,500));}catch(ignore){}
+  }
+}
+function mirrorTenantDelete_(ss,table,recordId,record) {
+  try{
+    if(!ss||ss.getId()!==configuredSpreadsheetId_()||!record)return;
+    const targets=tenantRecordTargets_(ss,table,record);
+    targets.forEach(target=>{
+      const c=tenantConnection_(ss,target.type,target.id);if(!c)return;
+      const tenant=SpreadsheetApp.openById(c.spreadsheet_id);
+      deleteTenantRecord_(tenant,target.type,target.tableName,recordId);
+    });
+  }catch(err){
+    try{PropertiesService.getScriptProperties().setProperty('NOVA_TENANT_SYNC_LAST_ERROR',String(err&&err.message||err).slice(0,500));}catch(ignore){}
+  }
+}
+function tenantSnapshotRows_(master,type,tenantId) {
+  const tables={};
+  const pick=(name,predicate)=>tables[name]=records_(master,name).filter(predicate||(()=>true));
+  if(type==='vendor'){
+    const shop=findBy_(master,'Shops','shop_id',tenantId);
+    if(!shop)throw new Error('ไม่พบร้านค้าที่ต้องการสร้างฐานข้อมูล');
+    const user=findBy_(master,'Users','user_id',shop.owner_user_id);
+    if(user)tables.VendorProfile=[tenantProfileRecord_(user,shop,'vendor')];
+    tables.Shops=[shop];
+    pick('Products',x=>String(x.shop_id)===String(tenantId));
+    const orders=records_(master,'Orders').filter(x=>String(x.shop_id)===String(tenantId));tables.Orders=orders;
+    const ids=new Set(orders.map(x=>String(x.order_id)));
+    tables.OrderItems=records_(master,'OrderItems').filter(x=>ids.has(String(x.order_id)));
+    tables.Payments=records_(master,'Payments').filter(x=>ids.has(String(x.order_id)));
+    pick('InventoryLogs',x=>String(x.shop_id)===String(tenantId));
+    pick('Payouts',x=>String(x.shop_id)===String(tenantId));
+    pick('ReturnRequests',x=>String(x.shop_id)===String(tenantId));
+    const productIds=new Set((tables.Products||[]).map(x=>String(x.product_id)));
+    tables.Reviews=records_(master,'Reviews').filter(x=>productIds.has(String(x.product_id)));
+    pick('ChatMessages',x=>String(x.shop_id)===String(tenantId));
+    pick('ChatNotes',x=>String(x.shop_id)===String(tenantId));
+    pick('ChatCRM',x=>String(x.shop_id)===String(tenantId)&&String(x.owner_role)==='vendor');
+    pick('ChatQuickReplies',x=>String(x.shop_id)===String(tenantId));
+    return tables;
+  }
+  const user=findBy_(master,'Users','user_id',tenantId);
+  if(!user||user.role!=='customer')throw new Error('ไม่พบบัญชีลูกค้า');
+  tables.CustomerProfile=[tenantProfileRecord_(user,null,'customer')];
+  pick('CartItems',x=>String(x.user_id)===String(tenantId));
+  pick('Wishlists',x=>String(x.user_id)===String(tenantId));
+  pick('AccountPreferences',x=>String(x.user_id)===String(tenantId)&&String(x.role)==='customer');
+  const orders=records_(master,'Orders').filter(x=>String(x.customer_id)===String(tenantId));tables.Orders=orders;
+  const ids=new Set(orders.map(x=>String(x.order_id)));
+  tables.OrderItems=records_(master,'OrderItems').filter(x=>ids.has(String(x.order_id)));
+  tables.Payments=records_(master,'Payments').filter(x=>ids.has(String(x.order_id)));
+  pick('ReturnRequests',x=>String(x.customer_id)===String(tenantId));
+  pick('Reviews',x=>String(x.customer_id)===String(tenantId));
+  pick('ChatMessages',x=>String(x.customer_id)===String(tenantId));
+  pick('ChatCRM',x=>String(x.customer_id)===String(tenantId)&&String(x.owner_role)==='customer');
+  return tables;
+}
+function seedTenantStorage_(master,tenant,type,tenantId) {
+  ensureTenantSchema_(tenant,type);
+  const tables=tenantSnapshotRows_(master,type,tenantId);
+  Object.keys(tables).forEach(table=>(tables[table]||[]).forEach(row=>{
+    const targetTable=table;
+    if(table==='CustomerProfile'||table==='VendorProfile')upsertTenantRecord_(tenant,type,table,row);
+    else (tables[table]||[]).forEach(()=>{});
+  }));
+  Object.keys(tables).forEach(table=>{
+    if(table==='CustomerProfile'||table==='VendorProfile')return;
+    (tables[table]||[]).forEach(row=>upsertTenantRecord_(tenant,type,table,row));
+  });
+  return Object.keys(tables).reduce((sum,k)=>sum+(tables[k]||[]).length,0);
+}
+function createTenantStorage(token,type,tenantId,spreadsheetInput) {
+  const lock=LockService.getScriptLock();
+  try{
+    lock.waitLock(15000);
+    const master=db_(),user=auth_(token);requireRole_(user,['admin']);
+    const kind=String(type||'').toLowerCase(),id=String(tenantId||'').trim();
+    if(!['customer','vendor'].includes(kind))throw new Error('ประเภทฐานข้อมูลไม่ถูกต้อง');
+    if(kind==='customer'&&id!=='CUSTOMER')throw new Error('Customer tenant ID ไม่ถูกต้อง');
+    if(kind==='vendor'&&!findBy_(master,'Shops','shop_id',id))throw new Error('ไม่พบร้านค้า');
+    const existing=tenantConnection_(master,kind,id);
+    if(existing)throw new Error('มีฐานข้อมูลสำหรับรายการนี้แล้ว กรุณาใช้ปุ่มสร้าง API ใหม่หรือเปลี่ยนการเชื่อมต่อ');
+    let target;
+    const input=String(spreadsheetInput||'').trim();
+    if(input)target=SpreadsheetApp.openById(normalizeGoogleId_(input,'SHEET ID'));
+    else target=SpreadsheetApp.create(kind==='customer'?'NOVA SHOP - Customer Database':'NOVA SHOP - Vendor - '+(findBy_(master,'Shops','shop_id',id).shop_name||id));
+    const targetId=target.getId();
+    if(targetId===configuredSpreadsheetId_())throw new Error('ห้ามใช้ SHEET ID เดียวกับฐานข้อมูลเจ้าของระบบ');
+    const used=records_(master,'TenantConnections').some(x=>x.spreadsheet_id===targetId&&x.status==='active');
+    if(used)throw new Error('SHEET ID นี้ถูกผูกกับฐานข้อมูลอื่นแล้ว');
+    ensureTenantSchema_(target,kind);
+    const raw='nova_'+kind+'_live_'+randomToken_()+randomToken_();
+    const now=now_();
+    const row={connection_id:id_('CONN'),tenant_type:kind,tenant_id:id,shop_id:kind==='vendor'?id:'',spreadsheet_id:targetId,api_key_hash:tokenHash_(raw),api_key_last4:raw.slice(-4),status:'active',created_at:now,updated_at:now};
+    append_(master,'TenantConnections',row);
+    const copied=seedTenantStorage_(master,target,kind,id);
+    logActivity_(master,user.user_id,user.role,'CREATE_TENANT_STORAGE',{tenantType:kind,tenantId:id,spreadsheetId:targetId,copiedRecords:copied});
+    return ok_({tenantType:kind,tenantId:id,spreadsheetId:targetId,spreadsheetName:target.getName(),spreadsheetUrl:target.getUrl(),apiKey:raw,last4:raw.slice(-4),copiedRecords:copied,webhookUrl:configuredWebAppUrl_()});
+  }catch(err){return fail_(err);}finally{try{lock.releaseLock();}catch(ignore){}}
+}
+function rotateTenantApiKey(token,type,tenantId) {
+  try{
+    const master=db_(),user=auth_(token);requireRole_(user,['admin']);
+    const kind=String(type||'').toLowerCase(),id=String(tenantId||'').trim();
+    const connection=tenantConnection_(master,kind,id);
+    if(!connection)throw new Error('ยังไม่ได้สร้างฐานข้อมูลสำหรับรายการนี้');
+    const raw='nova_'+kind+'_live_'+randomToken_()+randomToken_();
+    updateById_(master,'TenantConnections','connection_id',connection.connection_id,{api_key_hash:tokenHash_(raw),api_key_last4:raw.slice(-4),updated_at:now_()});
+    logActivity_(master,user.user_id,user.role,'ROTATE_TENANT_API_KEY',{tenantType:kind,tenantId:id,last4:raw.slice(-4)});
+    return ok_({tenantType:kind,tenantId:id,apiKey:raw,last4:raw.slice(-4),webhookUrl:configuredWebAppUrl_()});
+  }catch(err){return fail_(err);}
+}
+function testTenantStorage(token,type,tenantId) {
+  try{
+    const master=db_(),user=auth_(token);requireRole_(user,['admin']);
+    const kind=String(type||'').toLowerCase(),id=String(tenantId||'').trim();
+    const connection=tenantConnection_(master,kind,id);
+    if(!connection)throw new Error('ยังไม่ได้สร้างฐานข้อมูลสำหรับรายการนี้');
+    const target=SpreadsheetApp.openById(connection.spreadsheet_id);
+    ensureTenantSchema_(target,kind);
+    const eventId=appendApiWebhookEvent_(target,kind+':'+id,'nova.tenant.test',JSON.stringify({test:true,tenantType:kind,tenantId:id,requestedBy:user.user_id}));
+    logActivity_(master,user.user_id,user.role,'TEST_TENANT_STORAGE',{tenantType:kind,tenantId:id,eventId});
+    return ok_({tenantType:kind,tenantId:id,spreadsheetName:target.getName(),eventId,testedAt:now_(),message:'ทดสอบฐานข้อมูลและ API สำเร็จ'});
+  }catch(err){return fail_(err);}
+}
+
+function connectionSettingsObject_(ss) {
   const props = PropertiesService.getScriptProperties();
   const result = {};
   ['A','B','C','D'].forEach(letter => {
@@ -2034,6 +2363,7 @@ function connectionSettingsObject_() {
     const last4 = props.getProperty('NOVA_API_KEY_' + letter + '_LAST4') || (letter === 'A' ? props.getProperty('NOVA_API_KEY_LAST4') : '');
     result.apiSlots[letter] = {configured:!!hash,last4:last4 || ''};
   });
+  result.tenantConnections = tenantConnectionsObject_(ss || db_());
   return result;
 }
 
@@ -2232,6 +2562,7 @@ function append_(ss,table,obj) {
   const rowIndex=sh.getLastRow()+1;
   headers.forEach((h,i)=>{if(isPhoneColumn_(h))sh.getRange(rowIndex,i+1).setNumberFormat('@');});
   sh.getRange(rowIndex,1,1,headers.length).setValues([row]);
+  mirrorTenantRecord_(ss,table,obj);
 }
 function findBy_(ss,table,key,value){return records_(ss,table).find(o=>String(o[key])===String(value))||null;}
 function updateById_(ss,table,key,id,patch){
@@ -2239,6 +2570,9 @@ function updateById_(ss,table,key,id,patch){
   for(let r=1;r<values.length;r++){
     if(String(values[r][idx])===String(id)){
       Object.keys(patch).forEach(k=>{const c=headers.indexOf(k);if(c>=0){const cell=sh.getRange(r+1,c+1);if(isPhoneColumn_(headers[c])){cell.setNumberFormat('@');cell.setValue(normalizePhone_(patch[k]));}else cell.setValue(patch[k]);}});
+      const updated=sh.getRange(r+1,1,1,headers.length).getValues()[0];
+      const record={};headers.forEach((h,i)=>record[h]=updated[i] instanceof Date?updated[i].toISOString():updated[i]);
+      mirrorTenantRecord_(ss,table,record);
       return true;
     }
   }
@@ -2246,7 +2580,10 @@ function updateById_(ss,table,key,id,patch){
 }
 function deleteById_(ss,table,key,id){
   const sh=ss.getSheetByName(table),values=sh.getDataRange().getValues(),headers=values[0].map(String),idx=headers.indexOf(key);
-  for(let r=values.length-1;r>=1;r--)if(String(values[r][idx])===String(id)){sh.deleteRow(r+1);return true;}return false;
+  for(let r=values.length-1;r>=1;r--)if(String(values[r][idx])===String(id)){
+    const record={};headers.forEach((h,i)=>record[h]=values[r][i] instanceof Date?values[r][i].toISOString():values[r][i]);
+    sh.deleteRow(r+1);mirrorTenantDelete_(ss,table,id,record);return true;
+  }return false;
 }
 function settingsObject_(ss){const out={};records_(ss,'Settings').forEach(x=>out[x.key]=String(x.value));return out;}
 function setSetting_(ss,key,value){const r=findBy_(ss,'Settings','key',key);if(r)updateById_(ss,'Settings','key',key,{value,updated_at:now_()});else append_(ss,'Settings',{key,value,updated_at:now_()});}
