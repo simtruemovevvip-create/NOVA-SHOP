@@ -2210,6 +2210,7 @@ function mirrorTenantRecord_(ss,table,record) {
       ensureTenantSchema_(tenant,target.type);
       upsertTenantRecord_(tenant,target.type,target.tableName,target.row);
     });
+    if(targets.length)PropertiesService.getScriptProperties().deleteProperty('NOVA_TENANT_SYNC_LAST_ERROR');
   }catch(err){
     try{PropertiesService.getScriptProperties().setProperty('NOVA_TENANT_SYNC_LAST_ERROR',String(err&&err.message||err).slice(0,500));}catch(ignore){}
   }
@@ -2223,6 +2224,7 @@ function mirrorTenantDelete_(ss,table,recordId,record) {
       const tenant=SpreadsheetApp.openById(c.spreadsheet_id);
       deleteTenantRecord_(tenant,target.type,target.tableName,recordId);
     });
+    if(targets.length)PropertiesService.getScriptProperties().deleteProperty('NOVA_TENANT_SYNC_LAST_ERROR');
   }catch(err){
     try{PropertiesService.getScriptProperties().setProperty('NOVA_TENANT_SYNC_LAST_ERROR',String(err&&err.message||err).slice(0,500));}catch(ignore){}
   }
