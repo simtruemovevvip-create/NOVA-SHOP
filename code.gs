@@ -2109,6 +2109,8 @@ function ensureTenantSchema_(ss,type) {
       sheet.setFrozenRows(1);
     }
   });
+  const defaultSheet=ss.getSheetByName('Sheet1');
+  if(defaultSheet&&defaultSheet.getLastRow()===0&&ss.getSheets().length>1)ss.deleteSheet(defaultSheet);
 }
 function tenantProfileRecord_(user,shop,type) {
   if(type==='customer')return {user_id:user.user_id,username:user.username||'',email:user.email||'',name:user.name||'',phone:normalizePhone_(user.phone),wallet_balance:Number(user.wallet_balance)||0,status:user.status||'',created_at:user.created_at||'',updated_at:user.updated_at||''};
@@ -2122,9 +2124,10 @@ function upsertTenantRecord_(target,type,table,record) {
   const currentHeaders=sheet.getRange(1,1,1,Math.max(sheet.getLastColumn(),1)).getDisplayValues()[0].map(String);
   const idCol=currentHeaders.indexOf(key);
   const values=sheet.getDataRange().getValues();
-  const dataRow=currentHeaders.map(h=>record[h]===undefined?'':(isPhoneColumn_(h)?normalizePhone_(record[h]):record[h]));
   let rowNumber=0;
   if(idCol>=0)for(let r=1;r<values.length;r++){if(String(values[r][idCol])===String(record[key])){rowNumber=r+1;break;}}
+  const previous=rowNumber?values[rowNumber-1]:[];
+  const dataRow=currentHeaders.map((h,i)=>record[h]===undefined?(rowNumber?previous[i]:''):(isPhoneColumn_(h)?normalizePhone_(record[h]):record[h]));
   if(rowNumber){
     currentHeaders.forEach((h,i)=>{if(isPhoneColumn_(h))sheet.getRange(rowNumber,i+1).setNumberFormat('@');});
     sheet.getRange(rowNumber,1,1,currentHeaders.length).setValues([dataRow]);
@@ -2302,11 +2305,11 @@ function createTenantStorage(token,type,tenantId,spreadsheetInput) {
     const used=records_(master,'TenantConnections').some(x=>x.spreadsheet_id===targetId&&x.status==='active');
     if(used)throw new Error('SHEET ID นี้ถูกผูกกับฐานข้อมูลอื่นแล้ว');
     ensureTenantSchema_(target,kind);
+    const copied=seedTenantStorage_(master,target,kind,id);
     const raw='nova_'+kind+'_live_'+randomToken_()+randomToken_();
     const now=now_();
     const row={connection_id:id_('CONN'),tenant_type:kind,tenant_id:id,shop_id:kind==='vendor'?id:'',spreadsheet_id:targetId,api_key_hash:tokenHash_(raw),api_key_last4:raw.slice(-4),status:'active',created_at:now,updated_at:now};
     append_(master,'TenantConnections',row);
-    const copied=seedTenantStorage_(master,target,kind,id);
     logActivity_(master,user.user_id,user.role,'CREATE_TENANT_STORAGE',{tenantType:kind,tenantId:id,spreadsheetId:targetId,copiedRecords:copied});
     return ok_({tenantType:kind,tenantId:id,spreadsheetId:targetId,spreadsheetName:target.getName(),spreadsheetUrl:target.getUrl(),apiKey:raw,last4:raw.slice(-4),copiedRecords:copied,webhookUrl:configuredWebAppUrl_()});
   }catch(err){return fail_(err);}finally{try{lock.releaseLock();}catch(ignore){}}
@@ -2354,6 +2357,7 @@ function connectionSettingsObject_(ss) {
     result.apiSlots[letter] = {configured:!!hash,last4:last4 || ''};
   });
   result.tenantConnections = tenantConnectionsObject_(ss || db_());
+  result.tenantSyncError = props.getProperty('NOVA_TENANT_SYNC_LAST_ERROR') || '';
   return result;
 }
 
