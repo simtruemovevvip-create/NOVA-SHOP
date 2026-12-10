@@ -17,12 +17,12 @@
 const SHEET_ID = "1B8FOhTiYTOMBh-iGRZAhY8Aryzc51A2MILlwyxKn-zo";
 const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyA8SVveQKf06SG-ebADtDzfw1uhbaJLjOgYw8PI948rA4Y2Zh4LG7LgtmJtvK5P_Rg/exec";
 const FOLDER_ID = "1B6V8BWYbulPWemfyaQXuD-QlTy6ro7Ke";
-const ADMIN_PASSWORD = "1234";
+const ADMIN_PASSWORD = "";
 
 const APP_CONFIG = {
   NAME: 'NOVA SHOP',
-  APP_VERSION: '1.3.45.1',
-  VERSION: '1.3.45', // Optimistic UI, instant cart/chat state synchronization and top-right toast feedback.
+  APP_VERSION: '1.3.46',
+  VERSION: '1.3.46', // Optimistic UI, instant cart/chat state synchronization and top-right toast feedback.
   SESSION_HOURS: 24,
   MAX_IMAGE_BYTES: 3 * 1024 * 1024,
   DEFAULT_COMMISSION: 5,
@@ -43,6 +43,7 @@ const TABLES = {
   Payments: ['payment_id','order_id','method','amount','status','reference','proof_url','created_at','updated_at'],
   Reviews: ['review_id','product_id','order_id','customer_id','rating','comment','status','created_at'],
   Wishlists: ['wishlist_id','user_id','product_id','created_at'],
+  ShopFollows: ['follow_id','user_id','shop_id','created_at'],
   InventoryLogs: ['log_id','product_id','shop_id','change_qty','stock_after','reason','reference_id','created_by','created_at'],
   Coupons: ['coupon_id','code','discount_type','discount_value','min_order','start_at','end_at','usage_limit','used_count','status','created_at','updated_at'],
   Payouts: ['payout_id','shop_id','amount','bank_name','account_name','account_number','status','admin_note','requested_at','processed_at'],
@@ -259,6 +260,41 @@ function connectExistingStorage(spreadsheetId, driveFolderId) {
   return 'เชื่อมต่อฐานข้อมูลและโฟลเดอร์รูปภาพเรียบร้อย';
 }
 
+
+function toggleShopFollow(token,shopId){
+  const lock=LockService.getScriptLock();
+  try{
+    lock.waitLock(10000);
+    const ss=db_(),user=auth_(token);
+    requireRole_(user,['customer']);
+    const id=String(shopId||'').trim();
+    if(!id)throw new Error('ไม่พบรหัสร้านค้า');
+    const shop=findBy_(ss,'Shops','shop_id',id);
+    if(!shop||shop.status!=='approved')throw new Error('ไม่พบร้านค้าหรือร้านค้านี้ยังไม่เปิดขาย');
+    let sh=ss.getSheetByName('ShopFollows');
+    if(!sh){
+      sh=ss.insertSheet('ShopFollows');
+      sh.getRange(1,1,1,4).setValues([['follow_id','user_id','shop_id','created_at']]);
+      sh.setFrozenRows(1);
+    }else if(sh.getLastRow()===0||sh.getLastColumn()===0){
+      sh.getRange(1,1,1,4).setValues([['follow_id','user_id','shop_id','created_at']]);
+      sh.setFrozenRows(1);
+    }
+    const headers=sh.getRange(1,1,1,sh.getLastColumn()).getDisplayValues()[0].map(String);
+    ['follow_id','user_id','shop_id','created_at'].forEach(name=>{
+      if(!headers.includes(name)){const col=sh.getLastColumn()+1;sh.getRange(1,col).setValue(name);}
+    });
+    const rows=records_(ss,'ShopFollows');
+    const existing=rows.find(x=>String(x.user_id)===String(user.user_id)&&String(x.shop_id)===id);
+    let following=false;
+    if(existing){deleteById_(ss,'ShopFollows','follow_id',existing.follow_id);}
+    else{append_(ss,'ShopFollows',{follow_id:id_('FOL'),user_id:user.user_id,shop_id:id,created_at:now_()});following=true;}
+    const followerCount=records_(ss,'ShopFollows').filter(x=>String(x.shop_id)===id).length;
+    return ok_({following,followerCount});
+  }catch(err){return fail_(err);}
+  finally{try{lock.releaseLock();}catch(e){}}
+}
+
 function getAppData(token) {
   try {
     const ss = db_();
@@ -275,10 +311,59 @@ function getAppData(token) {
     if (token) {
       try { user = publicUser_(auth_(token)); } catch (e) { user = null; }
     }
+
+    const followRows=records_(ss,'ShopFollows');
+    const reviewRows=records_(ss,'Reviews').filter(r=>String(r.status)==='approved');
+    const reviewByProduct={};
+    reviewRows.forEach(r=>{
+      const key=String(r.product_id||'');if(!key)return;
+      const row=reviewByProduct[key]||(reviewByProduct[key]={total:0,count:0});
+      row.total+=Number(r.rating)||0;row.count++;
+    });
+    const productShopById={};
+    products.forEach(p=>{productShopById[String(p.productId)]=String(p.shopId||'');});
+    const reviewByShop={};
+    Object.keys(reviewByProduct).forEach(productId=>{
+      const shopId=productShopById[productId];if(!shopId)return;
+      const p=reviewByProduct[productId],row=reviewByShop[shopId]||(reviewByShop[shopId]={total:0,count:0});
+      row.total+=p.total;row.count+=p.count;
+    });
+    const validOrders=new Set(records_(ss,'Orders').filter(o=>String(o.status)!=='cancelled').map(o=>String(o.order_id)));
+    const soldByProduct={};
+    records_(ss,'OrderItems').forEach(item=>{
+      if(!validOrders.has(String(item.order_id)))return;
+      const key=String(item.product_id||'');if(!key)return;
+      soldByProduct[key]=(soldByProduct[key]||0)+(Number(item.quantity)||0);
+    });
+    products.forEach(p=>{
+      const review=reviewByProduct[String(p.productId)]||{total:0,count:0};
+      p.rating=review.count?review.total/review.count:0;
+      p.reviewCount=review.count;
+      p.soldCount=soldByProduct[String(p.productId)]||0;
+    });
+    const preferenceRows=records_(ss,'AccountPreferences');
+    const clientShops=shops.map(s=>{
+      const shopId=String(s.shop_id),ownerId=String(s.owner_user_id||'');
+      const ownReviews=reviewByShop[shopId]||{total:0,count:0};
+      const ownerPreference=preferenceRows.find(pref=>String(pref.user_id)===ownerId);
+      const chatAvailable=!ownerPreference||String(ownerPreference.chat_available)!=='false';
+      return Object.assign(publicShop_(s),{
+        productCount:products.filter(p=>String(p.shopId)===shopId).length,
+        followerCount:followRows.filter(f=>String(f.shop_id)===shopId).length,
+        followingCount:followRows.filter(f=>String(f.user_id)===ownerId).length,
+        rating:ownReviews.count?ownReviews.total/ownReviews.count:0,
+        reviewCount:ownReviews.count,
+        chatAvailable,
+        joinedAt:s.created_at||''
+      });
+    });
+    const followedShopIds=user&&user.role==='customer'
+      ?followRows.filter(f=>String(f.user_id)===String(user.userId)).map(f=>String(f.shop_id))
+      :[];
     const now=Date.now();
     const banners=records_(ss,'Banners').filter(b=>b.status==='active'&&(!b.start_at||new Date(b.start_at).getTime()<=now)&&(!b.end_at||new Date(b.end_at).getTime()>=now)).sort((a,b)=>Number(a.sort_order)-Number(b.sort_order)).map(b=>({title:b.title,subtitle:b.subtitle,imageUrl:b.image_url,targetUrl:b.target_url}));
     const promotions=records_(ss,'Promotions').filter(x=>x.status==='active'&&(!x.start_at||new Date(x.start_at).getTime()<=now)&&(!x.end_at||new Date(x.end_at).getTime()>=now)).map(x=>({name:x.name,description:x.description,discountType:x.discount_type,discountValue:Number(x.discount_value)||0}));
-    return ok_({settings, categories: categories.map(c => ({id:c.category_id,name:c.name})), products, shops:shops.map(publicShop_), banners, promotions, user, maintenanceMode:String(settings.maintenance_mode||'false')==='true', webAppUrl: configuredWebAppUrl_()});
+    return ok_({settings, categories: categories.map(c => ({id:c.category_id,name:c.name})), products, shops:clientShops, followedShopIds, banners, promotions, user, maintenanceMode:String(settings.maintenance_mode||'false')==='true', webAppUrl: configuredWebAppUrl_()});
   } catch (err) { return fail_(err); }
 }
 
@@ -2122,7 +2207,31 @@ function productImageGallery_(p){
   gallery.forEach(add);
   return images;
 }
-function publicProductBasic_(p){const images=productImageGallery_(p);return {productId:p.product_id,shopId:p.shop_id,categoryId:p.category_id,categoryName:p.category_name,name:p.name,description:p.description,price:Number(p.price)||0,compareAtPrice:Number(p.compare_at_price)||0,stock:Number(p.stock)||0,sku:p.sku,imageUrl:images[0]||'',imageGallery:images,status:p.status,featured:p.featured===true||String(p.featured)==='true',createdAt:p.created_at,updatedAt:p.updated_at||p.created_at};}
+
+function publicProductVideo_(p){
+  let gallery=p&&p.gallery_json;
+  if(typeof gallery==='string'&&gallery.trim()){try{gallery=JSON.parse(gallery)}catch(e){gallery=[]}}
+  if(!Array.isArray(gallery))gallery=gallery?[gallery]:[];
+  let raw=String(p&&(p.video_url||p.videoUrl)||'').trim();
+  if(!raw){
+    const item=gallery.find(x=>{
+      if(!x||typeof x!=='object')return false;
+      const url=String(x.url||x.src||x.fileUrl||x.file_url||'');
+      return /video/i.test(String(x.type||x.kind||x.mimeType||x.mime_type||''))||/\.(mp4|webm|mov|m4v)(?:[?#]|$)/i.test(url);
+    });
+    if(item)raw=String(item.url||item.src||item.fileUrl||item.file_url||'').trim();
+  }
+  if(!raw)return '';
+  const drive=raw.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
+  if(drive)return 'https://drive.google.com/file/d/'+drive[1]+'/preview';
+  const short=raw.match(/youtu\.be\/([a-zA-Z0-9_-]+)/i);
+  if(short)return 'https://www.youtube.com/embed/'+short[1];
+  const youtube=raw.match(/[?&]v=([a-zA-Z0-9_-]+)/i);
+  if(/youtube\.com|youtube-nocookie\.com/i.test(raw)&&youtube)return 'https://www.youtube.com/embed/'+youtube[1];
+  return /^https?:\/\//i.test(raw)?raw:'';
+}
+
+function publicProductBasic_(p){const images=productImageGallery_(p);return {productId:p.product_id,shopId:p.shop_id,categoryId:p.category_id,categoryName:p.category_name,name:p.name,description:p.description,price:Number(p.price)||0,compareAtPrice:Number(p.compare_at_price)||0,stock:Number(p.stock)||0,sku:p.sku,imageUrl:images[0]||'',imageGallery:images,videoUrl:publicProductVideo_(p),rating:0,reviewCount:0,soldCount:0,status:p.status,featured:p.featured===true||String(p.featured)==='true',createdAt:p.created_at,updatedAt:p.updated_at||p.created_at};}
 function cartForUser_(ss,userId){const products=records_(ss,'Products'),shops=records_(ss,'Shops'),deals=records_(ss,'FlashDeals');return records_(ss,'CartItems').filter(c=>c.user_id===userId).map(c=>{const p=products.find(x=>x.product_id===c.product_id);const shop=p?shops.find(s=>s.shop_id===p.shop_id):null;return p?{product:publicProduct_(p,shops,ss,deals),quantity:Number(c.quantity)||0,shopName:shop?shop.shop_name:''}:null;}).filter(Boolean);}
 function publicOrder_(o,ss,allItems,allShops,allPayments){const sourceItems=allItems||records_(ss,'OrderItems');const items=sourceItems.filter(i=>i.order_id===o.order_id).map(i=>({productId:i.product_id,name:i.product_name,imageUrl:i.product_image,unitPrice:Number(i.unit_price),quantity:Number(i.quantity),lineTotal:Number(i.line_total)}));const sourceShops=allShops||records_(ss,'Shops');const sourcePayments=allPayments||records_(ss,'Payments');const sh=sourceShops.find(x=>x.shop_id===o.shop_id);const payment=sourcePayments.find(x=>x.order_id===o.order_id)||{};return {orderId:o.order_id,checkoutGroupId:o.checkout_group_id,shopId:o.shop_id,shopName:sh?sh.shop_name:'',subtotal:Number(o.subtotal),shippingFee:Number(o.shipping_fee),total:Number(o.total_amount),commission:Number(o.commission_amount),vendorNet:Number(o.vendor_net_amount),shippingName:o.shipping_name,shippingPhone:normalizePhone_(o.shipping_phone),address:o.shipping_address,paymentMethod:o.payment_method,paymentStatus:o.payment_status,hasProof:!!payment.proof_url,balanceCredited:String(o.balance_credited)==='true',status:o.status,trackingNumber:o.tracking_number,createdAt:o.created_at,items};}
 function adminStats_(ss){const users=records_(ss,'Users'),shops=records_(ss,'Shops'),products=records_(ss,'Products'),orders=records_(ss,'Orders');const total=orders.filter(o=>o.status!=='cancelled').reduce((s,o)=>s+(Number(o.total_amount)||0),0);return {sales:total,orders:orders.length,shops:shops.length,users:users.length,products:products.length,pendingShops:shops.filter(s=>s.status==='pending').length,pendingOrders:orders.filter(o=>o.status==='new').length};}
