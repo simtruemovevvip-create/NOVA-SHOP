@@ -66,7 +66,7 @@ API ในเอกสารนี้เป็น **Webhook Receiver** สำห
 - เจ้าของ Apps Script ต้องมีสิทธิ์แก้ไข Spreadsheet ทุกไฟล์ที่นำมาเชื่อมต่อ
 - หากสงสัยว่า API ID รั่ว ให้หมุนคีย์เฉพาะ tenant นั้นทันที
 
-## 4. รูปแบบการเรียก API
+## 6. รูปแบบการเรียก API
 
 **Endpoint:** ค่า `WEB_APP_URL` ใน Settings
 
@@ -172,7 +172,7 @@ function sendEventToNovaShop() {
 
 หมายเหตุ: ในตัวอย่างระบบต้นทาง ให้บันทึก API Key ด้วย Script Properties ของ **โปรเจกต์ระบบต้นทาง** ไม่ใช่ใน NOVA SHOP และอย่าแชร์คีย์ให้ผู้ใช้ทั่วไป
 
-## 5. ตัวอย่างผลตอบกลับ
+## 7. ตัวอย่างผลตอบกลับ
 
 เมื่อรับข้อมูลสำเร็จ:
 
@@ -189,7 +189,7 @@ function sendEventToNovaShop() {
 
 เมื่อ API Key ไม่ถูกต้อง จะตอบกลับ `ok:false` และ `Unauthorized`. เมื่อ Spreadsheet ปลายทางไม่สามารถเข้าถึงได้หรือยังไม่ได้ตั้งค่า Slot ระบบจะส่งข้อความแสดงข้อผิดพลาดกลับมา
 
-## 6. ตรวจสอบข้อมูลที่รับเข้ามา
+## 8. ตรวจสอบข้อมูลที่รับเข้ามา
 
 เปิด Google Spreadsheet ตาม Slot ที่ใช้ แล้วเปิดแท็บ `WebhookEvents` ระบบจะสร้างแท็บและหัวตารางให้อัตโนมัติเมื่อได้รับข้อมูลครั้งแรก:
 
@@ -203,7 +203,7 @@ function sendEventToNovaShop() {
 
 ขนาดข้อมูล `data` จำกัดไม่เกิน 20 KB ต่อคำขอ
 
-## 7. แนวทางความปลอดภัย
+## 9. แนวทางความปลอดภัย
 
 - เก็บ API Key ใน Environment Variables หรือ Secret Manager ฝั่ง Backend เท่านั้น
 - ห้ามใส่ API Key ใน `index.html`, `app.js`, URL, GitHub หรือโค้ดที่ส่งไปยัง Browser
