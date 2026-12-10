@@ -2054,7 +2054,7 @@ function apiSpreadsheetId_(slot) {
 
 const TENANT_STORE_TABLES_ = {
   customer: ['CustomerProfile','CartItems','Orders','OrderItems','Payments','ReturnRequests','Reviews','Wishlists','AccountPreferences','ChatMessages','ChatCRM','WebhookEvents'],
-  vendor: ['VendorProfile','Shops','Products','Orders','OrderItems','InventoryLogs','Payouts','ReturnRequests','Reviews','ChatMessages','ChatNotes','ChatCRM','ChatQuickReplies','WebhookEvents']
+  vendor: ['VendorProfile','Shops','Products','Orders','OrderItems','Payments','InventoryLogs','Payouts','ReturnRequests','Reviews','AccountPreferences','ChatMessages','ChatNotes','ChatCRM','ChatQuickReplies','WebhookEvents']
 };
 const TENANT_EXTRA_HEADERS_ = {
   CustomerProfile: ['user_id','username','email','name','phone','status','created_at','updated_at'],
@@ -2185,6 +2185,11 @@ function tenantRecordTargets_(ss,table,record) {
   if(!customerId&&table==='Payments'){const order=orderFor(record.order_id);customerId=String(order&&order.customer_id||'');}
   if(!customerId&&table==='Reviews')customerId=String(record.customer_id||'');
   if(table==='AccountPreferences'&&String(record.role)!=='customer')customerId='';
+  if(table==='ChatCRM'&&String(record.owner_role)!=='customer')customerId='';
+  if(table==='AccountPreferences'&&String(record.role)==='vendor'){
+    const shop=findBy_(ss,'Shops','owner_user_id',record.user_id),c=shop?tenantConnection_(ss,'vendor',shop.shop_id):null;
+    if(c)add('vendor',shop.shop_id,'AccountPreferences',record);
+  }
   if(customerId&&TENANT_STORE_TABLES_.customer.indexOf(table)>=0){
     const c=tenantConnection_(ss,'customer','CUSTOMER');
     if(c)add('customer','CUSTOMER',table,record);
@@ -2253,6 +2258,8 @@ function tenantSnapshotRows_(master,type,tenantId) {
     tables.Payments=records_(master,'Payments').filter(x=>ids.has(String(x.order_id)));
     pick('InventoryLogs',x=>String(x.shop_id)===String(tenantId));
     pick('Payouts',x=>String(x.shop_id)===String(tenantId));
+    const ownerPrefs=records_(master,'AccountPreferences').filter(x=>String(x.user_id)===String(shop.owner_user_id)&&String(x.role)==='vendor');
+    if(ownerPrefs.length)tables.AccountPreferences=ownerPrefs;
     pick('ReturnRequests',x=>String(x.shop_id)===String(tenantId));
     const productIds=new Set((tables.Products||[]).map(x=>String(x.product_id)));
     tables.Reviews=records_(master,'Reviews').filter(x=>productIds.has(String(x.product_id)));
