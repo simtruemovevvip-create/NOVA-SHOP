@@ -17,7 +17,7 @@
 const SHEET_ID = "1B8FOhTiYTOMBh-iGRZAhY8Aryzc51A2MILlwyxKn-zo";
 const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyA8SVveQKf06SG-ebADtDzfw1uhbaJLjOgYw8PI948rA4Y2Zh4LG7LgtmJtvK5P_Rg/exec";
 const FOLDER_ID = "1B6V8BWYbulPWemfyaQXuD-QlTy6ro7Ke";
-const ADMIN_PASSWORD = "1234";
+const ADMIN_PASSWORD = "";
 
 const APP_CONFIG = {
   NAME: 'NOVA SHOP',
@@ -397,8 +397,7 @@ function ensureShopFollowsSheet_(ss) {
     sh=ss.insertSheet('ShopFollows');
     sh.getRange(1,1,1,headers.length).setValues([headers]);
     sh.setFrozenRows(1);
-    sh.getRange(1,1,1,headers.length).setFontWeight('bold').setBackground('#2563eb').setFontColor('#ffffff');
-    return sh;
+    sh.getRange(1,1,1,headers.length).setFontWeight('bold').setBackground('#2563eb').setFontColor('#ffffff');    return sh;
   }
   if(sh.getLastRow()===0){sh.getRange(1,1,1,headers.length).setValues([headers]);sh.setFrozenRows(1);return sh;}
   const current=sh.getRange(1,1,1,Math.max(sh.getLastColumn(),1)).getDisplayValues()[0].map(String);
@@ -797,8 +796,7 @@ function cartGroupsForCheckout_(ss,cart){
   cart.forEach(c=>{
     const p=products.find(x=>String(x.product_id)===String(c.product_id));
     if(!p||p.status!=='active')throw new Error('มีสินค้าบางรายการไม่พร้อมจำหน่าย กรุณาตรวจสอบตะกร้า');
-    const shop=shops.find(x=>String(x.shop_id)===String(p.shop_id));
-    if(!shop||shop.status!=='approved')throw new Error('มีร้านค้าบางร้านยังไม่เปิดขาย');
+    const shop=shops.find(x=>String(x.shop_id)===String(p.shop_id));    if(!shop||shop.status!=='approved')throw new Error('มีร้านค้าบางร้านยังไม่เปิดขาย');
     const qty=Number(c.quantity)||0;
     if(!Number.isInteger(qty)||qty<1)throw new Error('จำนวนสินค้าในตะกร้าไม่ถูกต้อง');
     if((Number(p.stock)||0)<qty)throw new Error('สต็อกสินค้า '+p.name+' ไม่เพียงพอ (เหลือ '+(Number(p.stock)||0)+' ชิ้น)');
@@ -1197,8 +1195,7 @@ function getAdminModuleData(token, module) {
         data.lowStock=mapProducts(products.filter(p=>Number(p.stock)<=5&&p.status==='active').slice(0,15));
         data.recentActivity=records_(ss,'ActivityLogs').sort(descDate_).slice(0,12); break;
       }
-      case 'products': data.products=mapProducts(products);data.shops=shops.map(adminShop_);data.categories=records_(ss,'Categories');break;
-      case 'categories': data.categories=records_(ss,'Categories').sort((a,b)=>Number(a.sort_order)-Number(b.sort_order));data.productCounts=products.reduce((o,p)=>(o[p.category_id]=(o[p.category_id]||0)+1,o),{});break;
+      case 'products': data.products=mapProducts(products);data.shops=shops.map(adminShop_);data.categories=records_(ss,'Categories');break;      case 'categories': data.categories=records_(ss,'Categories').sort((a,b)=>Number(a.sort_order)-Number(b.sort_order));data.productCounts=products.reduce((o,p)=>(o[p.category_id]=(o[p.category_id]||0)+1,o),{});break;
       case 'inventory': {
         data.products=mapProducts(products);
         const productById={};products.forEach(p=>{productById[String(p.product_id)] = p;});
@@ -1597,8 +1594,7 @@ function chatScopeForUser_(ss,user,scope){
 function ensureChatCRMFields_(ss){
   let sh=ss.getSheetByName('ChatCRM');
   if(!sh){sh=ss.insertSheet('ChatCRM');const baseHeaders=TABLES.ChatCRM.slice(0,11);sh.getRange(1,1,1,baseHeaders.length).setValues([baseHeaders]);sh.setFrozenRows(1);}
-  const wanted=['rank','promotion_status','blocked','pinned','hidden','muted'];
-  const headers=sh.getRange(1,1,1,Math.max(sh.getLastColumn(),1)).getDisplayValues()[0].map(String);
+  const wanted=['rank','promotion_status','blocked','pinned','hidden','muted'];  const headers=sh.getRange(1,1,1,Math.max(sh.getLastColumn(),1)).getDisplayValues()[0].map(String);
   wanted.forEach(name=>{if(!headers.includes(name))sh.getRange(1,sh.getLastColumn()+1).setValue(name);});
   return sh;
 }
@@ -1997,8 +1993,7 @@ function saveChatCRM(token,threadId,form,scope){
     if(!['','pending','done'].includes(status))throw new Error('สถานะสนทนาไม่ถูกต้อง');
     const requestedAssignee=String(form&&form.assigneeId||'');
     let assigneeId='';    if(requestedAssignee){
-      const assignee=findBy_(ss,'Users','user_id',requestedAssignee);
-      const participantStaffIds=new Set(rows.filter(m=>['admin','vendor'].includes(String(m.sender_role))).map(m=>String(m.sender_id||'')).filter(Boolean));
+      const assignee=findBy_(ss,'Users','user_id',requestedAssignee);      const participantStaffIds=new Set(rows.filter(m=>['admin','vendor'].includes(String(m.sender_role))).map(m=>String(m.sender_id||'')).filter(Boolean));
       if(!assignee||assignee.status!=='active'||!['admin','vendor'].includes(String(assignee.role))||!participantStaffIds.has(String(assignee.user_id)))throw new Error('ผู้รับผิดชอบต้องเป็นเจ้าหน้าที่หรือผู้ขายที่มีส่วนร่วมในบทสนทนานี้และยังเปิดใช้งาน');
       if(assignee.role==='vendor'){
         const ownShop=findBy_(ss,'Shops','owner_user_id',assignee.user_id);
