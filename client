@@ -2520,8 +2520,8 @@
           }else{
             const editor=b.closest('.nova-tenant-storage-editor');
             const sheetId=String(editor?.querySelector('[name="sheetId"]')?.value||'').trim();
-            if(!sheetId)throw new Error('กรุณาระบุ SHEET ID');
             const connected=b.dataset.connected==='true';
+            if(connected&&!sheetId)throw new Error('กรุณาระบุ SHEET ID ใหม่');
             r=connected
               ? await run('updateTenantStorage',state.token,kind,tenantId,sheetId)
               : await run('createTenantStorage',state.token,kind,tenantId,sheetId);
