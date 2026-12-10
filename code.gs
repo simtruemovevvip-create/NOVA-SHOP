@@ -466,7 +466,7 @@ function diagnoseGetAppDataLoad() {
     const message=result&&(result.message||result.error);
     throw new Error('getAppData failed: '+String(message||'Unknown startup error'));
   }
-  const data=result.data||{};
+  const data=result;
   const report={
     ok:true,
     elapsedMs:Date.now()-startedAt,

@@ -2495,7 +2495,7 @@ body[data-theme="dark"] .chat-composer-area .btn.primary{background:#2563eb!impo
   }
   window.addEventListener('error',function(e){var message=String(e&&e.message||'');if(message.indexOf("Failed to execute 'write' on 'Document'")!==-1)return;showBootError('เกิดข้อผิดพลาดระหว่างเริ่มต้นหน้าเว็บ: '+(message||'JavaScript error'));});
   window.addEventListener('unhandledrejection',function(e){var r=e.reason;showBootError('คำขอเริ่มต้นระบบผิดพลาด: '+(r&&r.message?r.message:String(r||'Unknown error')));});
-  window.setTimeout(function(){showBootError('ไม่ได้รับคำตอบจาก Google Apps Script ภายในเวลาที่กำหนด กรุณาตรวจสอบการ Deploy และสิทธิ์การเข้าถึง Google Sheets');},45000);
+  window.setTimeout(function(){showBootError('ไม่ได้รับคำตอบจาก Google Apps Script ภายในเวลาที่กำหนด กรุณาตรวจสอบการ Deploy และสิทธิ์การเข้าถึง Google Sheets');},76000);
 })();
 </script>
 <script>
@@ -2643,7 +2643,7 @@ body[data-theme="dark"] .chat-composer-area .btn.primary{background:#2563eb!impo
         if(!message.includes(GAS_DOCUMENT_WRITE_ERROR))return;
         // The Apps Script callback bridge can occasionally fail while injecting its response.
         // Retry read-only calls only; never replay a write or payment action.
-        if(isRead&&attempts<3){
+        if(isRead&&attempts<2){
           if(e&&typeof e.preventDefault==='function')e.preventDefault();
           removeBridgeListener();
           if(timer)clearTimeout(timer);
@@ -4787,9 +4787,9 @@ body[data-theme="dark"] .chat-composer-area .btn.primary{background:#2563eb!impo
         if(!state.user||state.user.role!=='customer'){state.authMode='login';state.view='auth';render();toast('เข้าสู่ระบบลูกค้าก่อนติดตามร้านค้า','error');return;}
         const response=await call('toggleShopFollow',state.token,shopId);
         if(!response||!response.ok)throw new Error(response?.message||'ไม่สามารถอัปเดตการติดตามได้');
-        const shop=(state.data?.shops||[]).find(x=>String(x.shopId)===shopId);if(shop)shop.followerCount=Number(response.data?.followerCount)||0;
-        const followed=new Set((state.data?.followedShopIds||[]).map(String));if(response.data?.following)followed.add(shopId);else followed.delete(shopId);state.data.followedShopIds=Array.from(followed);
-        render();toast(response.data?.following?'ติดตามร้านค้าแล้ว':'เลิกติดตามร้านค้าแล้ว','success');return;
+        const shop=(state.data?.shops||[]).find(x=>String(x.shopId)===shopId);if(shop)shop.followerCount=Number(response.followerCount)||0;
+        const followed=new Set((state.data?.followedShopIds||[]).map(String));if(response.following)followed.add(shopId);else followed.delete(shopId);state.data.followedShopIds=Array.from(followed);
+        render();toast(response.following?'ติดตามร้านค้าแล้ว':'เลิกติดตามร้านค้าแล้ว','success');return;
       }
       if(a==='storefront-chat'){
         const shop=(state.data?.shops||[]).find(x=>String(x.shopId)===String(state.storefrontShopId||''));
