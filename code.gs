@@ -454,6 +454,33 @@ function getAppData(token) {
   }
 }
 
+
+/**
+ * Read-only startup diagnostic. Run this from the Apps Script editor.
+ * It does not create or modify Sheets, Drive files, users, or settings.
+ */
+function diagnoseGetAppDataLoad() {
+  const startedAt=Date.now();
+  const result=getAppData('');
+  if(!result||result.ok!==true) {
+    const message=result&&(result.message||result.error);
+    throw new Error('getAppData failed: '+String(message||'Unknown startup error'));
+  }
+  const data=result.data||{};
+  const report={
+    ok:true,
+    elapsedMs:Date.now()-startedAt,
+    products:Array.isArray(data.products)?data.products.length:0,
+    shops:Array.isArray(data.shops)?data.shops.length:0,
+    categories:Array.isArray(data.categories)?data.categories.length:0,
+    banners:Array.isArray(data.banners)?data.banners.length:0,
+    promotions:Array.isArray(data.promotions)?data.promotions.length:0,
+    followedShopIds:Array.isArray(data.followedShopIds)?data.followedShopIds.length:0
+  };
+  Logger.log('[diagnoseGetAppDataLoad] '+JSON.stringify(report));
+  return report;
+}
+
 function normalizePhone_(value) {
   const raw=String(value===undefined||value===null?'':value).trim();
   if(!raw)return '';
