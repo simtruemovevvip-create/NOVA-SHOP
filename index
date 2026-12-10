@@ -2454,6 +2454,31 @@ body[data-theme="dark"] .chat-composer-area .btn.primary{background:#2563eb!impo
     @media(max-width:1100px){.nova-platform-settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:600px){.nova-platform-settings-grid,.nova-commerce-settings-grid{grid-template-columns:1fr}.nova-commerce-settings-grid .span2{grid-column:auto}.nova-platform-setting-card{min-height:0}.nova-platform-settings-actions,.nova-platform-settings-actions .btn{width:100%}}
     body[data-theme="dark"] .nova-platform-setting-card,body[data-theme="dark"] .nova-commerce-settings-card{background:#161b22;border-color:#30363d}
+
+    /* Tenant storage settings */
+    .nova-tenant-storage-section{margin-bottom:14px}
+    .nova-tenant-storage-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+    .nova-tenant-role-card,.nova-tenant-store-card{min-width:0;padding:14px;border:1px solid var(--border,#e2e8f0);border-radius:12px;background:var(--surface,#fff);display:grid;gap:10px}
+    .nova-tenant-role-title{display:flex;align-items:center;gap:10px}
+    .nova-tenant-role-title>div{display:grid;gap:3px}
+    .nova-tenant-role-title b,.nova-tenant-store-head b{font-size:12px;color:var(--text,#0f172a)}
+    .nova-tenant-role-title small,.nova-tenant-store-head small{font-size:10px;color:var(--muted,#64748b);display:block;margin-top:3px}
+    .nova-tenant-meta{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;font-size:10px;min-width:0}
+    .nova-tenant-meta>span{color:var(--muted,#64748b);flex:none}
+    .nova-tenant-meta code{max-width:72%;overflow-wrap:anywhere;text-align:right;font-size:9px}
+    .nova-tenant-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .nova-tenant-storage-form{display:grid;gap:10px}
+    .nova-tenant-vendors-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:18px 0 10px}
+    .nova-tenant-vendors-head>b{font-size:12px}
+    .nova-tenant-vendor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .nova-tenant-store-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+    .nova-tenant-store-head>div{min-width:0}
+    .nova-tenant-store-head small{overflow-wrap:anywhere}
+    .nova-tenant-storage-section .nova-connection-help{margin-bottom:0}
+    @media(max-width:900px){.nova-tenant-storage-grid,.nova-tenant-vendor-grid{grid-template-columns:1fr}}
+    @media(max-width:600px){.nova-tenant-role-card,.nova-tenant-store-card{padding:12px}.nova-tenant-actions{display:grid;grid-template-columns:1fr 1fr}.nova-tenant-actions .btn{width:100%}.nova-tenant-store-head{align-items:flex-start}}
+    body[data-theme="dark"] .nova-tenant-role-card,body[data-theme="dark"] .nova-tenant-store-card{background:#0d1117;border-color:#30363d}
+    body[data-theme="dark"] .nova-tenant-role-title b,body[data-theme="dark"] .nova-tenant-store-head b{color:#e7ebf2}
 </style>
 </head>
 <body>
