@@ -3,7 +3,8 @@
 Google Apps Script multi-vendor marketplace.
 
 ## Apps Script source files
-- `index` — HTML frontend (CSS and client-side JavaScript included).
+- `index` — HTML frontend and CSS.
+- `client` — HTML file containing the client-side JavaScript source (plain JS only, no `<script>` tags). The backend serves it as a separate JavaScript asset to avoid large-inline-script HtmlService loading errors.
 - `code.gs` — Google Apps Script backend.
 
 ## Storefront update
@@ -16,9 +17,12 @@ Google Apps Script multi-vendor marketplace.
 
 ## Deploy
 1. Open the existing Apps Script project.
-2. Replace the HTML file used by `doGet()` (normally named `index`) and `code.gs`.
-3. Save, then Deploy → Manage deployments → Edit → New version → Deploy.
-4. Open the existing Web App URL ending in `/exec`.
+2. Replace the HTML file named `index` and the script file `code.gs`.
+3. Create (or replace) an **HTML file named exactly `client`** and paste the contents of the repository's `client` file into it. Do not add `<script>` or `</script>` tags around its contents.
+4. Save all three files. The `doGet()` handler serves `client` through a separate `ContentService.MimeType.JAVASCRIPT` endpoint at `/exec?asset=client`.
+5. In the Apps Script editor, run an owner-only setup/diagnostic function if Google requests new permissions, and approve the requested scopes.
+6. Deploy → Manage deployments → Edit → New version → Deploy.
+7. Open the existing Web App URL ending in `/exec` and hard refresh the browser.
 
 Keep the existing Spreadsheet ID, Drive Folder ID and Script Properties. Do not run `setupSystem()` again for this storefront-only update.
 
@@ -37,3 +41,8 @@ The admin page **ตั้งค่าร้านค้า** now manages Google
 Connection IDs and API hashes are stored in Apps Script Script Properties. Do not add secrets to this public repository. The existing single-key API continues to work through slot A for backward compatibility.
 
 See [API_GUIDE.md](API_GUIDE.md) for setup steps, request examples, slot mapping, responses and security guidance.
+
+
+## Loading large client-side code
+
+The frontend JavaScript is deliberately kept in a separate Apps Script HTML file named `client`. The web app's `doGet(e)` returns this file as JavaScript through ContentService when requested with `?asset=client`. This keeps the main HtmlService document substantially smaller and avoids known Google Apps Script `userCodeAppPanel` syntax errors reported with large HTML payloads. Do not paste the client code back into the large inline script block in `index`.
