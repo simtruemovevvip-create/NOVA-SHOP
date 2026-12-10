@@ -562,29 +562,30 @@
         const adminApi=(c.apiSlots||{}).A||{};
         const passwordEye=(name,label,autocomplete,minlength)=>'<label class="nova-settings-field"><span><b>'+label+'</b></span><div class="password-input-wrap"><input class="field" type="password" name="'+name+'" autocomplete="'+autocomplete+'" '+(minlength?'minlength="8"':'')+' required><button type="button" class="password-eye-button" data-password-toggle aria-label="แสดงรหัสผ่าน" aria-pressed="false"><svg class="password-eye-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></label>';
         const adminPasswordCard=
-          '<section class="nova-connection-card nova-security-card"><div class="nova-connection-card-head"><div><h3>ความปลอดภัยเจ้าของระบบ</h3><p>รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร</p></div><span class="nova-connection-icon">♙</span></div>'+
-            '<form id="admin-password-settings-form" class="nova-security-fields">'+passwordEye('currentPassword','รหัสผ่านปัจจุบัน','current-password',false)+passwordEye('newPassword','ADMIN_PASSWORD ใหม่','new-password',true)+passwordEye('confirmPassword','ยืนยันรหัสผ่านใหม่','new-password',true)+'<button type="submit" class="btn primary">บันทึกรหัสผ่าน</button></form></section>';
+          '<section class="nova-admin-security-block"><div><b>ความปลอดภัยเจ้าของระบบ</b><small>เปลี่ยนรหัสผ่าน ADMIN ได้จากส่วนนี้ · รหัสผ่านใหม่อย่างน้อย 8 ตัวอักษร</small></div>'+
+            '<form id="admin-password-settings-form" class="nova-security-fields">'+passwordEye('currentPassword','รหัสผ่านปัจจุบัน','current-password',false)+passwordEye('newPassword','รหัสผ่านใหม่','new-password',true)+passwordEye('confirmPassword','ยืนยันรหัสผ่านใหม่','new-password',true)+'<button type="submit" class="btn primary">บันทึกรหัสผ่าน</button></form></section>';
         const adminCard=
           '<article class="nova-tenant-role-card nova-admin-tenant-card">'+
             '<div class="nova-tenant-role-title"><span class="nova-connection-icon">♙</span><div><b>เจ้าของระบบ (ADMIN)</b><small>ฐานข้อมูลหลักและการเชื่อมต่อส่วนกลาง</small></div></div>'+
-            '<form id="connection-settings-form" class="nova-tenant-storage-editor">'+
-              '<label class="nova-settings-field"><span><b>ADMIN SHEET ID</b><small>ฐานข้อมูลหลักของ Marketplace ไม่สามารถลบการเชื่อมต่อนี้ได้</small></span><input class="field" name="idsheetA" required value="'+esc(c.idsheetA||'')+'" placeholder="Google Spreadsheet ID หรือ URL"></label>'+
-              '<label class="nova-settings-field"><span><b>FOLDER_ID</b><small>โฟลเดอร์สำหรับรูปสินค้าและไฟล์สำรอง</small></span><input class="field" name="FOLDER_ID" required value="'+esc(c.folderId||'')+'" placeholder="Google Drive Folder ID หรือ URL"></label>'+
-              '<label class="nova-settings-field"><span><b>WEB_APP_URL</b><small>URL Web App ที่ Deploy แล้ว ต้องลงท้ายด้วย /exec</small></span><input class="field" name="WEB_APP_URL" required value="'+esc(c.webAppUrl||'')+'" placeholder="https://script.google.com/macros/s/.../exec"></label>'+
-              '<button class="btn primary" type="submit">บันทึกการตั้งค่า ADMIN</button>'+
-            '</form>'+
+            '<div class="nova-tenant-storage-editor">'+
+              '<div class="nova-tenant-meta"><span>ADMIN SHEET ID</span><code>'+esc(c.idsheetA||'ยังไม่ได้กำหนด')+'</code></div>'+
+              '<div class="nova-tenant-meta"><span>FOLDER ID</span><code>'+esc(c.folderId||'ยังไม่ได้กำหนด')+'</code></div>'+
+              '<div class="nova-tenant-meta"><span>WEB APP URL</span><code>'+esc(c.webAppUrl||'ยังไม่ได้กำหนด')+'</code></div>'+
+            '</div>'+
             '<div class="nova-tenant-api-summary"><div class="nova-tenant-meta"><span>ADMIN API ID</span><b>'+(adminApi.configured?'เชื่อมต่อแล้ว ····'+esc(adminApi.last4||''):'ยังไม่ได้สร้าง')+'</b></div>'+
-              '<div class="nova-tenant-actions"><button type="button" class="btn sm" data-action="generate-api-slot" data-slot="A">'+(adminApi.configured?'สร้าง API ID ใหม่':'สร้าง API ID')+'</button><button type="button" class="btn sm" data-action="test-api-slot" data-slot="A" '+(adminApi.configured?'':'disabled')+'>ทดสอบ API</button><button type="button" class="btn sm danger" data-action="revoke-admin-api-id" '+(adminApi.configured?'':'disabled')+'>ลบ API ID</button></div></div>'+
-          adminPasswordCard+'</article>';
+              '<div class="nova-tenant-actions"><button type="button" class="btn sm" data-action="generate-api-slot" data-slot="A">'+(adminApi.configured?'สร้าง API ID ใหม่':'สร้าง API ID')+'</button><button type="button" class="btn sm" data-action="test-api-slot" data-slot="A" '+(adminApi.configured?'':'disabled')+'>ทดสอบ API</button></div></div>'+
+            adminPasswordCard+'</article>';
+        const customerConnected=!!customerStorage.configured;
         const customerCard=
           '<article class="nova-tenant-role-card nova-customer-tenant-card">'+
             '<div class="nova-tenant-role-title"><span class="nova-connection-icon">♧</span><div><b>ลูกค้า (CUSTOMER)</b><small>ฐานข้อมูลร่วมสำหรับข้อมูลของลูกค้าทั้งหมด</small></div></div>'+
-            '<div class="nova-tenant-storage-editor">'+
-              (customerStorage.configured
+            '<div class="nova-tenant-store-card">'+
+              '<div class="nova-tenant-store-head"><div><b>ฐานข้อมูล CUSTOMER</b><small>'+(customerConnected?'เชื่อมต่อฐานข้อมูลลูกค้าแล้ว':'ยังไม่มีฐานข้อมูลลูกค้า')+'</small></div><span class="nova-api-state '+(customerConnected?'is-ready':'')+'">'+(customerConnected?'เชื่อมต่อแล้ว':'ยังไม่มีฐานข้อมูล')+'</span></div>'+
+              (customerConnected
                 ? '<div class="nova-tenant-meta"><span>CUSTOMER SHEET ID</span><code>'+esc(customerStorage.spreadsheetId||'')+'</code></div>'+
-                  '<div class="nova-tenant-meta"><span>CUSTOMER API ID</span><b>'+(customerStorage.apiConfigured?'เชื่อมต่อแล้ว ····'+esc(customerStorage.last4||''):'ยังไม่ได้สร้าง')+'</b></div>'
-                : '<div class="notice warning">ยังไม่ได้ตั้งค่าฐานข้อมูล CUSTOMER</div>')+
-              '<small class="nova-api-slot-note">ข้อมูลการเชื่อมต่อของลูกค้าแสดงเพื่อการตรวจสอบเท่านั้น ไม่มีปุ่มสร้าง API เปลี่ยนการเชื่อมต่อ หรือลบจากการ์ดนี้</small>'+
+                  '<div class="nova-tenant-meta"><span>CUSTOMER API ID</span><b>'+(customerStorage.apiConfigured?'เชื่อมต่อแล้ว ····'+esc(customerStorage.last4||''):'ยังไม่มี API ID')+'</b></div>'+
+                  '<div class="nova-tenant-actions"><button type="button" class="btn sm" data-action="rotate-tenant-api-key" data-tenant-type="customer" data-tenant-id="CUSTOMER">สร้าง API ID ใหม่</button><button type="button" class="btn sm" data-action="test-tenant-storage" data-tenant-type="customer" data-tenant-id="CUSTOMER">ทดสอบ</button></div>'
+                : '<div class="notice warning">ยังไม่ได้ตั้งค่าฐานข้อมูล CUSTOMER</div><div class="nova-tenant-actions"><button type="button" class="btn primary sm" data-action="save-tenant-storage" data-tenant-type="customer" data-tenant-id="CUSTOMER" data-connected="false">สร้างฐานข้อมูลและ API ID</button></div>')+
             '</div>'+
           '</article>';
         const vendorCards=(d.shops||[]).map(shop=>{
@@ -592,12 +593,12 @@
           const connected=!!saved&&saved.status==='active';
           return '<article class="nova-tenant-store-card">'+
             '<div class="nova-tenant-store-head"><div><b>'+esc(shop.name||'ร้านค้า')+'</b><small>'+esc(shop.shopId)+' · '+esc(shop.status||'')+'</small></div><span class="nova-api-state '+(connected?'is-ready':'')+'">'+(connected?'เชื่อมต่อแล้ว':'ยังไม่มีฐานข้อมูล')+'</span></div>'+
-            '<div class="nova-tenant-storage-editor" data-tenant-type="vendor" data-tenant-id="'+esc(shop.shopId)+'" data-connected="'+(connected?'true':'false')+'">'+
-              '<label class="nova-settings-field"><span><b>VENDOR SHEET ID</b><small>'+ (connected?'แก้ไข SHEET ID ของร้านนี้':'ระบุ SHEET ID หรือเว้นว่างเพื่อสร้างใหม่')+'</small></span><input class="field" name="sheetId" value="'+esc(saved?.spreadsheetId||'')+'" placeholder="Google Spreadsheet ID หรือ URL"></label>'+
-              '<div class="nova-tenant-meta"><span>VENDOR API ID</span><b>'+(connected&&saved.apiConfigured?'····'+esc(saved.last4||''):'ยังไม่มี API ID')+'</b></div>'+
-              '<div class="nova-tenant-actions"><button type="button" class="btn primary sm" data-action="save-tenant-storage" data-tenant-type="vendor" data-tenant-id="'+esc(shop.shopId)+'" data-connected="'+(connected?'true':'false')+'">บันทึก</button>'+
-              (connected?'<button type="button" class="btn sm" data-action="rotate-tenant-api-key" data-tenant-type="vendor" data-tenant-id="'+esc(shop.shopId)+'">เปลี่ยน API ID</button><button type="button" class="btn sm" data-action="test-tenant-storage" data-tenant-type="vendor" data-tenant-id="'+esc(shop.shopId)+'">ทดสอบ</button><button type="button" class="btn sm danger" data-action="delete-tenant-storage" data-tenant-type="vendor" data-tenant-id="'+esc(shop.shopId)+'">ลบ</button>':'')+
-              '</div></div></article>';
+            (connected
+              ? '<div class="nova-tenant-meta"><span>VENDOR SHEET ID</span><code>'+esc(saved.spreadsheetId||'')+'</code></div>'+
+                '<div class="nova-tenant-meta"><span>VENDOR API ID</span><b>'+(saved.apiConfigured?'เชื่อมต่อแล้ว ····'+esc(saved.last4||''):'ยังไม่มี API ID')+'</b></div>'+
+                '<div class="nova-tenant-actions"><button type="button" class="btn sm" data-action="rotate-tenant-api-key" data-tenant-type="vendor" data-tenant-id="'+esc(shop.shopId)+'">สร้าง API ID ใหม่</button><button type="button" class="btn sm" data-action="test-tenant-storage" data-tenant-type="vendor" data-tenant-id="'+esc(shop.shopId)+'">ทดสอบ</button></div>'
+              : '<div class="notice warning">ร้านค้านี้ยังไม่มีฐานข้อมูลแยก</div><div class="nova-tenant-actions"><button type="button" class="btn primary sm" data-action="save-tenant-storage" data-tenant-type="vendor" data-tenant-id="'+esc(shop.shopId)+'" data-connected="false">สร้างฐานข้อมูลและ API ID</button></div>')+
+            '</article>';
         }).join('');
         const vendorCard=
           '<article class="nova-tenant-role-card nova-vendor-tenant-card">'+
@@ -605,18 +606,19 @@
             '<div class="nova-tenant-vendor-list">'+(vendorCards||'<div class="empty small">ยังไม่มีร้านค้าในระบบ</div>')+'</div>'+
           '</article>';
         const tenantStorageCards=
-          '<section class="nova-tenant-storage-section"><div class="nova-settings-section-heading"><div><h3>ฐานข้อมูลแยกตามประเภทผู้ใช้งาน</h3><p>บันทึก แก้ไข ทดสอบ และลบการเชื่อมต่อแยกตามบทบาท</p></div></div>'+
+          '<section class="nova-tenant-storage-section"><div class="nova-settings-section-heading"><div><h3>ฐานข้อมูลแยกตามประเภทผู้ใช้งาน</h3><p>ตรวจสอบการเชื่อมต่อ สร้าง API ID ใหม่ และทดสอบฐานข้อมูล</p></div></div>'+
             '<div class="nova-tenant-storage-grid">'+adminCard+customerCard+vendorCard+'</div>'+
             (c.tenantSyncError?'<div class="notice warning" style="margin-top:12px">พบปัญหาซิงก์ฐานข้อมูลแยก: '+esc(c.tenantSyncError)+' กรุณาตรวจสอบสิทธิ์แก้ไข Google Sheets ของ Apps Script</div>':'')+
-            '<div class="nova-connection-help"><b>หมายเหตุการลบ</b><span>การลบ CUSTOMER หรือ VENDOR คือการยกเลิกการเชื่อมต่อและ API ID เท่านั้น ไฟล์ Google Sheets เดิมจะไม่ถูกลบออกจาก Google Drive เพื่อป้องกันข้อมูลสูญหาย ส่วนฐานข้อมูล ADMIN เป็นฐานข้อมูลหลักของระบบจึงไม่อนุญาตให้ลบ</span></div>'+
+            '<div class="nova-connection-help"><b>หมายเหตุ</b><span>การสร้าง API ID ใหม่จะยกเลิก API ID เดิมทันที และต้องนำค่าใหม่ไปอัปเดตในระบบต้นทาง การสร้างฐานข้อมูลแยกจะสร้างไฟล์ Google Sheets ใหม่โดยอัตโนมัติเมื่อยังไม่มีการเชื่อมต่อ</span></div>'+
           '</section>';
-        const platformCards=
-          '<section class="nova-connection-card nova-platform-setting-card"><div class="nova-connection-card-head"><div><h3>ข้อมูลแพลตฟอร์มและสกุลเงิน</h3><p>ชื่อระบบและสกุลเงินหลักที่ใช้ทั่ว Marketplace</p></div><span class="nova-connection-icon">N</span></div>'+
-            '<label class="nova-settings-field"><span><b>ชื่อแพลตฟอร์ม</b><small>ชื่อที่แสดงบนแถบเมนูและหน้าร้าน</small></span><input class="field" name="platform_name" maxlength="160" value="'+esc(s.platform_name||'NOVA SHOP')+'" placeholder="เช่น NOVA SHOP"></label>'+
-            '<label class="nova-settings-field"><span><b>สกุลเงินเริ่มต้น</b><small>ใช้แสดงจำนวนเงินทั่วทั้งระบบ</small></span><select class="field" name="currency">'+[['THB','บาทไทย (THB)'],['MMK','จ๊าตเมียนมา (MMK)'],['USD','ดอลลาร์สหรัฐ (USD)']].map(x=>'<option value="'+x[0]+'" '+(s.currency===x[0]?'selected':'')+'>'+x[1]+'</option>').join('')+'</select></label></section>'+
-          '<section class="nova-connection-card nova-platform-setting-card"><div class="nova-connection-card-head"><div><h3>ภาษาและเวลา</h3><p>กำหนดเขตเวลา รูปแบบภาษา และวันที่ในระบบ</p></div><span class="nova-connection-icon">◷</span></div>'+
-            '<label class="nova-settings-field"><span><b>เขตเวลา</b><small>เลือกเขตเวลาหลักของ Marketplace</small></span><select class="field" name="timezone">'+[['Asia/Bangkok','กรุงเทพฯ (UTC+7)'],['Asia/Yangon','ย่างกุ้ง (UTC+6:30)'],['Asia/Singapore','สิงคโปร์ (UTC+8)'],['UTC','UTC']].map(x=>'<option value="'+x[0]+'" '+((s.timezone||'Asia/Bangkok')===x[0]?'selected':'')+'>'+x[1]+'</option>').join('')+'</select></label>'+
-            '<label class="nova-settings-field"><span><b>รูปแบบภาษาและวันที่</b><small>เลือกภาษาสำหรับตัวเลขและวันที่</small></span><select class="field" name="locale"><option value="th-TH" '+(s.locale==='en-US'?'':'selected')+'>ไทย (th-TH)</option><option value="en-US" '+(s.locale==='en-US'?'selected':'')+'>English (en-US)</option></select></label></section>';
+        const platformAndLocaleCard=
+          '<section class="nova-connection-card nova-platform-setting-card"><div class="nova-connection-card-head"><div><h3>ข้อมูลแพลตฟอร์ม ภาษาและเวลา</h3><p>รวมชื่อระบบ สกุลเงิน ภาษา และเขตเวลาของ Marketplace</p></div><span class="nova-connection-icon">⚙</span></div>'+
+            '<div class="nova-platform-combined-grid">'+
+              '<label class="nova-settings-field"><span><b>ชื่อแพลตฟอร์ม</b><small>ชื่อที่แสดงบนแถบเมนูและหน้าร้าน</small></span><input class="field" name="platform_name" maxlength="160" value="'+esc(s.platform_name||'NOVA SHOP')+'" placeholder="เช่น NOVA SHOP"></label>'+
+              '<label class="nova-settings-field"><span><b>สกุลเงินเริ่มต้น</b><small>ใช้แสดงจำนวนเงินทั่วทั้งระบบ</small></span><select class="field" name="currency">'+[['THB','บาทไทย (THB)'],['MMK','จ๊าตเมียนมา (MMK)'],['USD','ดอลลาร์สหรัฐ (USD)']].map(x=>'<option value="'+x[0]+'" '+(s.currency===x[0]?'selected':'')+'>'+x[1]+'</option>').join('')+'</select></label>'+
+              '<label class="nova-settings-field"><span><b>เขตเวลา</b><small>เลือกเขตเวลาหลักของ Marketplace</small></span><select class="field" name="timezone">'+[['Asia/Bangkok','กรุงเทพฯ (UTC+7)'],['Asia/Yangon','ย่างกุ้ง (UTC+6:30)'],['Asia/Singapore','สิงคโปร์ (UTC+8)'],['UTC','UTC']].map(x=>'<option value="'+x[0]+'" '+((s.timezone||'Asia/Bangkok')===x[0]?'selected':'')+'>'+x[1]+'</option>').join('')+'</select></label>'+
+              '<label class="nova-settings-field"><span><b>รูปแบบภาษาและวันที่</b><small>เลือกภาษาสำหรับตัวเลขและวันที่</small></span><select class="field" name="locale"><option value="th-TH" '+(s.locale==='en-US'?'':'selected')+'>ไทย (th-TH)</option><option value="en-US" '+(s.locale==='en-US'?'selected':'')+'>English (en-US)</option></select></label>'+
+            '</div></section>';
         const tradingSettings=
           '<section class="nova-connection-card nova-commerce-settings-card"><div class="nova-connection-card-head"><div><h3>การตั้งค่าการซื้อขาย</h3><p>ค่าธรรมเนียม การจัดส่ง การติดต่อ และเงื่อนไขการสมัครใช้งาน</p></div><span class="nova-connection-icon">⚙</span></div>'+
             '<div class="nova-commerce-settings-grid">'+
@@ -628,7 +630,7 @@
             '</div>'+
             '<div class="admin-check-row"><label><input type="checkbox" name="allow_vendor_registration" '+(s.allow_vendor_registration==='true'?'checked':'')+'> เปิดรับสมัครร้านค้า</label><label><input type="checkbox" name="allow_customer_registration" '+(s.allow_customer_registration==='true'?'checked':'')+'> เปิดรับสมัครลูกค้า</label></div>'+
           '</section>';
-        body=tenantStorageCards+'<form id="settings-form" class="nova-platform-settings-form"><div class="nova-platform-settings-grid">'+platformCards+tradingSettings+'</div><div class="nova-platform-settings-actions"><button class="btn primary" type="submit">บันทึกการตั้งค่าระบบ</button></div></form>';
+        body=tenantStorageCards+'<form id="settings-form" class="nova-platform-settings-form"><div class="nova-platform-settings-grid">'+platformAndLocaleCard+tradingSettings+'</div><div class="nova-platform-settings-actions"><div class="nova-settings-save-card"><button class="btn primary" type="submit">บันทึก</button></div></div></form>';
         break;
       }
       case 'roles': body=adminPanel('ผู้ใช้งานและสิทธิ์','เปลี่ยนบทบาทได้เฉพาะลูกค้า/ผู้ขาย และไม่สามารถยกระดับเป็นเจ้าของระบบจากหน้านี้',table(['ชื่อ','Username','อีเมล','บทบาท','สถานะ','จัดการ'],users.map(u=>`<tr><td>${esc(u.name)}</td><td>${esc(u.username)}</td><td>${esc(u.email)}</td><td><select class="field admin-role-select" data-user-id="${esc(u.userId)}" ${u.role==='admin'?'disabled':''}><option value="customer" ${u.role==='customer'?'selected':''}>ลูกค้า</option><option value="vendor" ${u.role==='vendor'?'selected':''}>ผู้ขาย</option><option value="admin" disabled>เจ้าของระบบ</option></select></td><td>${badge(u.status)}</td><td>${u.role==='admin'?'บัญชีหลัก':`<button class="btn sm" data-action="toggle-user" data-id="${esc(u.userId)}" data-status="${u.status==='active'?'suspended':'active'}">${u.status==='active'?'ระงับ':'เปิดใช้งาน'}</button>`}</td></tr>`).join('')));break;
