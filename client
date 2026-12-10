@@ -579,6 +579,30 @@
             '</section></div>'+
           '<section class="nova-connection-card nova-security-card"><div class="nova-connection-card-head"><div><h3>ความปลอดภัยเจ้าของระบบ</h3><p>เปลี่ยน ADMIN_PASSWORD โดยระบบจะบันทึกเฉพาะ Password Hash ไม่เก็บรหัสผ่านจริง</p></div><span class="nova-connection-icon">♙</span></div>'+
             '<form id="admin-password-settings-form" class="nova-security-fields"><label class="nova-settings-field"><span><b>รหัสผ่านปัจจุบัน</b></span><input class="field" type="password" name="currentPassword" autocomplete="current-password" required></label><label class="nova-settings-field"><span><b>ADMIN_PASSWORD ใหม่</b><small>อย่างน้อย 10 ตัวอักษร</small></span><input class="field" type="password" name="newPassword" autocomplete="new-password" minlength="10" required></label><label class="nova-settings-field"><span><b>ยืนยันรหัสผ่านใหม่</b></span><input class="field" type="password" name="confirmPassword" autocomplete="new-password" minlength="10" required></label><button type="submit" class="btn primary">เปลี่ยนรหัสผ่านเจ้าของระบบ</button></form></section>';
+        const tenantConnections=c.tenantConnections||{};
+        const customerStorage=tenantConnections.customer||{};
+        const vendorStorage=tenantConnections.vendors||[];
+        const adminApi=(c.apiSlots||{}).A||{};
+        const vendorStorageCards=(d.shops||[]).map(shop=>{
+          const saved=vendorStorage.find(x=>String(x.shopId)===String(shop.shopId));
+          const storeStatus=saved?(saved.status==='active'?'เชื่อมต่อแล้ว':'ปิดใช้งาน'):'ยังไม่มีฐานข้อมูล';
+          const controls=saved
+            ? '<div class="nova-tenant-meta"><span>Sheet ID</span><code>'+esc(saved.spreadsheetId||'')+'</code></div><div class="nova-tenant-meta"><span>API ID</span><b>'+(saved.apiConfigured?'····'+esc(saved.last4||''):'ยังไม่ได้สร้าง')+'</b></div><div class="nova-tenant-actions"><button type="button" class="btn sm" data-action="rotate-tenant-api-key" data-tenant-type="vendor" data-tenant-id="'+esc(shop.shopId)+'">สร้าง API ID ใหม่</button><button type="button" class="btn sm" data-action="test-tenant-storage" data-tenant-type="vendor" data-tenant-id="'+esc(shop.shopId)+'">ทดสอบ</button></div>'
+            : '<form class="nova-tenant-storage-form"><label class="nova-settings-field"><span><b>SHEET ID ร้านค้า</b><small>เว้นว่างเพื่อให้ระบบสร้าง Google Sheets ให้โดยอัตโนมัติ</small></span><input class="field" name="sheetId" placeholder="วาง Google Sheets ID (ไม่บังคับ)"></label><button type="button" class="btn primary sm" data-action="create-tenant-storage" data-tenant-type="vendor" data-tenant-id="'+esc(shop.shopId)+'">สร้าง SHEET ID + API ID</button></form>';
+          return '<article class="nova-tenant-store-card"><div class="nova-tenant-store-head"><div><b>'+esc(shop.name||'ร้านค้า')+'</b><small>'+esc(shop.shopId)+' · '+esc(shop.status||'')+'</small></div><span class="nova-api-state '+(saved&&saved.status==='active'?'is-ready':'')+'">'+storeStatus+'</span></div>'+controls+'</article>';
+        }).join('');
+        const tenantStorageCards=
+          '<section class="nova-connection-card nova-tenant-storage-section"><div class="nova-connection-card-head"><div><h3>ฐานข้อมูลแยกตามประเภทผู้ใช้งาน</h3><p>เจ้าของระบบใช้ฐานข้อมูลกลาง ลูกค้าใช้ฐานข้อมูลลูกค้า และร้านค้าแต่ละร้านมี Google Sheets กับ API ID ของตัวเอง</p></div><span class="nova-connection-icon">⇄</span></div>'+
+            '<div class="nova-tenant-storage-grid">'+
+              '<article class="nova-tenant-role-card"><div class="nova-tenant-role-title"><span class="nova-connection-icon">♙</span><div><b>เจ้าของระบบ (ADMIN)</b><small>ฐานข้อมูลกลางและ API หลัก</small></div></div><div class="nova-tenant-meta"><span>ADMIN SHEET ID</span><code>'+esc(c.idsheetA||'ยังไม่ได้ตั้งค่า')+'</code></div><div class="nova-tenant-meta"><span>ADMIN API ID</span><b>'+(adminApi.configured?'····'+esc(adminApi.last4||''):'ยังไม่ได้สร้าง')+'</b></div><div class="nova-tenant-actions"><button type="button" class="btn sm" data-action="generate-api-slot" data-slot="A">'+(adminApi.configured?'สร้าง ADMIN API ID ใหม่':'สร้าง ADMIN API ID')+'</button><button type="button" class="btn sm" data-action="test-api-slot" data-slot="A" '+(adminApi.configured?'':'disabled')+'>ทดสอบ</button></div></article>'+
+              '<article class="nova-tenant-role-card"><div class="nova-tenant-role-title"><span class="nova-connection-icon">♧</span><div><b>ลูกค้า (CUSTOMER)</b><small>ฐานข้อมูลลูกค้าร่วม แยกจากเจ้าของระบบและร้านค้า</small></div></div>'+
+                (customerStorage.configured?'<div class="nova-tenant-meta"><span>CUSTOMER SHEET ID</span><code>'+esc(customerStorage.spreadsheetId||'')+'</code></div><div class="nova-tenant-meta"><span>CUSTOMER API ID</span><b>'+(customerStorage.apiConfigured?'····'+esc(customerStorage.last4||''):'ยังไม่ได้สร้าง')+'</b></div><div class="nova-tenant-actions"><button type="button" class="btn sm" data-action="rotate-tenant-api-key" data-tenant-type="customer" data-tenant-id="CUSTOMER">สร้าง API ID ใหม่</button><button type="button" class="btn sm" data-action="test-tenant-storage" data-tenant-type="customer" data-tenant-id="CUSTOMER">ทดสอบ</button></div>'
+                : '<form class="nova-tenant-storage-form"><label class="nova-settings-field"><span><b>CUSTOMER SHEET ID</b><small>เว้นว่างเพื่อสร้าง Google Sheets ใหม่อัตโนมัติ</small></span><input class="field" name="sheetId" placeholder="วาง Google Sheets ID (ไม่บังคับ)"></label><button type="button" class="btn primary sm" data-action="create-tenant-storage" data-tenant-type="customer" data-tenant-id="CUSTOMER">สร้าง CUSTOMER SHEET + API ID</button></form>')+
+              '</article></div>'+
+            '<div class="nova-tenant-vendors-head"><b>ฐานข้อมูลร้านค้าแยกรายร้าน</b><span class="small muted">'+(d.shops||[]).length+' ร้านค้า</span></div>'+
+            '<div class="nova-tenant-vendor-grid">'+(vendorStorageCards||'<div class="empty small">ยังไม่มีร้านค้าในระบบ</div>')+'</div>'+
+            '<div class="nova-connection-help"><b>การจัดเก็บข้อมูล</b><span>ข้อมูลของร้านค้าแต่ละร้านและข้อมูลส่วนตัวของลูกค้าจะถูกคัดลอกเฉพาะขอบเขตของเจ้าของข้อมูลไปยังฐานข้อมูลแยก ข้อมูลเข้าสู่ระบบและบัญชีหลักยังคงอยู่ในฐานข้อมูล ADMIN เพื่อให้ตรวจสอบสิทธิ์ได้ ส่วนคำสั่งซื้อและการชำระเงินยังมีรายการกลางสำหรับรวมยอดและค่าธรรมเนียม</span><span>API ID แบบเต็มจะแสดงเพียงครั้งเดียว และระบบเก็บเฉพาะ Hash ไว้ในฐานข้อมูล ADMIN</span></div>'+
+          '</section>';
         const platformCards=
           '<div class="nova-platform-settings-grid">'+
             '<section class="nova-connection-card nova-platform-setting-card"><div class="nova-connection-card-head"><div><h3>ข้อมูลแพลตฟอร์ม</h3><p>กำหนดชื่อหลักที่ใช้แสดงบน Marketplace</p></div><span class="nova-connection-icon">N</span></div><label class="nova-settings-field"><span><b>ชื่อแพลตฟอร์ม</b><small>ชื่อที่แสดงบนแถบเมนูและหน้าร้าน</small></span><input class="field" name="platform_name" maxlength="160" value="'+esc(s.platform_name||'NOVA SHOP')+'" placeholder="เช่น NOVA SHOP"></label></section>'+
@@ -597,7 +621,7 @@
             '</div>'+
             '<div class="admin-check-row"><label><input type="checkbox" name="allow_vendor_registration" '+(s.allow_vendor_registration==='true'?'checked':'')+'> เปิดรับสมัครร้านค้า</label><label><input type="checkbox" name="allow_customer_registration" '+(s.allow_customer_registration==='true'?'checked':'')+'> เปิดรับสมัครลูกค้า</label></div>'+
           '</section>';
-        body='<form id="settings-form" class="nova-platform-settings-form">'+platformCards+tradingSettings+'<div class="nova-platform-settings-actions"><button class="btn primary" type="submit">บันทึกการตั้งค่าระบบ</button></div></form>'+connectionCards;break;}
+        body='<form id="settings-form" class="nova-platform-settings-form">'+platformCards+tradingSettings+'<div class="nova-platform-settings-actions"><button class="btn primary" type="submit">บันทึกการตั้งค่าระบบ</button></div></form>'+tenantStorageCards+connectionCards;break;}
       case 'roles': body=adminPanel('ผู้ใช้งานและสิทธิ์','เปลี่ยนบทบาทได้เฉพาะลูกค้า/ผู้ขาย และไม่สามารถยกระดับเป็นเจ้าของระบบจากหน้านี้',table(['ชื่อ','Username','อีเมล','บทบาท','สถานะ','จัดการ'],users.map(u=>`<tr><td>${esc(u.name)}</td><td>${esc(u.username)}</td><td>${esc(u.email)}</td><td><select class="field admin-role-select" data-user-id="${esc(u.userId)}" ${u.role==='admin'?'disabled':''}><option value="customer" ${u.role==='customer'?'selected':''}>ลูกค้า</option><option value="vendor" ${u.role==='vendor'?'selected':''}>ผู้ขาย</option><option value="admin" disabled>เจ้าของระบบ</option></select></td><td>${badge(u.status)}</td><td>${u.role==='admin'?'บัญชีหลัก':`<button class="btn sm" data-action="toggle-user" data-id="${esc(u.userId)}" data-status="${u.status==='active'?'suspended':'active'}">${u.status==='active'?'ระงับ':'เปิดใช้งาน'}</button>`}</td></tr>`).join('')));break;
       case 'activity': body=adminPanel('บันทึกกิจกรรม','รายการการทำงานล่าสุดเพื่อการตรวจสอบย้อนหลัง',table(['วันเวลา','ผู้ใช้งาน','บทบาท','กิจกรรม','รายละเอียด'],(d.logs||[]).map(x=>`<tr><td>${adminDate(x.created_at)}</td><td>${esc(x.userName)}</td><td>${esc(x.role)}</td><td><b>${esc(x.action)}</b></td><td class="admin-address">${esc(x.details_json||'')}</td></tr>`).join('')));break;
       case 'subscribers': body=adminPanel('ผู้รับข่าวสาร','รายชื่ออีเมลที่สมัครรับข่าวสารผ่านหน้าร้าน',table(['อีเมล','แหล่งที่มา','วันที่สมัคร','สถานะ'],(d.subscribers||[]).map(x=>`<tr><td>${esc(x.email)}</td><td>${esc(x.source)}</td><td>${adminDate(x.created_at)}</td><td>${badge(x.status)}</td></tr>`).join('')) ,`<button class="btn" data-action="export-subscribers">ส่งออก CSV</button>`);break;
@@ -2458,6 +2482,32 @@
         const key=String(b.dataset.key||''),enabled=!!b.checked;b.disabled=true;
         try{const patch={};patch[key]=enabled;const r=await run('updateAccountPreferences',state.token,patch);state.account.preferences=Object.assign({},state.account.preferences||{},r.preferences||{});if(key==='chat_available'){const statusNode=document.querySelector('.account-availability-state');if(statusNode){statusNode.classList.toggle('is-offline',!enabled);statusNode.innerHTML=`<span class="account-availability-dot ${enabled?'is-online':'is-offline'}"></span><b>${enabled?'พร้อมรับแชทลูกค้า':'ไม่พร้อมรับแชทชั่วคราว'}</b>`;}await refreshPublic();}toast('บันทึกการตั้งค่าแล้ว');}
         catch(err){b.checked=!enabled;throw err;}finally{b.disabled=false;}return;
+      }
+      if(['create-tenant-storage','rotate-tenant-api-key','test-tenant-storage'].includes(a)){
+        const kind=String(b.dataset.tenantType||''),tenantId=String(b.dataset.tenantId||'');
+        if(!kind||!tenantId)throw new Error('ข้อมูลฐานข้อมูลแยกไม่ครบถ้วน');
+        b.disabled=true;
+        try{
+          let r,title,description;
+          if(a==='create-tenant-storage'){
+            const sheetId=b.closest('form')?.elements?.sheetId?.value||'';
+            r=await run('createTenantStorage',state.token,kind,tenantId,sheetId);
+            title='สร้างฐานข้อมูลและ API ID สำเร็จ';
+            description='คัดลอก API ID นี้ไปเก็บในระบบต้นทาง คีย์แบบเต็มจะแสดงเพียงครั้งเดียว';
+          }else if(a==='rotate-tenant-api-key'){
+            r=await run('rotateTenantApiKey',state.token,kind,tenantId);
+            title='สร้าง API ID ใหม่สำเร็จ';
+            description='API ID เดิมของรายการนี้ถูกยกเลิกแล้ว กรุณาอัปเดตระบบต้นทางด้วยคีย์ใหม่นี้';
+          }else{
+            r=await run('testTenantStorage',state.token,kind,tenantId);
+            await loadAdminModule('store-settings',true);replaceWorkspaceModuleOnly();
+            toast('ทดสอบฐานข้อมูล '+kind+' สำเร็จ · '+r.spreadsheetName+' · '+r.eventId,'success');
+            return;
+          }
+          openModal('<div class="modal-head"><div><h2>'+esc(title)+'</h2><div class="small muted">'+esc(description)+'</div></div><button class="close-btn" data-action="close-modal">×</button></div><div class="modal-body"><div class="nova-tenant-meta"><span>ประเภท</span><b>'+esc(r.tenantType)+'</b></div><div class="nova-tenant-meta"><span>SHEET ID</span><code>'+esc(r.spreadsheetId||'')+'</code></div><div class="nova-tenant-meta"><span>ข้อมูลที่คัดลอก</span><b>'+esc(r.copiedRecords===undefined?'-':r.copiedRecords)+' รายการ</b></div><label class="field-label" style="margin-top:12px">API ID (คัดลอกและเก็บในระบบต้นทาง)</label><input id="new-system-api-key" class="field" readonly value="'+esc(r.apiKey)+'"><div class="account-form-actions" style="margin-top:12px"><button class="btn primary" data-action="copy-new-system-api-key">คัดลอก API ID</button><a class="btn" href="'+esc(r.spreadsheetUrl||'#')+'" target="_blank" rel="noopener">เปิด Google Sheets</a></div><p class="small muted" style="margin-top:10px">Webhook URL: '+esc(r.webhookUrl||'')+'</p></div>');
+          await loadAdminModule('store-settings',true);replaceWorkspaceModuleOnly();
+        }finally{b.disabled=false;}
+        return;
       }
       if(a==='generate-api-slot'){
          const slot=String(b.dataset.slot||'A').toUpperCase();b.disabled=true;
