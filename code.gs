@@ -1702,7 +1702,7 @@ function getCustomerChatWorkspaceData(token,selectedThreadId,targetShopId,contex
       if(!selectedShop||String(first.customer_id)!==String(u.user_id))throw new Error('ไม่มีสิทธิ์เข้าถึงบทสนทนานี้');
       // Mark only messages in the open thread as read for this customer.
       const sheet=ss.getSheetByName('ChatMessages'),values=sheet.getDataRange().getValues(),headers=values[0].map(String),idCol=headers.indexOf('message_id'),readCol=headers.indexOf('read_by_customer');
-      if(idCol>=0&&readCol>=0){const unreadIds=new Set(selectedRows.filter(m=>String(m.sender_role)!=='customer'&&!chatBool_(m.read_by_customer)).map(m=>String(m.message_id)));for(let r=1;r<values.length;r++){if(unreadIds.has(String(values[r][idCol])))sheet.getRange(r+1,readCol+1).setValue(true);}}
+      if(idCol>=0&&readCol>=0){const unreadIds=new Set(selectedRows.filter(m=>String(m.sender_role)!=='customer'&&!chatBool_(m.read_by_customer)).map(m=>String(m.message_id)));unreadIds.forEach(messageId=>updateById_(ss,'ChatMessages','message_id',messageId,{read_by_customer:true}));}
       selectedRows=chatRowsForThread_(ss,selected);
       const product=productForRows(selectedRows),last=selectedRows[selectedRows.length-1],shop=selectedShop;
       const customerPref=customerPreferenceFor(selected);selectedThread={threadId:selected,shopId:String(shop.shop_id),shopName:String(shop.shop_name||'ร้านค้า'),shopDescription:String(shop.description||''),avatarUrl:shopAvatar(shop),shopLogoUrl:String(shop.logo_url||''),shopCoverUrl:String(shop.cover_url||''),shopStatus:String(shop.status||''),latestText:String(last?.message||'').trim()||(last?.attachment_url?'ส่งไฟล์แนบ':'ข้อความ'),latestAttachment:last?.attachment_url||'',latestAt:last?.created_at||'',latestSenderRole:last?.sender_role||'',unreadCount:0,muted:customerPref.muted,blocked:customerPref.blocked,messageCount:selectedRows.length,product};
@@ -1798,7 +1798,7 @@ function markCustomerChatMessagesRead_(ss,customerId){
   let marked=0;
   for(let r=1;r<values.length;r++){
     if(String(values[r][customerCol])===String(customerId)&&String(values[r][senderCol])!=='customer'&&!chatBool_(values[r][readCol])){
-      sh.getRange(r+1,readCol+1).setValue(true);marked++;
+      updateById_(ss,'ChatMessages','message_id',String(values[r][headers.indexOf('message_id')]),{read_by_customer:true});marked++;
     }
   }
   return marked;
@@ -1815,7 +1815,7 @@ function markChatThreadRead(token,threadId,scope){
       if(u.role==='admin')return (type==='vendor_admin'?m.sender_role==='vendor':m.sender_role==='customer')&&!chatBool_(m.read_by_admin);
       return (type==='vendor_admin'?m.sender_role==='admin':m.sender_role==='customer')&&!chatBool_(m.read_by_vendor);
     }).map(m=>String(m.message_id)));
-    for(let r=1;r<values.length;r++){if(unreadIds.has(String(values[r][idCol])))sh.getRange(r+1,readCol+1).setValue(true);}
+    unreadIds.forEach(messageId=>updateById_(ss,'ChatMessages','message_id',messageId,{[readField]:true}));
     return ok_({marked:unreadIds.size});
   }catch(e){return fail_(e);}
 }
@@ -1841,15 +1841,8 @@ function deleteChatMessage(token,messageId,threadId,scope){
     const age=Date.now()-created.getTime();
     if(age<0||age>120000)throw new Error('ข้อความนี้ส่งเกิน 2 นาทีแล้ว ไม่สามารถลบได้');
     const sh=ss.getSheetByName('ChatMessages');
-    const values=sh.getDataRange().getValues(),headers=values[0].map(String);
-    const idCol=headers.indexOf('message_id');
-    if(idCol<0)throw new Error('ไม่พบคอลัมน์รหัสข้อความ');
-    let rowNumber=0;
-    for(let r=1;r<values.length;r++){
-      if(String(values[r][idCol])===id){rowNumber=r+1;break;}
-    }
-    if(!rowNumber)throw new Error('ข้อความนี้ถูกลบไปแล้ว');
-    sh.deleteRow(rowNumber);
+    if(!sh)throw new Error('ไม่พบตารางข้อความ');
+    if(!deleteById_(ss,'ChatMessages','message_id',id))throw new Error('ข้อความนี้ถูกลบไปแล้ว');
     logActivity_(ss,u.user_id,u.role,'DELETE_CHAT_MESSAGE',{threadId:tid,messageId:id});
     return ok_({deleted:true,messageId:id});
   }catch(e){return fail_(e);}
