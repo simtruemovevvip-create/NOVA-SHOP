@@ -380,7 +380,7 @@ function registerUser(form) {
     }
     logActivity_(ss, userId, role, 'REGISTER', {email, username, role});
     const token = createSession_(ss, userId, form && form.userAgent);
-    return ok_({token,user:publicUser_(user),generatedUsername:username,message:role==='vendor'?'สมัครสำเร็จ ชื่อผู้ใช้ของคุณคือ '+username+' ร้านค้ารอเจ้าของระบบอนุมัติก่อนเปิดขาย':'สมัครสมาชิกสำเร็จ ชื่อผู้ใช้ของคุณคือ '+username});
+    return ok_({token,user:publicUser_(user),message:role==='vendor'?'สร้างบัญชีร้านค้าสำเร็จ':'สมัครสมาชิกสำเร็จ'});
   } catch (err) { return fail_(err); } finally { try { lock.releaseLock(); } catch(e) {} }
 }
 
