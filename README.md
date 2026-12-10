@@ -49,13 +49,13 @@ The **ตั้งค่าระบบ** page supports additional connection pr
 - **ลูกค้า (CUSTOMER)**
 - **ฐานข้อมูลร้านค้าแยกรายร้าน** (each vendor shop has its own profile list)
 
-Each profile can independently store a Google Sheets \`SHEET ID\`, Google Drive \`FOLDER ID\`, and Apps Script \`WEB APP URL\`. Add, edit, test and remove profiles without overwriting the existing primary database settings. The backend verifies Sheets and Drive access when saving, and checks the Web App endpoint when the profile is tested.
+Each profile can independently store a Google Sheets `SHEET ID`, Google Drive `FOLDER ID`, and Apps Script `WEB APP URL`. Add, edit, test and remove profiles without overwriting the existing primary database settings. The backend verifies Sheets and Drive access when saving, and checks the Web App endpoint when the profile is tested.
 
-Connection profiles are stored in the primary database's \`ConnectionProfiles\` tab. The tab is created automatically by the schema migration when the updated \`code.gs\` first opens the database. No manual tab creation or \`setupSystem()\` rerun is required.
+Connection profiles are stored in the primary database's `ConnectionProfiles` tab. The tab is created automatically by the schema migration when the updated `code.gs` first opens the database. No manual tab creation or `setupSystem()` rerun is required. Run `authorizeConnectionProfileServices()` once from the Apps Script editor to authorize Drive and external-request checks for the new folder and Web App features.
 
-A profile can be marked **ใช้ FOLDER ID นี้เป็นโฟลเดอร์อัปโหลดหลัก**. New image uploads, payment proof files and chat attachments for that role use the selected folder. If no role-specific folder is selected, the app continues using the existing global \`FOLDER_ID\`.
+A profile can be marked **ใช้ FOLDER ID นี้เป็นโฟลเดอร์อัปโหลดหลัก**. New image uploads, payment proof files and chat attachments for that role use the selected folder. If no role-specific folder is selected, the app continues using the existing global `FOLDER_ID`.
 
-Extra \`SHEET ID\` and \`WEB APP URL\` values are saved and testable as separate connection profiles. They do not replace the primary ADMIN database or automatically change the existing CUSTOMER/VENDOR tenant database routing. The existing tenant database connections and API IDs remain intact.
+Extra `SHEET ID` and `WEB APP URL` values are saved and testable as separate connection profiles. They do not replace the primary ADMIN database or automatically change the existing CUSTOMER/VENDOR tenant database routing. The existing tenant database connections and API IDs remain intact.
 
 
 ## Loading large client-side code
