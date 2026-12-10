@@ -2175,7 +2175,7 @@ function tenantRecordTargets_(ss,table,record) {
   if(!shopId&&table==='OrderItems'){const order=orderFor(record.order_id);shopId=String(order&&order.shop_id||'');}
   if(!shopId&&table==='Payments'){const order=orderFor(record.order_id);shopId=String(order&&order.shop_id||'');}
   if(!shopId&&table==='Reviews'){const product=findBy_(ss,'Products','product_id',record.product_id);shopId=String(product&&product.shop_id||'');}
-  if(shopId&&TENANT_STORE_TABLES_.vendor.indexOf(table)>=0){
+  if(shopId&&TENANT_STORE_TABLES_.vendor.indexOf(table)>=0&&(table!=='ChatCRM'||String(record.owner_role)==='vendor')){
     const c=tenantConnection_(ss,'vendor',shopId);
     if(c)add('vendor',shopId,table,record);
   }
@@ -2193,24 +2193,6 @@ function tenantRecordTargets_(ss,table,record) {
   if(customerId&&TENANT_STORE_TABLES_.customer.indexOf(table)>=0){
     const c=tenantConnection_(ss,'customer','CUSTOMER');
     if(c)add('customer','CUSTOMER',table,record);
-  }
-  if(table==='ChatCRM'){
-    const role=String(record.owner_role||'');
-    if(role==='vendor'){
-      const c=tenantConnection_(ss,'vendor',record.shop_id);
-      if(c)add('vendor',record.shop_id,'ChatCRM',record);
-    }else if(role==='customer'){
-      const c=tenantConnection_(ss,'customer','CUSTOMER');
-      if(c)add('customer','CUSTOMER','ChatCRM',record);
-    }
-  }
-  if(table==='ChatQuickReplies'&&record.owner_role==='vendor'){
-    const c=tenantConnection_(ss,'vendor',record.shop_id);
-    if(c)add('vendor',record.shop_id,'ChatQuickReplies',record);
-  }
-  if(table==='ChatNotes'){
-    const c=tenantConnection_(ss,'vendor',record.shop_id);
-    if(c)add('vendor',record.shop_id,'ChatNotes',record);
   }
   return targets;
 }
