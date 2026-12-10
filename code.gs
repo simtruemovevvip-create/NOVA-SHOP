@@ -234,7 +234,7 @@ function setupSystem() {
  * Passwords are salted and hashed in the Users sheet; plaintext source settings are disabled.
  */
 function setAdminPasswordFromConfig() {
-  throw new Error('การตั้งรหัสผ่านผ่านค่าคงที่ถูกปิดใช้งานแล้ว กรุณาเปลี่ยนรหัสผ่านจากเมนู ตั้งค่าร้านค้า > ความปลอดภัย');
+  throw new Error('การตั้งรหัสผ่านผ่านค่าคงที่ถูกปิดใช้งานแล้ว กรุณาเปลี่ยนรหัสผ่านจากเมนู ตั้งค่าระบบ > ความปลอดภัย');
 }
 
 /** Connect this project to existing Google storage. Run manually from the editor as the owner. */
@@ -2175,7 +2175,7 @@ function driveFolder_() {
 
 function db_() {
   const id=configuredSpreadsheetId_();
-  if(!id)throw new Error('ยังไม่ได้เชื่อมต่อฐานข้อมูล กรุณากำหนด idsheetA ในเมนูตั้งค่าร้านค้า หรือรัน setupSystem() ก่อน');
+  if(!id)throw new Error('ยังไม่ได้เชื่อมต่อฐานข้อมูล กรุณากำหนด idsheetA ในเมนูตั้งค่าระบบ หรือรัน setupSystem() ก่อน');
   const ss=SpreadsheetApp.openById(id);
   const props=PropertiesService.getScriptProperties();
   if(props.getProperty('NOVA_SCHEMA_VERSION')!==APP_CONFIG.VERSION){ensureSchema_(ss);migrateUsernames_(ss);seedDefaults_(ss);ensureOfficialStore_(ss);props.setProperty('NOVA_SCHEMA_VERSION',APP_CONFIG.VERSION);}
