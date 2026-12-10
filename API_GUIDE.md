@@ -40,7 +40,8 @@ Slot B, C และ D ต้องใส่ Spreadsheet ID ก่อน จึ�
 
 ## 3. เตรียม Google Sheets, Drive และ Web App
 
-1. ใช้ Google Spreadsheet ที่มีข้อมูล NOVA SHOP เดิมเป็น `idsheetA` อย่าเลือกชีตเปล่าหรือชีตของระบบอื่น เพราะระบบจะตรวจสอบบัญชีเจ้าของระบบก่อนสลับฐานข้อมูล
+1. เปิด Apps Script แล้วตรวจสอบว่ามีไฟล์ 3 ไฟล์คือ `code.gs`, `index.html` และ HTML file ชื่อ `client` (ใส่ source จาก GitHub ไฟล์ `client` โดยไม่ต้องครอบด้วยแท็ก script) เพราะ Frontend JavaScript ถูกโหลดแยกผ่าน ContentService เพื่อลดปัญหาการโหลด HTML ขนาดใหญ่
+2. ใช้ Google Spreadsheet ที่มีข้อมูล NOVA SHOP เดิมเป็น `idsheetA` อย่าเลือกชีตเปล่าหรือชีตของระบบอื่น เพราะระบบจะตรวจสอบบัญชีเจ้าของระบบก่อนสลับฐานข้อมูล
 2. สำหรับ `idsheetB`–`idsheetD` ให้สร้าง Google Spreadsheet แยกตามงานที่ต้องการรับ Webhook และให้บัญชีเจ้าของ Apps Script มีสิทธิ์แก้ไขไฟล์เหล่านั้น
 3. ใส่ Google Drive Folder ID หรือ URL ของโฟลเดอร์ใน `FOLDER_ID` และให้บัญชีเจ้าของ Apps Script มีสิทธิ์แก้ไข
 4. ใน Apps Script เลือก **Deploy → New deployment → Web app** ตั้งค่า **Execute as: Me** เพื่อให้ Web App ใช้สิทธิ์เจ้าของโปรเจกต์ในการเขียน Google Sheets และเลือก **Who has access: Anyone** สำหรับระบบต้นทางที่เรียก API แบบ Server-to-Server (องค์กรบางแห่งอาจปิดการเข้าถึงแบบ Anyone ตามนโยบาย Workspace)
@@ -204,3 +205,8 @@ function sendEventToNovaShop() {
 - หากสงสัยว่าคีย์รั่ว ให้สร้าง API Key ใหม่ใน Slot นั้น แล้วอัปเดตระบบต้นทางทันที
 - เปลี่ยนรหัสผ่านเจ้าของระบบจากการ์ดความปลอดภัย และตรวจสอบสิทธิ์แชร์ Google Sheets/Drive ให้เหมาะสม
 - การเปลี่ยน `idsheetA` คือการเปลี่ยนฐานข้อมูลหลัก ต้องใช้ Spreadsheet ที่มีข้อมูลและบัญชี admin เดิมเท่านั้น
+
+
+## วิธีแก้กรณีหน้าเว็บโหลดแล้วขึ้น SyntaxError
+
+ไฟล์ JavaScript ฝั่ง Browser อยู่ใน Apps Script HTML file ชื่อ `client` แยกจาก `index` และ Backend จะส่งเป็น `ContentService.MimeType.JAVASCRIPT` ผ่าน `/exec?asset=client`. ต้องคัดลอกไฟล์ `client` ไปใส่ใน Apps Script ด้วย ห้ามเอา JavaScript ทั้งก้อนไปวางกลับใน `index` เพราะจะทำให้ HTML payload กลับมามีขนาดใหญ่และอาจเกิดปัญหาจากตัวโหลด HtmlService ของ Google อีกครั้ง
