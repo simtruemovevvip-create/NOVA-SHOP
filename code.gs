@@ -14,10 +14,10 @@
 // (ระบบจะแสดงรหัสผ่านครั้งเดียวใน Execution log ของ setupSystem)
 // หากกำหนดเอง ให้ใช้รหัสผ่านชั่วคราวที่คาดเดายากและเปลี่ยนทันทีหลังเข้าสู่ระบบ
 // -----------------------------------------------------------------------------
-const SHEET_ID = "1B8FOhTiYTOMBh-iGRZAhY8Aryzc51A2MILlwyxKn-zo";
-const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyA8SVveQKf06SG-ebADtDzfw1uhbaJLjOgYw8PI948rA4Y2Zh4LG7LgtmJtvK5P_Rg/exec";
-const FOLDER_ID = "1B6V8BWYbulPWemfyaQXuD-QlTy6ro7Ke";
-const ADMIN_PASSWORD = "1234";
+// Runtime configuration is stored in Script Properties and managed from the admin UI.
+const SHEET_ID = '';
+const WEB_APP_URL = '';
+const FOLDER_ID = '';
 
 const APP_CONFIG = {
   NAME: 'NOVA SHOP',
@@ -158,6 +158,7 @@ function setupSystem() {
     ssId = ss.getId();
   }
   props.setProperty('NOVA_SPREADSHEET_ID', ss.getId());
+  props.setProperty('NOVA_SPREADSHEET_ID_A', ss.getId());
 
   let folder = null;
   if (folderId) {
@@ -174,6 +175,7 @@ function setupSystem() {
     folder = DriveApp.createFolder('NOVA SHOP - Product Images');
   }
   props.setProperty('NOVA_DRIVE_FOLDER_ID', folder.getId());
+  if (webAppUrl) props.setProperty('NOVA_WEB_APP_URL', webAppUrl);
   if (!props.getProperty('NOVA_PASSWORD_PEPPER')) {
     props.setProperty('NOVA_PASSWORD_PEPPER', Utilities.getUuid() + Utilities.getUuid());
   }
@@ -187,7 +189,7 @@ function setupSystem() {
   let initialPassword = '';
   if (!admin) {
     const email = String(APP_CONFIG.INITIAL_ADMIN_EMAIL || Session.getEffectiveUser().getEmail() || 'admin@novashop.local').trim().toLowerCase();
-    initialPassword = String(ADMIN_PASSWORD || '').trim() || (randomToken_().slice(0, 16) + 'A9!');
+    initialPassword = randomToken_().slice(0, 16) + 'A9!';
     const salt = randomToken_();
     const now = now_();
     append_(ss, 'Users', {
@@ -218,23 +220,7 @@ function setupSystem() {
  * immediately after the first login and do not leave a weak password in source.
  */
 function setAdminPasswordFromConfig() {
-  ownerOnly_();
-  const password = String(ADMIN_PASSWORD || '');
-  if (!password) throw new Error('กรุณากำหนด ADMIN_PASSWORD ก่อน');
-  const ss = db_();
-  const admin = records_(ss, 'Users').find(u => u.role === 'admin');
-  if (!admin) throw new Error('ยังไม่พบบัญชีเจ้าของระบบ กรุณารัน setupSystem() ก่อน');
-  const salt = randomToken_();
-  updateById_(ss, 'Users', 'user_id', admin.user_id, {
-    salt,
-    password_hash: passwordHash_(password, salt),
-    updated_at: now_()
-  });
-  records_(ss, 'Sessions').filter(x => x.user_id === admin.user_id && x.status === 'active')
-    .forEach(x => updateById_(ss, 'Sessions', 'session_id', x.session_id, {status: 'revoked'}));
-  logActivity_(ss, admin.user_id, 'admin', 'ADMIN_PASSWORD_RESET_FROM_CONFIG', {source: 'Apps Script Editor'});
-  Logger.log('ตั้งรหัสผ่านบัญชี admin ตาม ADMIN_PASSWORD แล้ว กรุณาเข้าสู่ระบบและเปลี่ยนรหัสผ่านทันที');
-  return 'ตั้งรหัสผ่าน admin ตามค่าคงที่เรียบร้อยแล้ว';
+  throw new Error('การตั้งรหัสผ่านผ่านค่าคงที่ถูกปิดใช้งานแล้ว กรุณาเปลี่ยนรหัสผ่านจากเมนู ตั้งค่าร้านค้า > ความปลอดภัย');
 }
 
 /** Connect this project to existing Google storage. Run manually from the editor as the owner. */
@@ -551,14 +537,48 @@ function setSystemMaintenanceMode(token,enabled){
     return ok_({enabled:!!enabled});
   }catch(err){return fail_(err);}
 }
-function rotateSystemApiKey(token){
-  try{
-    const ss=db_(),user=auth_(token);requireRole_(user,['admin']);
-    const raw='nova_live_'+randomToken_()+randomToken_();
-    const props=PropertiesService.getScriptProperties();props.setProperty('NOVA_API_KEY_HASH',tokenHash_(raw));props.setProperty('NOVA_API_KEY_LAST4',raw.slice(-4));
-    logActivity_(ss,user.user_id,user.role,'ROTATE_SYSTEM_API_KEY',{last4:raw.slice(-4)});
-    return ok_({apiKey:raw,last4:raw.slice(-4),webhookUrl:configuredWebAppUrl_()});
-  }catch(err){return fail_(err);}
+function rotateSystemApiKey(token) {
+  return rotateSystemApiKeySlot(token, 'A');
+}
+
+function rotateSystemApiKeySlot(token, slot) {
+  try {
+    const ss = db_(), user = auth_(token);
+    requireRole_(user, ['admin']);
+    const letter = String(slot || 'A').toUpperCase();
+    if (!['A','B','C','D'].includes(letter)) throw new Error('API Slot ไม่ถูกต้อง');
+    const spreadsheetId = apiSpreadsheetId_(letter);
+    if (!spreadsheetId) throw new Error('กรุณากำหนด idsheet' + letter + ' ก่อนสร้าง API Key');
+    const target = SpreadsheetApp.openById(spreadsheetId);
+    const raw = 'nova_live_' + randomToken_() + randomToken_();
+    const props = PropertiesService.getScriptProperties();
+    props.setProperty('NOVA_API_KEY_' + letter + '_HASH', tokenHash_(raw));
+    props.setProperty('NOVA_API_KEY_' + letter + '_LAST4', raw.slice(-4));
+    if (letter === 'A') {
+      props.setProperty('NOVA_API_KEY_HASH', tokenHash_(raw));
+      props.setProperty('NOVA_API_KEY_LAST4', raw.slice(-4));
+    }
+    logActivity_(ss, user.user_id, user.role, 'ROTATE_SYSTEM_API_KEY', {slot:letter,last4:raw.slice(-4)});
+    return ok_({apiKey:raw,last4:raw.slice(-4),slot:letter,spreadsheetName:target.getName(),webhookUrl:configuredWebAppUrl_()});
+  } catch (err) { return fail_(err); }
+}
+
+function testSystemApiSlot(token, slot) {
+  try {
+    const ss = db_(), user = auth_(token);
+    requireRole_(user, ['admin']);
+    const letter = String(slot || 'A').toUpperCase();
+    if (!['A','B','C','D'].includes(letter)) throw new Error('API Slot ไม่ถูกต้อง');
+    const props = PropertiesService.getScriptProperties();
+    const configured = props.getProperty('NOVA_API_KEY_' + letter + '_HASH') || (letter === 'A' ? props.getProperty('NOVA_API_KEY_HASH') : '');
+    if (!configured) throw new Error('ยังไม่ได้สร้าง idapi' + letter + ' กรุณาสร้าง API Key ก่อน');
+    const spreadsheetId = apiSpreadsheetId_(letter);
+    if (!spreadsheetId) throw new Error('ยังไม่ได้กำหนด idsheet' + letter);
+    const target = SpreadsheetApp.openById(spreadsheetId);
+    const eventId = appendApiWebhookEvent_(target, letter, 'nova.api.test', JSON.stringify({test:true,requestedBy:user.user_id}));
+    logActivity_(ss, user.user_id, user.role, 'TEST_SYSTEM_API', {slot:letter,eventId});
+    return ok_({slot:letter,spreadsheetName:target.getName(),eventId,testedAt:now_(),message:'เชื่อมต่อและเขียนข้อมูลทดสอบสำเร็จ'});
+  } catch (err) { return fail_(err); }
 }
 function twoFactorSecretKey_(userId){return 'NOVA_2FA_SECRET_'+String(userId||'');}
 function twoFactorPendingKey_(userId){return 'NOVA_2FA_PENDING_'+String(userId||'');}
@@ -1126,7 +1146,7 @@ function getAdminModuleData(token, module) {
       case 'reviews': data.reviews=records_(ss,'Reviews').sort(descDate_).map(r=>{const p=products.find(x=>x.product_id===r.product_id)||{};const u=users.find(x=>x.user_id===r.customer_id)||{};return Object.assign({},r,{productName:p.name||'',customerName:u.name||''});});break;
       case 'banners': data.banners=records_(ss,'Banners').sort((a,b)=>Number(a.sort_order)-Number(b.sort_order));break;
       case 'reports': data.reports=buildReports_(ss);break;
-      case 'store-settings': data.settings=settingsObject_(ss);data.shop=official?adminShop_(official):null;break;
+      case 'store-settings': data.settings=settingsObject_(ss);data.shop=official?adminShop_(official):null;data.connectionSettings=connectionSettingsObject_();break;
       case 'roles': data.users=users.slice().sort(descDate_).map(publicUser_);break;
       case 'activity': data.logs=records_(ss,'ActivityLogs').sort(descDate_).slice(0,500).map(x=>Object.assign({},x,{userName:(users.find(u=>u.user_id===x.user_id)||{}).name||'บัญชีที่ไม่พบ'}));break;
       case 'subscribers': data.subscribers=records_(ss,'Subscribers').sort(descDate_);break;
@@ -1974,20 +1994,157 @@ function normalizeGoogleId_(value, label) {
   if (!/^[a-zA-Z0-9_-]{20,}$/.test(id)) throw new Error(label + ' ไม่ถูกต้อง กรุณาใส่ ID หรือ URL ของ Google');
   return id;
 }
+function apiSpreadsheetId_(slot) {
+  const letter = String(slot || 'A').toUpperCase();
+  if (!['A','B','C','D'].includes(letter)) return '';
+  const props = PropertiesService.getScriptProperties();
+  const raw = letter === 'A'
+    ? (props.getProperty('NOVA_SPREADSHEET_ID_A') || props.getProperty('NOVA_SPREADSHEET_ID') || '')
+    : (props.getProperty('NOVA_SPREADSHEET_ID_' + letter) || '');
+  return raw ? normalizeGoogleId_(raw, 'idsheet' + letter) : '';
+}
+
+function connectionSettingsObject_() {
+  const props = PropertiesService.getScriptProperties();
+  const result = {};
+  ['A','B','C','D'].forEach(letter => {
+    result['idsheet' + letter] = letter === 'A'
+      ? (props.getProperty('NOVA_SPREADSHEET_ID_A') || props.getProperty('NOVA_SPREADSHEET_ID') || '')
+      : (props.getProperty('NOVA_SPREADSHEET_ID_' + letter) || '');
+  });
+  result.folderId = props.getProperty('NOVA_DRIVE_FOLDER_ID') || '';
+  try { result.webAppUrl = configuredWebAppUrl_(); } catch (err) { result.webAppUrl = ''; }
+  result.apiSlots = {};
+  ['A','B','C','D'].forEach(letter => {
+    const hash = props.getProperty('NOVA_API_KEY_' + letter + '_HASH') || (letter === 'A' ? props.getProperty('NOVA_API_KEY_HASH') : '');
+    const last4 = props.getProperty('NOVA_API_KEY_' + letter + '_LAST4') || (letter === 'A' ? props.getProperty('NOVA_API_KEY_LAST4') : '');
+    result.apiSlots[letter] = {configured:!!hash,last4:last4 || ''};
+  });
+  return result;
+}
+
+function saveConnectionSettings(token, values) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(10000);
+    const sourceSs = db_(), user = auth_(token);
+    requireRole_(user, ['admin']);
+    const input = values || {};
+    const ids = {};
+    let targetPrimary = null;
+
+    ['A','B','C','D'].forEach(letter => {
+      const raw = String(input['idsheet' + letter] || '').trim();
+      if (letter === 'A' && !raw) throw new Error('กรุณาระบุ idsheetA ซึ่งเป็นฐานข้อมูลหลัก');
+      if (!raw) return;
+      const id = normalizeGoogleId_(raw, 'idsheet' + letter);
+      const opened = SpreadsheetApp.openById(id);
+      ids[letter] = id;
+      if (letter === 'A') targetPrimary = opened;
+    });
+
+    if (!targetPrimary) throw new Error('ไม่สามารถเปิด idsheetA ได้');
+    const targetId = ids.A;
+    const currentId = configuredSpreadsheetId_();
+    if (targetId !== currentId) {
+      if (!targetPrimary.getSheetByName('Users') || !targetPrimary.getSheetByName('Sessions')) {
+        throw new Error('idsheetA ใหม่ยังไม่มีโครงสร้าง NOVA SHOP หรือยังไม่มี Users/Sessions กรุณาใช้ฐานข้อมูลเดิมหรือเตรียมสำเนาฐานข้อมูลก่อนสลับ');
+      }
+      const targetAdmin = records_(targetPrimary, 'Users').find(row => row.user_id === user.user_id && row.role === 'admin' && row.status === 'active');
+      if (!targetAdmin || targetAdmin.password_hash !== user.password_hash) {
+        throw new Error('idsheetA ใหม่ไม่ตรงกับบัญชีเจ้าของระบบปัจจุบัน เพื่อป้องกันการล็อกอินไม่ได้ กรุณาใช้สำเนาฐานข้อมูล NOVA SHOP ที่มีบัญชี admin เดิม');
+      }
+      ensureSchema_(targetPrimary);
+      migrateUsernames_(targetPrimary);
+      seedDefaults_(targetPrimary);
+      ensureOfficialStore_(targetPrimary);
+      const currentTokenHash = tokenHash_(token);
+      const sourceSession = records_(sourceSs, 'Sessions').find(row => row.token_hash === currentTokenHash && row.status === 'active');
+      if (!sourceSession) throw new Error('ไม่พบเซสชันปัจจุบัน กรุณาเข้าสู่ระบบใหม่แล้วลองอีกครั้ง');
+      const exists = records_(targetPrimary, 'Sessions').some(row => row.token_hash === currentTokenHash && row.status === 'active');
+      if (!exists) append_(targetPrimary, 'Sessions', sourceSession);
+    }
+
+    const folderRaw = String(input.FOLDER_ID || input.folderId || '').trim() || String(configuredFolderId_() || '');
+    const folderId = normalizeGoogleId_(folderRaw, 'FOLDER_ID');
+    const folder = DriveApp.getFolderById(folderId);
+
+    const suppliedWebUrl = String(input.WEB_APP_URL || input.webAppUrl || '').trim();
+    const webUrl = suppliedWebUrl || String(PropertiesService.getScriptProperties().getProperty('NOVA_WEB_APP_URL') || ScriptApp.getService().getUrl() || '').trim();
+    if (webUrl && !/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec(?:[?#].*)?$/.test(webUrl)) {
+      throw new Error('WEB_APP_URL ต้องเป็น URL ของ Google Apps Script Web App และลงท้ายด้วย /exec');
+    }
+
+    const props = PropertiesService.getScriptProperties();
+    props.setProperty('NOVA_SPREADSHEET_ID_A', targetId);
+    props.setProperty('NOVA_SPREADSHEET_ID', targetId);
+    ['B','C','D'].forEach(letter => {
+      if (ids[letter]) props.setProperty('NOVA_SPREADSHEET_ID_' + letter, ids[letter]);
+      else props.deleteProperty('NOVA_SPREADSHEET_ID_' + letter);
+    });
+    props.setProperty('NOVA_DRIVE_FOLDER_ID', folder.getId());
+    if (webUrl) props.setProperty('NOVA_WEB_APP_URL', webUrl);
+    else props.deleteProperty('NOVA_WEB_APP_URL');
+
+    ensureSchema_(targetPrimary);
+    migrateUsernames_(targetPrimary);
+    seedDefaults_(targetPrimary);
+    ensureOfficialStore_(targetPrimary);
+    props.setProperty('NOVA_SCHEMA_VERSION', APP_CONFIG.VERSION);
+    logActivity_(targetPrimary, user.user_id, user.role, 'SAVE_CONNECTION_SETTINGS', {
+      idsheetSlots:Object.keys(ids),folderConfigured:true,webAppUrlConfigured:!!webUrl
+    });
+    return ok_({
+      connections:connectionSettingsObject_(),
+      primarySheetName:targetPrimary.getName(),
+      folderName:folder.getName(),
+      message:'บันทึกการเชื่อมต่อเรียบร้อย'
+    });
+  } catch (err) {
+    return fail_(err);
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
+  }
+}
+
+function appendApiWebhookEvent_(ss, slot, eventName, payloadJson) {
+  const headers = ['event_id','event_name','payload_json','received_at','source'];
+  let sheet = ss.getSheetByName('WebhookEvents');
+  if (!sheet) sheet = ss.insertSheet('WebhookEvents');
+  let current = [];
+  if (sheet.getLastRow() === 0) {
+    sheet.getRange(1,1,1,headers.length).setValues([headers]);
+    sheet.setFrozenRows(1);
+    current = headers.slice();
+  } else {
+    current = sheet.getRange(1,1,1,Math.max(sheet.getLastColumn(),1)).getDisplayValues()[0].map(String);
+    headers.forEach(header => {
+      if (!current.includes(header)) {
+        current.push(header);
+        sheet.getRange(1,current.length).setValue(header);
+      }
+    });
+  }
+  const record = {
+    event_id:id_('WHK'),
+    event_name:clean_(eventName || 'webhook.received',100),
+    payload_json:String(payloadJson || '{}').slice(0,20000),
+    received_at:now_(),
+    source:'api-slot-' + String(slot || 'A')
+  };
+  sheet.appendRow(current.map(header => record[header] === undefined ? '' : record[header]));
+  return record.event_id;
+}
+
 function configuredSpreadsheetId_() {
-  const fromCode = String(SHEET_ID || '').trim();
-  if (fromCode) return normalizeGoogleId_(fromCode, 'SHEET_ID');
-  const fromProperties = PropertiesService.getScriptProperties().getProperty('NOVA_SPREADSHEET_ID') || '';
-  return fromProperties ? normalizeGoogleId_(fromProperties, 'NOVA_SPREADSHEET_ID') : '';
+  return apiSpreadsheetId_('A');
 }
 function configuredFolderId_() {
-  const fromCode = String(FOLDER_ID || '').trim();
-  if (fromCode) return normalizeGoogleId_(fromCode, 'FOLDER_ID');
   const fromProperties = PropertiesService.getScriptProperties().getProperty('NOVA_DRIVE_FOLDER_ID') || '';
   return fromProperties ? normalizeGoogleId_(fromProperties, 'NOVA_DRIVE_FOLDER_ID') : '';
 }
 function configuredWebAppUrl_() {
-  const configured = String(WEB_APP_URL || '').trim();
+  const configured = String(PropertiesService.getScriptProperties().getProperty('NOVA_WEB_APP_URL') || '').trim();
   if (configured) {
     if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec(?:[?#].*)?$/.test(configured)) {
       throw new Error('WEB_APP_URL ต้องเป็น URL ที่ Deploy แล้วและลงท้ายด้วย /exec');
@@ -2004,7 +2161,7 @@ function driveFolder_() {
 
 function db_() {
   const id=configuredSpreadsheetId_();
-  if(!id)throw new Error('ยังไม่ได้เชื่อมต่อฐานข้อมูล กรุณากำหนด SHEET_ID ด้านบนของ code.gs หรือรัน setupSystem() ก่อน');
+  if(!id)throw new Error('ยังไม่ได้เชื่อมต่อฐานข้อมูล กรุณากำหนด idsheetA ในเมนูตั้งค่าร้านค้า หรือรัน setupSystem() ก่อน');
   const ss=SpreadsheetApp.openById(id);
   const props=PropertiesService.getScriptProperties();
   if(props.getProperty('NOVA_SCHEMA_VERSION')!==APP_CONFIG.VERSION){ensureSchema_(ss);migrateUsernames_(ss);seedDefaults_(ss);ensureOfficialStore_(ss);props.setProperty('NOVA_SCHEMA_VERSION',APP_CONFIG.VERSION);}
