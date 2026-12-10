@@ -2439,6 +2439,21 @@ body[data-theme="dark"] .chat-composer-area .btn.primary{background:#2563eb!impo
     body[data-theme="dark"] .nova-connection-help code{background:#0d1117;color:#93c5fd}
 
 
+
+    /* Marketplace system settings: responsive cards for platform, currency, locale and timezone */
+    .nova-platform-settings-form{display:grid;gap:14px;margin:0 0 16px}
+    .nova-platform-settings-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+    .nova-platform-setting-card{display:flex;flex-direction:column;gap:12px;min-height:174px}
+    .nova-platform-setting-card .nova-connection-card-head{margin-bottom:0}
+    .nova-platform-setting-card .nova-settings-field{margin-top:auto}
+    .nova-commerce-settings-card{display:grid;gap:14px}
+    .nova-commerce-settings-card .nova-connection-card-head{margin-bottom:0}
+    .nova-commerce-settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+    .nova-commerce-settings-grid .span2{grid-column:1/-1}
+    .nova-platform-settings-actions{display:flex;justify-content:flex-end}
+    @media(max-width:1100px){.nova-platform-settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:600px){.nova-platform-settings-grid,.nova-commerce-settings-grid{grid-template-columns:1fr}.nova-commerce-settings-grid .span2{grid-column:auto}.nova-platform-setting-card{min-height:0}.nova-platform-settings-actions,.nova-platform-settings-actions .btn{width:100%}}
+    body[data-theme="dark"] .nova-platform-setting-card,body[data-theme="dark"] .nova-commerce-settings-card{background:#161b22;border-color:#30363d}
 </style>
 </head>
 <body>
