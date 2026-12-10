@@ -3,9 +3,26 @@
  * Database: Google Sheets | Product images: Google Drive
  * Install: run setupSystem() once from the Apps Script editor.
  */
+// -----------------------------------------------------------------------------
+// CONNECTION CONFIGURATION
+// ใส่ค่า ID ของ Google Sheets / Web App URL / Google Drive Folder ได้ที่นี่
+// หากเว้นว่าง ระบบจะใช้ค่าเดิมจาก Script Properties อัตโนมัติ
+// SHEET_ID: ใช้ Spreadsheet ID (ไม่ใช่ชื่อไฟล์)
+// WEB_APP_URL: ใช้ URL ที่ Deploy แล้วและลงท้ายด้วย /exec
+// FOLDER_ID: ใช้ Google Drive Folder ID สำหรับเก็บรูปสินค้า/ไฟล์สำรอง
+// ADMIN_PASSWORD: เว้นว่างเพื่อให้ระบบสุ่มรหัสผ่านเจ้าของระบบครั้งแรก
+// (ระบบจะแสดงรหัสผ่านครั้งเดียวใน Execution log ของ setupSystem)
+// หากกำหนดเอง ให้ใช้รหัสผ่านชั่วคราวที่คาดเดายากและเปลี่ยนทันทีหลังเข้าสู่ระบบ
+// -----------------------------------------------------------------------------
+const SHEET_ID = "1B8FOhTiYTOMBh-iGRZAhY8Aryzc51A2MILlwyxKn-zo";
+const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyA8SVveQKf06SG-ebADtDzfw1uhbaJLjOgYw8PI948rA4Y2Zh4LG7LgtmJtvK5P_Rg/exec";
+const FOLDER_ID = "1B6V8BWYbulPWemfyaQXuD-QlTy6ro7Ke";
+const ADMIN_PASSWORD = "1234";
+
 const APP_CONFIG = {
   NAME: 'NOVA SHOP',
-  VERSION: '1.2.0',
+  APP_VERSION: '1.3.45.1',
+  VERSION: '1.3.45', // Optimistic UI, instant cart/chat state synchronization and top-right toast feedback.
   SESSION_HOURS: 24,
   MAX_IMAGE_BYTES: 3 * 1024 * 1024,
   DEFAULT_COMMISSION: 5,
@@ -14,8 +31,8 @@ const APP_CONFIG = {
 
 const TABLES = {
   Settings: ['key','value','updated_at'],
-  Users: ['user_id','email','password_hash','salt','name','phone','role','status','created_at','updated_at','username'],
-  Sessions: ['session_id','user_id','token_hash','expires_at','created_at','last_seen_at','status'],
+  Users: ['user_id','email','password_hash','salt','name','phone','wallet_balance','role','status','created_at','updated_at','username','two_factor_enabled','two_factor_secret'],
+  Sessions: ['session_id','user_id','token_hash','expires_at','created_at','last_seen_at','status','user_agent','device_label'],
   PasswordResets: ['reset_id','user_id','code_hash','expires_at','attempts','used','created_at'],
   Shops: ['shop_id','owner_user_id','shop_name','slug','description','logo_url','cover_url','commission_rate','balance','status','is_official','is_demo','created_at','updated_at'],
   Categories: ['category_id','name','slug','parent_id','status','sort_order','created_at'],
@@ -30,13 +47,18 @@ const TABLES = {
   Coupons: ['coupon_id','code','discount_type','discount_value','min_order','start_at','end_at','usage_limit','used_count','status','created_at','updated_at'],
   Payouts: ['payout_id','shop_id','amount','bank_name','account_name','account_number','status','admin_note','requested_at','processed_at'],
   ActivityLogs: ['log_id','user_id','role','action','details_json','created_at'],
-  ChatMessages: ['message_id','thread_id','shop_id','customer_id','order_id','sender_id','sender_role','message','attachment_url','read_by_admin','read_by_customer','created_at'],
+  ChatMessages: ['message_id','thread_id','shop_id','customer_id','order_id','product_id','sender_id','sender_role','message','attachment_url','read_by_admin','read_by_vendor','read_by_customer','created_at','conversation_type'],
+  ChatNotes: ['note_id','thread_id','shop_id','customer_id','note','updated_by','updated_at'],
+  ChatCRM: ['crm_id','thread_id','shop_id','customer_id','owner_user_id','owner_role','display_name','tags_json','assignee_id','status','rank','promotion_status','blocked','pinned','hidden','muted','updated_at'],
+  ChatQuickReplies: ['quick_reply_id','owner_user_id','owner_role','shop_id','title','message','sort_order','created_at','updated_at','keyword','category'],
   ReturnRequests: ['return_id','order_id','customer_id','shop_id','reason','details','evidence_url','refund_amount','status','admin_note','restock_done','created_at','updated_at'],
   Promotions: ['promotion_id','name','description','discount_type','discount_value','start_at','end_at','status','created_at','updated_at'],
   FlashDeals: ['deal_id','product_id','discount_type','discount_value','start_at','end_at','quota','sold','status','created_at','updated_at'],
   Banners: ['banner_id','title','subtitle','image_url','target_url','position','sort_order','start_at','end_at','status','created_at','updated_at'],
   Subscribers: ['subscriber_id','email','status','source','created_at','updated_at'],
-  Backups: ['backup_id','file_id','file_name','size_bytes','created_at','created_by','status']
+  Backups: ['backup_id','file_id','file_name','size_bytes','created_at','created_by','status'],
+  AccountPreferences: ['preference_id','user_id','role','display_name','phone','avatar_url','position_label','chat_available','sound_notifications','primary_address','bank_name','bank_account_name','bank_account_number','updated_at'],
+  WebhookEvents: ['event_id','event_name','payload_json','received_at','source']
 };
 
 const DEFAULT_CATEGORIES = [
@@ -48,13 +70,16 @@ const DEFAULT_CATEGORIES = [
 const DEFAULT_SETTINGS = {
   platform_name: 'NOVA SHOP',
   currency: 'THB',
+  locale: 'th-TH',
+  timezone: 'Asia/Bangkok',
   commission_rate: String(APP_CONFIG.DEFAULT_COMMISSION),
   shipping_flat: '0',
   allow_vendor_registration: 'true',
   allow_customer_registration: 'true',
   store_announcement: 'ยินดีต้อนรับสู่ NOVA SHOP Marketplace',
   support_email: '',
-  bank_transfer_instructions: ''
+  bank_transfer_instructions: '',
+  maintenance_mode: 'false'
 };
 
 function doGet() {
@@ -63,30 +88,92 @@ function doGet() {
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1');
 }
 
+/** Authenticated generic webhook receiver. API keys are stored as hashes and shown only once. */
+function doPost(e) {
+  try {
+    const body = JSON.parse(String(e && e.postData && e.postData.contents || '{}'));
+    const supplied = String(body.apiKey || '');
+    const expected = PropertiesService.getScriptProperties().getProperty('NOVA_API_KEY_HASH') || '';
+    if (!expected || !supplied || !constantTimeEqual_(tokenHash_(supplied), expected)) {
+      return ContentService.createTextOutput(JSON.stringify({ok:false,message:'Unauthorized'})).setMimeType(ContentService.MimeType.JSON);
+    }
+    const ss = db_();
+    const eventName = clean_(body.event || 'webhook.received', 100);
+    const payload = JSON.stringify(body.data === undefined ? {} : body.data).slice(0, 20000);
+    append_(ss, 'WebhookEvents', {event_id:id_('WHK'),event_name:eventName,payload_json:payload,received_at:now_(),source:'api-key'});
+    return ContentService.createTextOutput(JSON.stringify({ok:true,accepted:true,event:eventName})).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ok:false,message:String(err && err.message || err)})).setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+/** Non-mutating diagnostics. Run from the Apps Script editor if the Web App cannot connect. */
+function diagnoseNovaShop() {
+  const props = PropertiesService.getScriptProperties();
+  const spreadsheetId = configuredSpreadsheetId_();
+  const driveFolderId = configuredFolderId_();
+  const result = {
+    appVersion: APP_CONFIG.APP_VERSION,
+    schemaVersion: props.getProperty('NOVA_SCHEMA_VERSION') || '(not set)',
+    spreadsheetConfigured: Boolean(spreadsheetId),
+    driveFolderConfigured: Boolean(driveFolderId),
+    webAppUrlConfigured: Boolean(configuredWebAppUrl_()),
+    webAppUrl: configuredWebAppUrl_(),
+    missingSheets: [],
+    spreadsheetName: '',
+    ok: false
+  };
+  if (!spreadsheetId) {
+    Logger.log(JSON.stringify(result, null, 2));
+    throw new Error('ไม่พบ SHEET_ID หรือ NOVA_SPREADSHEET_ID กรุณากำหนด SHEET_ID ด้านบนของ code.gs หรือรัน setupSystem()');
+  }
+  const ss = SpreadsheetApp.openById(spreadsheetId);
+  result.spreadsheetName = ss.getName();
+  result.missingSheets = Object.keys(TABLES).filter(name => !ss.getSheetByName(name));
+  result.ok = result.missingSheets.length === 0 && Boolean(driveFolderId);
+  Logger.log(JSON.stringify(result, null, 2));
+  return result;
+}
+
 /** Run once from Apps Script editor. Creates the database, Drive folder and initial owner account. */
 function setupSystem() {
   ownerOnly_();
+  const webAppUrl = configuredWebAppUrl_(); // Validate configured deployment URL before writing anything.
   const props = PropertiesService.getScriptProperties();
-  let ssId = props.getProperty('NOVA_SPREADSHEET_ID');
-  let folderId = props.getProperty('NOVA_DRIVE_FOLDER_ID');
-  let ss;
+  let ssId = configuredSpreadsheetId_();
+  let folderId = configuredFolderId_();
+  let ss = null;
   if (ssId) {
-    try { ss = SpreadsheetApp.openById(ssId); } catch (err) { ss = null; }
+    try { ss = SpreadsheetApp.openById(ssId); }
+    catch (err) { throw new Error('เปิด Google Sheets ไม่สำเร็จ กรุณาตรวจสอบ SHEET_ID และสิทธิ์เข้าถึง: ' + err.message); }
+  } else {
+    ssId = props.getProperty('NOVA_SPREADSHEET_ID') || '';
+    if (ssId) {
+      try { ss = SpreadsheetApp.openById(ssId); }
+      catch (err) { throw new Error('เปิดฐานข้อมูลเดิมไม่สำเร็จ ระบบจะไม่สร้างชีตใหม่ทับโดยอัตโนมัติ กรุณาตรวจสอบ NOVA_SPREADSHEET_ID: ' + err.message); }
+    }
   }
   if (!ss) {
     ss = SpreadsheetApp.create('NOVA SHOP - Marketplace Database');
     ssId = ss.getId();
-    props.setProperty('NOVA_SPREADSHEET_ID', ssId);
   }
-  let folder;
+  props.setProperty('NOVA_SPREADSHEET_ID', ss.getId());
+
+  let folder = null;
   if (folderId) {
-    try { folder = DriveApp.getFolderById(folderId); } catch (err) { folder = null; }
+    try { folder = DriveApp.getFolderById(folderId); }
+    catch (err) { throw new Error('เปิด Google Drive Folder ไม่สำเร็จ กรุณาตรวจสอบ FOLDER_ID และสิทธิ์เข้าถึง: ' + err.message); }
+  } else {
+    folderId = props.getProperty('NOVA_DRIVE_FOLDER_ID') || '';
+    if (folderId) {
+      try { folder = DriveApp.getFolderById(folderId); }
+      catch (err) { throw new Error('เปิดโฟลเดอร์ Drive เดิมไม่สำเร็จ กรุณาตรวจสอบ NOVA_DRIVE_FOLDER_ID: ' + err.message); }
+    }
   }
   if (!folder) {
     folder = DriveApp.createFolder('NOVA SHOP - Product Images');
-    folderId = folder.getId();
-    props.setProperty('NOVA_DRIVE_FOLDER_ID', folderId);
   }
+  props.setProperty('NOVA_DRIVE_FOLDER_ID', folder.getId());
   if (!props.getProperty('NOVA_PASSWORD_PEPPER')) {
     props.setProperty('NOVA_PASSWORD_PEPPER', Utilities.getUuid() + Utilities.getUuid());
   }
@@ -100,7 +187,7 @@ function setupSystem() {
   let initialPassword = '';
   if (!admin) {
     const email = String(APP_CONFIG.INITIAL_ADMIN_EMAIL || Session.getEffectiveUser().getEmail() || 'admin@novashop.local').trim().toLowerCase();
-    initialPassword = randomToken_().slice(0, 16) + 'A9!';
+    initialPassword = String(ADMIN_PASSWORD || '').trim() || (randomToken_().slice(0, 16) + 'A9!');
     const salt = randomToken_();
     const now = now_();
     append_(ss, 'Users', {
@@ -113,6 +200,7 @@ function setupSystem() {
   Logger.log('NOVA SHOP setup completed.');
   Logger.log('Spreadsheet: ' + ss.getUrl());
   Logger.log('Drive folder: ' + folder.getUrl());
+  Logger.log('Web App URL: ' + (webAppUrl || '(ยังไม่ Deploy หรือยังไม่ได้ใส่ WEB_APP_URL)'));
   if (initialPassword) {
     Logger.log('INITIAL ADMIN EMAIL: ' + (APP_CONFIG.INITIAL_ADMIN_EMAIL || Session.getEffectiveUser().getEmail() || 'admin@novashop.local'));
     Logger.log('INITIAL ADMIN PASSWORD: ' + initialPassword);
@@ -124,12 +212,39 @@ function setupSystem() {
   return {spreadsheetUrl: ss.getUrl(), driveFolderUrl: folder.getUrl(), adminPasswordGenerated: Boolean(initialPassword)};
 }
 
+/**
+ * Manually set/reset the existing admin account password to ADMIN_PASSWORD.
+ * Run ONLY from the Apps Script Editor as the project owner. Change the constant
+ * immediately after the first login and do not leave a weak password in source.
+ */
+function setAdminPasswordFromConfig() {
+  ownerOnly_();
+  const password = String(ADMIN_PASSWORD || '');
+  if (!password) throw new Error('กรุณากำหนด ADMIN_PASSWORD ก่อน');
+  const ss = db_();
+  const admin = records_(ss, 'Users').find(u => u.role === 'admin');
+  if (!admin) throw new Error('ยังไม่พบบัญชีเจ้าของระบบ กรุณารัน setupSystem() ก่อน');
+  const salt = randomToken_();
+  updateById_(ss, 'Users', 'user_id', admin.user_id, {
+    salt,
+    password_hash: passwordHash_(password, salt),
+    updated_at: now_()
+  });
+  records_(ss, 'Sessions').filter(x => x.user_id === admin.user_id && x.status === 'active')
+    .forEach(x => updateById_(ss, 'Sessions', 'session_id', x.session_id, {status: 'revoked'}));
+  logActivity_(ss, admin.user_id, 'admin', 'ADMIN_PASSWORD_RESET_FROM_CONFIG', {source: 'Apps Script Editor'});
+  Logger.log('ตั้งรหัสผ่านบัญชี admin ตาม ADMIN_PASSWORD แล้ว กรุณาเข้าสู่ระบบและเปลี่ยนรหัสผ่านทันที');
+  return 'ตั้งรหัสผ่าน admin ตามค่าคงที่เรียบร้อยแล้ว';
+}
+
 /** Connect this project to existing Google storage. Run manually from the editor as the owner. */
 function connectExistingStorage(spreadsheetId, driveFolderId) {
   ownerOnly_();
   if (!spreadsheetId || !driveFolderId) throw new Error('กรุณาระบุ Spreadsheet ID และ Drive Folder ID');
-  const ss = SpreadsheetApp.openById(String(spreadsheetId).trim());
-  const folder = DriveApp.getFolderById(String(driveFolderId).trim());
+  const ss = SpreadsheetApp.openById(normalizeGoogleId_(spreadsheetId, 'Spreadsheet ID'));
+  const folder = DriveApp.getFolderById(normalizeGoogleId_(driveFolderId, 'Drive Folder ID'));
+  if (SHEET_ID && configuredSpreadsheetId_() !== ss.getId()) throw new Error('กำหนด SHEET_ID ใน code.gs อยู่แล้ว กรุณาแก้ค่าให้ตรงกับฐานข้อมูลที่ต้องการเชื่อมต่อ');
+  if (FOLDER_ID && configuredFolderId_() !== folder.getId()) throw new Error('กำหนด FOLDER_ID ใน code.gs อยู่แล้ว กรุณาแก้ค่าให้ตรงกับโฟลเดอร์ที่ต้องการเชื่อมต่อ');
   const props = PropertiesService.getScriptProperties();
   props.setProperty('NOVA_SPREADSHEET_ID', ss.getId());
   props.setProperty('NOVA_DRIVE_FOLDER_ID', folder.getId());
@@ -144,28 +259,6 @@ function connectExistingStorage(spreadsheetId, driveFolderId) {
   return 'เชื่อมต่อฐานข้อมูลและโฟลเดอร์รูปภาพเรียบร้อย';
 }
 
-/**
- * Run this from the Apps Script editor to verify that the Sheets backend is reachable.
- * This bypasses the HTML/OAuth iframe and writes a safe summary to the execution log.
- */
-function testNOVAConnection() {
-  const result = getAppData('');
-  if (!result || result.ok !== true) {
-    const message = result && result.message ? result.message : 'ไม่สามารถอ่านข้อมูล NOVA SHOP ได้';
-    Logger.log('NOVA CONNECTION FAILED: ' + message);
-    throw new Error(message);
-  }
-  const report = {
-    connected: true,
-    categories: (result.categories || []).length,
-    products: (result.products || []).length,
-    shops: (result.shops || []).length,
-    checkedAt: now_()
-  };
-  Logger.log('NOVA CONNECTION OK: ' + JSON.stringify(report));
-  return report;
-}
-
 function getAppData(token) {
   try {
     const ss = db_();
@@ -173,9 +266,11 @@ function getAppData(token) {
     const categories = records_(ss, 'Categories').filter(x => x.status === 'active').sort((a,b) => Number(a.sort_order)-Number(b.sort_order));
     const shops = records_(ss, 'Shops').filter(x => x.status === 'approved');
     const approvedShopIds = new Set(shops.map(x => x.shop_id));
+    const vendorChatAvailability = {};
+    records_(ss,'AccountPreferences').forEach(pref=>{if(pref.user_id)vendorChatAvailability[String(pref.user_id)]=String(pref.chat_available)!=='false';});
     const allDeals=records_(ss,'FlashDeals');
     const products = records_(ss, 'Products').filter(p => p.status === 'active' && approvedShopIds.has(p.shop_id))
-      .map(p => publicProduct_(p, shops, ss, allDeals));
+      .map(p => publicProduct_(p, shops, ss, allDeals, vendorChatAvailability));
     let user = null;
     if (token) {
       try { user = publicUser_(auth_(token)); } catch (e) { user = null; }
@@ -183,8 +278,33 @@ function getAppData(token) {
     const now=Date.now();
     const banners=records_(ss,'Banners').filter(b=>b.status==='active'&&(!b.start_at||new Date(b.start_at).getTime()<=now)&&(!b.end_at||new Date(b.end_at).getTime()>=now)).sort((a,b)=>Number(a.sort_order)-Number(b.sort_order)).map(b=>({title:b.title,subtitle:b.subtitle,imageUrl:b.image_url,targetUrl:b.target_url}));
     const promotions=records_(ss,'Promotions').filter(x=>x.status==='active'&&(!x.start_at||new Date(x.start_at).getTime()<=now)&&(!x.end_at||new Date(x.end_at).getTime()>=now)).map(x=>({name:x.name,description:x.description,discountType:x.discount_type,discountValue:Number(x.discount_value)||0}));
-    return ok_({settings, categories: categories.map(c => ({id:c.category_id,name:c.name})), products, shops:shops.map(publicShop_), banners, promotions, user});
+    return ok_({settings, categories: categories.map(c => ({id:c.category_id,name:c.name})), products, shops:shops.map(publicShop_), banners, promotions, user, maintenanceMode:String(settings.maintenance_mode||'false')==='true', webAppUrl: configuredWebAppUrl_()});
   } catch (err) { return fail_(err); }
+}
+
+function normalizePhone_(value) {
+  const raw=String(value===undefined||value===null?'':value).trim();
+  if(!raw)return '';
+  if(raw.charAt(0)==='+')return '+'+raw.slice(1).replace(/\D/g,'');
+  const digits=raw.replace(/\D/g,'');
+  if(!digits)return '';
+  return digits.length===9?'0'+digits:digits;
+}
+function isPhoneColumn_(header) {
+  return /^(phone|shipping_phone|contact_phone|mobile|mobile_phone|telephone|phone_number)$/i.test(String(header||'').trim());
+}
+function generateUsername_(email, users) {
+  let base=String(email||'').split('@')[0].toLowerCase().replace(/[^a-z0-9._-]/g,'').replace(/^[^a-z0-9]+/,'');
+  if(!base)base='novauser';
+  if(base.length<4)base=(base+'nova').slice(0,4);
+  base=base.slice(0,24);
+  const used=new Set((users||[]).map(u=>String(u.username||'').toLowerCase()).filter(Boolean));
+  let candidate=base,sequence=1;
+  while(used.has(candidate)){
+    const suffix=String(sequence++);
+    candidate=base.slice(0,24-suffix.length)+suffix;
+  }
+  return candidate;
 }
 
 function registerUser(form) {
@@ -194,30 +314,40 @@ function registerUser(form) {
     const ss = db_();
     const name = clean_(form && form.name, 100);
     const email = clean_(form && form.email, 160).toLowerCase();
-    const username = clean_(form && form.username, 32).toLowerCase();
     const password = String((form && form.password) || '');
     const role = String((form && form.role) || 'customer');
     if (!name || !/^\S+@\S+\.\S+$/.test(email)) throw new Error('กรุณากรอกชื่อและอีเมลให้ถูกต้อง');
-    if (!/^[a-z0-9][a-z0-9._-]{3,23}$/.test(username)) throw new Error('ชื่อผู้ใช้ต้องมี 4–24 ตัว ใช้ a-z, 0-9, จุด ขีดกลาง หรือขีดล่าง');
     if (password.length < 8) throw new Error('รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร');
     if (!['customer','vendor'].includes(role)) throw new Error('ประเภทบัญชีไม่ถูกต้อง');
     const settings = settingsObject_(ss);
+    if (String(settings.maintenance_mode||'false')==='true') throw new Error('ระบบอยู่ระหว่างปรับปรุงชั่วคราว กรุณาลองใหม่ภายหลัง');
     if (role === 'vendor' && settings.allow_vendor_registration !== 'true') throw new Error('ขณะนี้ปิดรับสมัครร้านค้า');
     const shopName = role === 'vendor' ? clean_(form && form.shopName, 120) : '';
     if (role === 'vendor' && !shopName) throw new Error('กรุณาระบุชื่อร้านค้า');
     if (role === 'customer' && settings.allow_customer_registration !== 'true') throw new Error('ขณะนี้ปิดรับสมัครสมาชิก');
     const users = records_(ss, 'Users');
     if (users.some(u => String(u.email).toLowerCase() === email)) throw new Error('อีเมลนี้มีบัญชีอยู่แล้ว');
-    if (users.some(u => String(u.username || '').toLowerCase() === username)) throw new Error('ชื่อผู้ใช้นี้ถูกใช้แล้ว กรุณาเลือกชื่ออื่น');
+    const username = generateUsername_(email, users);
     const now = now_(), userId = id_('USR'), salt = randomToken_();
-    const user = {user_id:userId,email,username,password_hash:passwordHash_(password,salt),salt,name,phone:clean_(form.phone,40),role,status:'active',created_at:now,updated_at:now};
+    const user = {user_id:userId,email,username,password_hash:passwordHash_(password,salt),salt,name,phone:normalizePhone_(form.phone),role,status:'active',created_at:now,updated_at:now};
     append_(ss, 'Users', user);
     if (role === 'vendor') {
-      append_(ss, 'Shops', {shop_id:id_('SHP'),owner_user_id:userId,shop_name:shopName,slug:slug_(shopName)+'-'+userId.slice(-5),description:clean_(form.description,1000),logo_url:'',cover_url:'',commission_rate:'',balance:0,status:'pending',created_at:now,updated_at:now});
+      const shopId=id_('SHP');
+      append_(ss, 'Shops', {shop_id:shopId,owner_user_id:userId,shop_name:shopName,slug:slug_(shopName)+'-'+userId.slice(-5),description:clean_(form.description,1000),logo_url:'',cover_url:'',commission_rate:'',balance:0,status:'pending',created_at:now,updated_at:now});
+      // Create a first-party support conversation so every new shop appears in the owner's
+      // "แชทกับร้านค้า" inbox immediately after registration.
+      const supportThreadId='SUPPORT-'+shopId+'-'+userId;
+      append_(ss,'ChatMessages',{
+        message_id:id_('MSG'),thread_id:supportThreadId,shop_id:shopId,customer_id:userId,
+        order_id:'',sender_id:userId,sender_role:'vendor',
+        message:'ระบบได้เปิดห้องติดต่อเจ้าของระบบให้ร้านค้าแล้ว สามารถใช้ห้องนี้สอบถามและติดต่อทีมงานได้',
+        attachment_url:'',read_by_admin:false,read_by_vendor:true,read_by_customer:true,
+        created_at:now,conversation_type:'vendor_admin'
+      });
     }
     logActivity_(ss, userId, role, 'REGISTER', {email, username, role});
-    const token = createSession_(ss, userId);
-    return ok_({token,user:publicUser_(user),message:role==='vendor'?'สมัครสำเร็จ ร้านค้ารอเจ้าของระบบอนุมัติก่อนเปิดขาย':'สมัครสมาชิกสำเร็จ'});
+    const token = createSession_(ss, userId, form && form.userAgent);
+    return ok_({token,user:publicUser_(user),generatedUsername:username,message:role==='vendor'?'สมัครสำเร็จ ชื่อผู้ใช้ของคุณคือ '+username+' ร้านค้ารอเจ้าของระบบอนุมัติก่อนเปิดขาย':'สมัครสมาชิกสำเร็จ ชื่อผู้ใช้ของคุณคือ '+username});
   } catch (err) { return fail_(err); } finally { try { lock.releaseLock(); } catch(e) {} }
 }
 
@@ -226,13 +356,20 @@ function loginUser(form) {
     const ss = db_();
     const identifier = clean_(form && (form.identifier || form.username || form.email),160).toLowerCase();
     const password = String((form && form.password) || '');
-    if (!identifier || !password) throw new Error('กรุณากรอกชื่อผู้ใช้และรหัสผ่าน');
-    // Resolve permissions from the matched account record; never trust a role submitted by the login form.
+    if (!identifier || !password) throw new Error('กรุณากรอกชื่อผู้ใช้หรืออีเมล และรหัสผ่าน');
+    // Access role is read only from the trusted Users sheet; never trust a role sent by the login form.
     const user = records_(ss,'Users').find(u => String(u.username || '').toLowerCase() === identifier || String(u.email || '').toLowerCase() === identifier);
     if (!user || user.status !== 'active' || passwordHash_(password,user.salt) !== user.password_hash) {
       throw new Error('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง หรือบัญชีถูกระงับ');
     }
-    const token = createSession_(ss,user.user_id);
+    const settings = settingsObject_(ss);
+    if (String(settings.maintenance_mode||'false')==='true' && user.role!=='admin') throw new Error('ระบบอยู่ระหว่างปรับปรุงชั่วคราว กรุณาลองใหม่ภายหลัง');
+    if (String(user.two_factor_enabled||'false')==='true') {
+      const suppliedCode=String(form && form.twoFactorCode || '').trim();
+      if(!suppliedCode)return ok_({requiresTwoFactor:true,message:'บัญชีนี้เปิดใช้ 2FA กรุณากรอกรหัส 6 หลักจาก Authenticator'});
+      if(!verifyTotp_(getTwoFactorSecret_(user,ss),suppliedCode))throw new Error('รหัสยืนยัน 2FA ไม่ถูกต้อง');
+    }
+    const token = createSession_(ss,user.user_id,form && form.userAgent);
     logActivity_(ss,user.user_id,user.role,'LOGIN',{identifier,role:user.role});
     return ok_({token,user:publicUser_(user)});
   } catch(err) { return fail_(err); }
@@ -323,23 +460,26 @@ function authorizePasswordResetMail() {
 function getAccountData(token) {
   try {
     const ss = db_(), user = auth_(token);
-    const data = {user:publicUser_(user),orders:[],cart:[],wishlist:[]};
+    const prefs = getAccountPreferences_(ss,user);
+    const data = {user:publicUser_(user),orders:[],cart:[],wishlist:[],preferences:publicAccountPreferences_(prefs,user),sessions:accountSessions_(ss,user,token,user.role==='admin'),twoFactorEnabled:String(user.two_factor_enabled||'false')==='true'};
+    if (user.role==='admin') { const props=PropertiesService.getScriptProperties(); const hash=props.getProperty('NOVA_API_KEY_HASH')||''; const last4=props.getProperty('NOVA_API_KEY_LAST4')||''; data.systemAccess={apiKeyConfigured:!!hash,apiKeyLast4:last4,webhookUrl:configuredWebAppUrl_(),maintenanceMode:String(settingsObject_(ss).maintenance_mode||'false')==='true'}; }
     const allOrders=records_(ss,'Orders'), allItems=records_(ss,'OrderItems'), allShops=records_(ss,'Shops'), allPayments=records_(ss,'Payments');
     const mapOrder=o=>publicOrder_(o,ss,allItems,allShops,allPayments);
     if (user.role === 'customer') {
       data.orders = allOrders.filter(o=>o.customer_id===user.user_id).sort(descDate_).map(mapOrder);
       data.returns = records_(ss,'ReturnRequests').filter(r=>r.customer_id===user.user_id).sort(descDate_);
-      data.chats = records_(ss,'ChatMessages').filter(m=>m.customer_id===user.user_id).sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)));
+      // Customer messages are marked read only when the matching conversation is opened in the chat widget.
+      data.chats = chatMessagesVisibleToAccount_(ss,user,null);
       data.cart = cartForUser_(ss,user.user_id);
       data.wishlist = records_(ss,'Wishlists').filter(w=>w.user_id===user.user_id).map(w=>w.product_id);
     } else if (user.role === 'vendor') {
       const shop = findBy_(ss,'Shops','owner_user_id',user.user_id);
       data.shop = shop ? adminShop_(shop) : null;
       if (shop) {
-        data.products = records_(ss,'Products').filter(p=>p.shop_id===shop.shop_id).map(publicProductBasic_);
+        data.products = records_(ss,'Products').filter(p=>p.shop_id===shop.shop_id).sort(descDate_).map(publicProductBasic_);
         data.orders = allOrders.filter(o=>o.shop_id===shop.shop_id).sort(descDate_).map(mapOrder);
-        const messages=records_(ss,'ChatMessages').filter(m=>m.shop_id===shop.shop_id).sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)));
-        const people=records_(ss,'Users');data.chats=messages.map(m=>Object.assign({},m,{customerName:(people.find(x=>x.user_id===m.customer_id)||{}).name||'ลูกค้า'}));
+        const messages=chatMessagesVisibleToAccount_(ss,user,shop);
+        const people=records_(ss,'Users');data.chats=messages.map(m=>Object.assign({},m,{customerName:(people.find(x=>String(x.user_id)===String(m.customer_id))||{}).name||(m.conversation_type==='vendor_admin'?'ฝ่ายดูแล NOVA SHOP':'ลูกค้า')}));
         data.payouts=records_(ss,'Payouts').filter(p=>p.shop_id===shop.shop_id).sort(descDate_);
       }
     } else if (user.role === 'admin') {
@@ -347,13 +487,133 @@ function getAccountData(token) {
       data.shops = records_(ss,'Shops').sort(descDate_).map(adminShop_);
       data.orders = allOrders.sort(descDate_).slice(0,100).map(mapOrder);
       data.users = records_(ss,'Users').map(publicUser_);
-      data.products = records_(ss,'Products').map(publicProductBasic_);
+      data.products = records_(ss,'Products').sort(descDate_).map(publicProductBasic_);
       data.settings = settingsObject_(ss);
       data.adminModules = true;
     }
     return ok_(data);
   } catch(err) { return fail_(err); }
 }
+
+
+function getAccountPreferences_(ss,user){
+  let row=records_(ss,'AccountPreferences').find(x=>String(x.user_id)===String(user.user_id));
+  if(!row){row={preference_id:id_('APR'),user_id:user.user_id,role:user.role,display_name:user.name||'',phone:user.phone||'',avatar_url:'',position_label:user.role==='vendor'?'เจ้าของร้าน':'',chat_available:true,sound_notifications:true,primary_address:'',bank_name:'',bank_account_name:'',bank_account_number:'',updated_at:now_()};append_(ss,'AccountPreferences',row);}
+  return row;
+}
+function publicAccountPreferences_(p,user){
+  const bankNumber=String(p.bank_account_number||'');return {displayName:String(p.display_name||user.name||''),phone:normalizePhone_(p.phone||user.phone||''),avatarUrl:String(p.avatar_url||''),positionLabel:String(p.position_label||(user.role==='vendor'?'เจ้าของร้าน':'')),chatAvailable:String(p.chat_available)==='false'?false:true,soundNotifications:String(p.sound_notifications)==='false'?false:true,primaryAddress:String(p.primary_address||''),bankName:String(p.bank_name||''),bankAccountName:String(p.bank_account_name||''),hasBankAccount:!!bankNumber,bankAccountLast4:bankNumber.slice(-4)};
+}
+function accountSessions_(ss,user,currentToken,includeHistory){
+  const currentHash=tokenHash_(currentToken),now=Date.now();
+  const rows=records_(ss,'Sessions').filter(x=>String(x.user_id)===String(user.user_id)&&(includeHistory||((x.status==='active')&&new Date(x.expires_at).getTime()>now))).sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||''))).slice(0,includeHistory?20:30);
+  return rows.map(x=>{const expired=new Date(x.expires_at).getTime()<=now;return {sessionId:String(x.session_id),deviceLabel:String(x.device_label||'อุปกรณ์ที่ไม่ระบุ'),userAgent:String(x.user_agent||''),createdAt:String(x.created_at||''),lastSeenAt:String(x.last_seen_at||x.created_at||''),expiresAt:String(x.expires_at||''),current:String(x.token_hash)===currentHash,status:String(x.status||'active')==='revoked'?'revoked':expired?'expired':'active',ipAddress:''};});
+}
+function updateMyAccountProfile(token,form){
+  try{
+    const ss=db_(),user=auth_(token),name=clean_(form&&form.name,100),phone=normalizePhone_(form&&form.phone),avatar=clean_(form&&form.avatarUrl,500);
+    if(!name)throw new Error('กรุณาระบุชื่อที่ต้องการแสดง');
+    updateById_(ss,'Users','user_id',user.user_id,{name,phone,updated_at:now_()});
+    const pref=getAccountPreferences_(ss,user);
+    const prefPatch={display_name:name,phone,avatar_url:avatar,updated_at:now_()};
+    if(user.role==='customer'&&form&&form.primaryAddress!==undefined)prefPatch.primary_address=clean_(form.primaryAddress,1000);
+    updateById_(ss,'AccountPreferences','preference_id',pref.preference_id,prefPatch);
+    logActivity_(ss,user.user_id,user.role,'UPDATE_OWN_PROFILE',{userId:user.user_id});
+    const updated=publicUser_(findBy_(ss,'Users','user_id',user.user_id));
+    return ok_({user:updated,preferences:publicAccountPreferences_(getAccountPreferences_(ss,findBy_(ss,'Users','user_id',user.user_id)),updated)});
+  }catch(err){return fail_(err);}
+}
+function updateAccountPreferences(token,form){
+  try{
+    const ss=db_(),user=auth_(token),pref=getAccountPreferences_(ss,user),patch={updated_at:now_()};
+    const allowed=user.role==='vendor'?['chat_available','sound_notifications','position_label']:user.role==='customer'?['primary_address','bank_name','bank_account_name','bank_account_number']:['avatar_url'];
+    allowed.forEach(k=>{if(form&&form[k]!==undefined){let v=form[k];if(k==='chat_available'||k==='sound_notifications')v=v?'true':'false';else v=clean_(v,k==='primary_address'?1000:200);patch[k]=v;}});
+    updateById_(ss,'AccountPreferences','preference_id',pref.preference_id,patch);
+    logActivity_(ss,user.user_id,user.role,'UPDATE_ACCOUNT_PREFERENCES',{keys:Object.keys(patch)});
+    return ok_({preferences:publicAccountPreferences_(getAccountPreferences_(ss,user),user)});
+  }catch(err){return fail_(err);}
+}
+function revokeAccountSession(token,sessionId){
+  try{
+    const ss=db_(),user=auth_(token),row=records_(ss,'Sessions').find(x=>String(x.session_id)===String(sessionId)&&String(x.user_id)===String(user.user_id)&&x.status==='active');
+    if(!row)throw new Error('ไม่พบเซสชันหรือเซสชันถูกออกจากระบบแล้ว');
+    if(row.token_hash===tokenHash_(token))throw new Error('อุปกรณ์ปัจจุบันต้องใช้ปุ่มออกจากระบบด้านบน');
+    updateById_(ss,'Sessions','session_id',row.session_id,{status:'revoked',last_seen_at:now_()});
+    logActivity_(ss,user.user_id,user.role,'REVOKE_ACCOUNT_SESSION',{sessionId:row.session_id});
+    return ok_({sessions:accountSessions_(ss,user,token)});
+  }catch(err){return fail_(err);}
+}
+function setSystemMaintenanceMode(token,enabled){
+  try{
+    const ss=db_(),user=auth_(token);requireRole_(user,['admin']);
+    setSetting_(ss,'maintenance_mode',enabled?'true':'false');
+    logActivity_(ss,user.user_id,user.role,'SYSTEM_MAINTENANCE_MODE',{enabled:!!enabled});
+    return ok_({enabled:!!enabled});
+  }catch(err){return fail_(err);}
+}
+function rotateSystemApiKey(token){
+  try{
+    const ss=db_(),user=auth_(token);requireRole_(user,['admin']);
+    const raw='nova_live_'+randomToken_()+randomToken_();
+    const props=PropertiesService.getScriptProperties();props.setProperty('NOVA_API_KEY_HASH',tokenHash_(raw));props.setProperty('NOVA_API_KEY_LAST4',raw.slice(-4));
+    logActivity_(ss,user.user_id,user.role,'ROTATE_SYSTEM_API_KEY',{last4:raw.slice(-4)});
+    return ok_({apiKey:raw,last4:raw.slice(-4),webhookUrl:configuredWebAppUrl_()});
+  }catch(err){return fail_(err);}
+}
+function twoFactorSecretKey_(userId){return 'NOVA_2FA_SECRET_'+String(userId||'');}
+function twoFactorPendingKey_(userId){return 'NOVA_2FA_PENDING_'+String(userId||'');}
+function getTwoFactorSecret_(user,ss){
+  const props=PropertiesService.getScriptProperties(),key=twoFactorSecretKey_(user.user_id),stored=props.getProperty(key);
+  if(stored)return stored;
+  // One-time migration for secrets written by the previous build into Users.
+  const legacy=String(user.two_factor_secret||'');
+  if(legacy){props.setProperty(key,legacy);updateById_(ss||db_(),'Users','user_id',user.user_id,{two_factor_secret:'',updated_at:now_()});return legacy;}
+  return '';
+}
+function beginTwoFactorSetup(token){
+  try{
+    const ss=db_(),user=auth_(token);requireRole_(user,['admin']);
+    const secret=base32Encode_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,Utilities.getUuid()+randomToken_()).slice(0,20));
+    PropertiesService.getScriptProperties().setProperty(twoFactorPendingKey_(user.user_id),secret);
+    const issuer='NOVA SHOP',label=encodeURIComponent(issuer+':'+user.email);
+    return ok_({secret,otpauthUri:'otpauth://totp/'+label+'?secret='+secret+'&issuer='+encodeURIComponent(issuer)+'&algorithm=SHA1&digits=6&period=30'});
+  }catch(err){return fail_(err);}
+}
+function confirmTwoFactorSetup(token,code){
+  try{
+    const ss=db_(),user=auth_(token);requireRole_(user,['admin']);
+    const props=PropertiesService.getScriptProperties(),pendingKey=twoFactorPendingKey_(user.user_id),secret=String(props.getProperty(pendingKey)||'');
+    if(!secret||!verifyTotp_(secret,String(code||'')))throw new Error('รหัสจากแอป Authenticator ไม่ถูกต้อง');
+    props.setProperty(twoFactorSecretKey_(user.user_id),secret);props.deleteProperty(pendingKey);
+    updateById_(ss,'Users','user_id',user.user_id,{two_factor_enabled:'true',two_factor_secret:'',updated_at:now_()});
+    logActivity_(ss,user.user_id,user.role,'ENABLE_TWO_FACTOR',{});
+    return ok_({enabled:true});
+  }catch(err){return fail_(err);}
+}
+function disableTwoFactor(token,password,code){
+  try{
+    const ss=db_(),user=auth_(token);requireRole_(user,['admin']);
+    if(passwordHash_(String(password||''),user.salt)!==user.password_hash)throw new Error('รหัสผ่านปัจจุบันไม่ถูกต้อง');
+    if(!verifyTotp_(getTwoFactorSecret_(user,ss),String(code||'')))throw new Error('รหัส Authenticator ไม่ถูกต้อง');
+    const props=PropertiesService.getScriptProperties();props.deleteProperty(twoFactorSecretKey_(user.user_id));props.deleteProperty(twoFactorPendingKey_(user.user_id));
+    updateById_(ss,'Users','user_id',user.user_id,{two_factor_enabled:'false',two_factor_secret:'',updated_at:now_()});
+    logActivity_(ss,user.user_id,user.role,'DISABLE_TWO_FACTOR',{});
+    return ok_({enabled:false});
+  }catch(err){return fail_(err);}
+}
+function base32Encode_(bytes){
+  const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';let bits='';(bytes||[]).forEach(b=>{bits+=((Number(b)+256)%256).toString(2).padStart(8,'0');});let out='';for(let i=0;i+5<=bits.length;i+=5)out+=alphabet[parseInt(bits.slice(i,i+5),2)];if(bits.length%5)out+=alphabet[parseInt(bits.slice(bits.length-(bits.length%5)).padEnd(5,'0'),2)];return out;
+}
+function base32Decode_(text){
+  const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';let bits='';String(text||'').toUpperCase().replace(/[^A-Z2-7]/g,'').split('').forEach(ch=>{const n=alphabet.indexOf(ch);if(n>=0)bits+=n.toString(2).padStart(5,'0');});const out=[];for(let i=0;i+8<=bits.length;i+=8)out.push(parseInt(bits.slice(i,i+8),2));return out;
+}
+function totpCode_(secret,timeMs){
+  const counter=Math.floor(Number(timeMs||Date.now())/30000),bytes=[];let n=counter;for(let i=7;i>=0;i--){bytes[i]=n&255;n=Math.floor(n/256);}const mac=Utilities.computeHmacSha1Signature(bytes,base32Decode_(secret));const offset=mac[mac.length-1]&15;const bin=((mac[offset]&127)<<24)|((mac[offset+1]&255)<<16)|((mac[offset+2]&255)<<8)|(mac[offset+3]&255);return String((bin>>>0)%1000000).padStart(6,'0');
+}
+function verifyTotp_(secret,code){
+  const clean=String(code||'').replace(/\s/g,'');if(!/^[0-9]{6}$/.test(clean)||!secret)return false;for(let drift=-1;drift<=1;drift++)if(totpCode_(secret,Date.now()+drift*30000)===clean)return true;return false;
+}
+function constantTimeEqual_(a,b){a=String(a||'');b=String(b||'');if(a.length!==b.length)return false;let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0;}
 
 function addCartItem(token, productId, quantity) {
   try {
@@ -388,45 +648,95 @@ function updateCartItem(token, productId, quantity) {
 
 function removeCartItem(token, productId) { return updateCartItem(token,productId,0); }
 
+function parseCartProductIds_(value){
+  if(value===undefined||value===null||value==='')return null; // Backwards compatible: older clients check out the whole cart.
+  if(Array.isArray(value))return Array.from(new Set(value.map(x=>String(x||'').trim()).filter(Boolean)));
+  if(typeof value==='string'){
+    try{const parsed=JSON.parse(value);if(Array.isArray(parsed))return Array.from(new Set(parsed.map(x=>String(x||'').trim()).filter(Boolean)));}catch(e){}
+    return value.split(',').map(x=>String(x||'').trim()).filter(Boolean);
+  }
+  return null;
+}
+function selectedCartRows_(ss,userId,productIds){
+  const all=records_(ss,'CartItems').filter(c=>String(c.user_id)===String(userId));
+  if(productIds===null)return all;
+  if(!productIds.length)throw new Error('กรุณาเลือกสินค้าอย่างน้อย 1 รายการ');
+  const wanted=new Set(productIds.map(String));
+  const selected=all.filter(c=>wanted.has(String(c.product_id)));
+  if(selected.length!==wanted.size)throw new Error('รายการสินค้าในตะกร้าเปลี่ยนแปลง กรุณารีเฟรชตะกร้าแล้วเลือกใหม่');
+  return selected;
+}
+function cartGroupsForCheckout_(ss,cart){
+  if(!cart.length)throw new Error('ไม่มีสินค้าที่เลือกสำหรับสั่งซื้อ');
+  const products=records_(ss,'Products'),shops=records_(ss,'Shops'),groups={};
+  cart.forEach(c=>{
+    const p=products.find(x=>String(x.product_id)===String(c.product_id));
+    if(!p||p.status!=='active')throw new Error('มีสินค้าบางรายการไม่พร้อมจำหน่าย กรุณาตรวจสอบตะกร้า');
+    const shop=shops.find(x=>String(x.shop_id)===String(p.shop_id));
+    if(!shop||shop.status!=='approved')throw new Error('มีร้านค้าบางร้านยังไม่เปิดขาย');
+    const qty=Number(c.quantity)||0;
+    if(!Number.isInteger(qty)||qty<1)throw new Error('จำนวนสินค้าในตะกร้าไม่ถูกต้อง');
+    if((Number(p.stock)||0)<qty)throw new Error('สต็อกสินค้า '+p.name+' ไม่เพียงพอ (เหลือ '+(Number(p.stock)||0)+' ชิ้น)');
+    if(!groups[p.shop_id])groups[p.shop_id]={shop,items:[]};
+    groups[p.shop_id].items.push({cart:c,product:p,quantity:qty});
+  });
+  return groups;
+}
+function previewCartCoupon(token,selectedProductIds,couponCode){
+  try{
+    const ss=db_(),user=auth_(token);requireRole_(user,['customer']);
+    const ids=parseCartProductIds_(selectedProductIds),cart=selectedCartRows_(ss,user.user_id,ids),groups=cartGroupsForCheckout_(ss,cart);
+    const deals=records_(ss,'FlashDeals'),subtotal=totalItemsValue_(ss,groups,deals);
+    const coupon=String(couponCode||'').trim()?validateCoupon_(ss,couponCode,groups,deals):null;
+    const discount=coupon?Math.min(subtotal,Number(coupon.discount)||0):0;
+    const shipping=Math.max(0,Number(settingsObject_(ss).shipping_flat)||0)*Object.keys(groups).length;
+    const quantity=cart.reduce((sum,c)=>sum+(Number(c.quantity)||0),0);
+    return ok_({summary:{subtotal,discount,shippingFee:shipping,total:Math.max(0,subtotal-discount+shipping),selectedCount:cart.length,quantity,shopCount:Object.keys(groups).length,couponCode:coupon?coupon.coupon.code:''}});
+  }catch(err){return fail_(err);}
+}
+function removeSelectedCartItems(token,productIds){
+  const lock=LockService.getScriptLock();
+  try{
+    const ss=db_(),user=auth_(token);requireRole_(user,['customer']);lock.waitLock(15000);
+    const ids=parseCartProductIds_(productIds);if(!ids||!ids.length)throw new Error('กรุณาเลือกสินค้าที่ต้องการลบ');
+    const wanted=new Set(ids.map(String)),rows=records_(ss,'CartItems').filter(c=>String(c.user_id)===String(user.user_id)&&wanted.has(String(c.product_id)));
+    rows.forEach(c=>deleteById_(ss,'CartItems','cart_item_id',c.cart_item_id));
+    return ok_({removed:rows.length,cart:cartForUser_(ss,user.user_id)});
+  }catch(err){return fail_(err);}finally{try{lock.releaseLock();}catch(e){}}
+}
 function createOrder(token, form) {
   const lock=LockService.getScriptLock();
   try {
-    const ss=db_(), user=auth_(token); requireRole_(user,['customer']);
+    const ss=db_(),user=auth_(token);requireRole_(user,['customer']);
     lock.waitLock(20000);
-    const name=clean_(form&&form.name,120),phone=clean_(form&&form.phone,40),address=clean_(form&&form.address,1000);
+    const name=clean_(form&&form.name,120),phone=normalizePhone_(form&&form.phone),address=clean_(form&&form.address,1000);
     const method=String((form&&form.paymentMethod)||'cod');
-    if(!name||!phone||!address) throw new Error('กรุณากรอกข้อมูลจัดส่งให้ครบ');
-    if(!['cod','bank_transfer'].includes(method)) throw new Error('วิธีชำระเงินไม่ถูกต้อง');
-    const cart=records_(ss,'CartItems').filter(c=>c.user_id===user.user_id);
-    if(!cart.length) throw new Error('ตะกร้าสินค้าว่าง');
-    const shopsMap={};
-    cart.forEach(c=>{
-      const p=findBy_(ss,'Products','product_id',c.product_id);
-      if(!p||p.status!=='active') throw new Error('มีสินค้าบางรายการไม่พร้อมจำหน่าย กรุณาตรวจสอบตะกร้า');
-      const sh=findBy_(ss,'Shops','shop_id',p.shop_id);
-      if(!sh||sh.status!=='approved') throw new Error('มีร้านค้าบางร้านยังไม่เปิดขาย');
-      if(Number(p.stock)<Number(c.quantity)) throw new Error('สต็อกสินค้า '+p.name+' ไม่เพียงพอ');
-      if(!shopsMap[p.shop_id]) shopsMap[p.shop_id]={shop:sh,items:[]};
-      shopsMap[p.shop_id].items.push({cart:c,product:p,quantity:Number(c.quantity)});
-    });
-    const settings=settingsObject_(ss), defaultShipping=Math.max(0,Number(settings.shipping_flat)||0), allDeals=records_(ss,'FlashDeals');
+    if(!name||!phone||!address)throw new Error('กรุณากรอกชื่อผู้รับ เบอร์โทรศัพท์ และที่อยู่จัดส่งให้ครบ');
+    if(!['cod','bank_transfer'].includes(method))throw new Error('วิธีชำระเงินไม่ถูกต้อง');
+    const ids=parseCartProductIds_(form&&form.selectedProductIds);
+    const cart=selectedCartRows_(ss,user.user_id,ids);
+    const shopsMap=cartGroupsForCheckout_(ss,cart);
+    const settings=settingsObject_(ss),defaultShipping=Math.max(0,Number(settings.shipping_flat)||0),allDeals=records_(ss,'FlashDeals');
     const coupon=form&&form.couponCode?validateCoupon_(ss,form.couponCode,shopsMap,allDeals):null;
     const totalBeforeDiscount=totalItemsValue_(ss,shopsMap,allDeals);
-    const groupId=id_('CHK'), created=[];
-    Object.keys(shopsMap).forEach(shopId=>{
-      const group=shopsMap[shopId], subtotal=group.items.reduce((s,x)=>s+effectiveProductPrice_(ss,x.product,allDeals)*x.quantity,0);
+    if(!(totalBeforeDiscount>0))throw new Error('ยอดสินค้าที่เลือกไม่ถูกต้อง');
+    const groupId=id_('CHK'),created=[],shopIds=Object.keys(shopsMap);let discountAllocated=0;
+    shopIds.forEach((shopId,index)=>{
+      const group=shopsMap[shopId];
+      const subtotal=group.items.reduce((sum,x)=>sum+effectiveProductPrice_(ss,x.product,allDeals)*x.quantity,0);
+      const groupDiscount=coupon?(index===shopIds.length-1?Math.max(0,Math.round((coupon.discount-discountAllocated)*100)/100):Math.round((coupon.discount*(subtotal/totalBeforeDiscount))*100)/100):0;
+      discountAllocated+=groupDiscount;
       const shipping=defaultShipping;
       const rate=(group.shop.commission_rate!==''&&group.shop.commission_rate!=null)?Number(group.shop.commission_rate):Number(settings.commission_rate||APP_CONFIG.DEFAULT_COMMISSION);
-      const groupDiscount=coupon?Math.round(coupon.discount*(subtotal/totalBeforeDiscount)*100)/100:0;
-      const total=subtotal+shipping-groupDiscount;
-      const commission=Math.round((subtotal-groupDiscount)*rate)/100, net=subtotal-groupDiscount-commission;
-      const orderId=id_('ORD'), now=now_();
-      append_(ss,'Orders',{order_id:orderId,checkout_group_id:groupId,customer_id:user.user_id,shop_id:shopId,subtotal,shipping_fee:shipping,discount_amount:groupDiscount,total_amount:total,commission_amount:commission,vendor_net_amount:net,shipping_name:name,shipping_phone:phone,shipping_address:address,payment_method:method,payment_status:'pending',status:'new',tracking_number:'',note:clean_(form.note,500),balance_credited:false,created_at:now,updated_at:now});
+      const total=Math.max(0,subtotal+shipping-groupDiscount);
+      const commission=Math.max(0,Math.round((subtotal-groupDiscount)*rate)/100),net=Math.max(0,subtotal-groupDiscount-commission);
+      const orderId=id_('ORD'),now=now_();
+      append_(ss,'Orders',{order_id:orderId,checkout_group_id:groupId,customer_id:user.user_id,shop_id:shopId,subtotal,shipping_fee:shipping,discount_amount:groupDiscount,total_amount:total,commission_amount:commission,vendor_net_amount:net,shipping_name:name,shipping_phone:phone,shipping_address:address,payment_method:method,payment_status:'pending',status:'new',tracking_number:'',note:clean_(form&&form.note,500),balance_credited:false,created_at:now,updated_at:now});
       group.items.forEach(x=>{
         const unitPrice=effectiveProductPrice_(ss,x.product,allDeals);
         append_(ss,'OrderItems',{order_item_id:id_('ITM'),order_id:orderId,product_id:x.product.product_id,product_name:x.product.name,product_image:x.product.image_url,unit_price:unitPrice,quantity:x.quantity,line_total:unitPrice*x.quantity,created_at:now});
         const activeDeal=activeFlashDeal_(ss,x.product.product_id,allDeals);if(activeDeal){const nextSold=Number(activeDeal.sold||0)+x.quantity;updateById_(ss,'FlashDeals','deal_id',activeDeal.deal_id,{sold:nextSold});activeDeal.sold=nextSold;}
-        const newStock=Number(x.product.stock)-x.quantity;
+        const newStock=Math.max(0,Number(x.product.stock)-x.quantity);
         updateById_(ss,'Products','product_id',x.product.product_id,{stock:newStock,updated_at:now});
         append_(ss,'InventoryLogs',{log_id:id_('INV'),product_id:x.product.product_id,shop_id:shopId,change_qty:-x.quantity,stock_after:newStock,reason:'ORDER',reference_id:orderId,created_by:user.user_id,created_at:now});
       });
@@ -434,15 +744,27 @@ function createOrder(token, form) {
       created.push(orderId);
     });
     if(coupon){const c=coupon.coupon;updateById_(ss,'Coupons','coupon_id',c.coupon_id,{used_count:Number(c.used_count||0)+1});}
+    // Remove only checked-out products. Unselected cart rows remain for the next purchase.
     cart.forEach(c=>deleteById_(ss,'CartItems','cart_item_id',c.cart_item_id));
-    logActivity_(ss,user.user_id,user.role,'CREATE_ORDER',{orderIds:created,checkoutGroupId:groupId});
-    return ok_({orderIds:created,checkoutGroupId:groupId,message:'สร้างคำสั่งซื้อเรียบร้อย'});
+    logActivity_(ss,user.user_id,user.role,'CREATE_ORDER',{orderIds:created,checkoutGroupId:groupId,selectedProductIds:cart.map(c=>c.product_id)});
+    return ok_({orderIds:created,checkoutGroupId:groupId,message:'สร้างคำสั่งซื้อเรียบร้อย',remainingCartCount:records_(ss,'CartItems').filter(c=>String(c.user_id)===String(user.user_id)).length});
   }catch(err){return fail_(err);}finally{try{lock.releaseLock();}catch(e){}}
 }
 
 function totalItemsValue_(ss,shopsMap,allDeals){return Object.keys(shopsMap).reduce((sum,id)=>sum+shopsMap[id].items.reduce((v,x)=>v+effectiveProductPrice_(ss,x.product,allDeals)*x.quantity,0),0);}
 function couponByCode_(ss,code){return records_(ss,'Coupons').find(c=>String(c.code).toUpperCase()===String(code||'').trim().toUpperCase()&&c.status==='active')||null;}
 function validateCoupon_(ss,code,shopsMap,allDeals){const c=couponByCode_(ss,code);if(!c)throw new Error('ไม่พบคูปองหรือคูปองไม่พร้อมใช้งาน');const now=Date.now();if(c.start_at&&new Date(c.start_at).getTime()>now)throw new Error('คูปองยังไม่ถึงเวลาเริ่มใช้งาน');if(c.end_at&&new Date(c.end_at).getTime()<now)throw new Error('คูปองหมดอายุแล้ว');if(Number(c.usage_limit)>0&&Number(c.used_count||0)>=Number(c.usage_limit))throw new Error('คูปองถูกใช้ครบจำนวนแล้ว');const subtotal=totalItemsValue_(ss,shopsMap,allDeals);if(subtotal<=0)throw new Error('ยอดสินค้าไม่ถูกต้องสำหรับการใช้คูปอง');if(subtotal<Number(c.min_order||0))throw new Error('ยอดซื้อไม่ถึงขั้นต่ำของคูปอง');const raw=c.discount_type==='percent'?subtotal*Number(c.discount_value)/100:Number(c.discount_value);return {coupon:c,discount:Math.min(subtotal,Math.max(0,raw))};}
+
+function generateProductSku_(ss) {
+  const existing = new Set(records_(ss,'Products').map(p=>String(p.sku||'').trim().toUpperCase()).filter(Boolean));
+  const timeZone = Session.getScriptTimeZone() || 'Asia/Bangkok';
+  const day = Utilities.formatDate(new Date(), timeZone, 'yyMMdd');
+  for (let attempt=0; attempt<12; attempt++) {
+    const candidate = 'NOVA-' + day + '-' + Utilities.getUuid().replace(/-/g,'').slice(0,6).toUpperCase();
+    if (!existing.has(candidate)) return candidate;
+  }
+  throw new Error('ไม่สามารถสร้างรหัส SKU อัตโนมัติได้ กรุณาลองใหม่อีกครั้ง');
+}
 
 function saveProduct(token, form) {
   const lock=LockService.getScriptLock();
@@ -465,7 +787,10 @@ function saveProduct(token, form) {
     if(!cat||cat.status!=='active') throw new Error('ไม่พบหมวดหมู่หรือหมวดหมู่นี้ปิดใช้งานแล้ว');
     const status=user.role==='admin'?String(form.status||'active'):(shop.status==='approved'?'active':'draft');
     if(!['active','draft','suspended','deleted'].includes(status))throw new Error('สถานะสินค้าไม่ถูกต้อง');
-    const now=now_(), values={shop_id:old?old.shop_id:shop.shop_id,category_id:cat.category_id,category_name:cat.name,name,slug:slug_(name)+'-'+(id||id_('PRD')).slice(-5),description:clean_(form.description,3000),price,compare_at_price:Math.max(0,Number(form.compareAtPrice)||0),stock,sku:clean_(form.sku,80),image_url:clean_(form.imageUrl,1000),gallery_json:'[]',status,featured:old?old.featured:false,is_demo:old?old.is_demo:false,updated_at:now};
+    let sku=clean_(form.sku,80).toUpperCase() || (old&&String(old.sku||'').trim().toUpperCase()) || generateProductSku_(ss);
+    const duplicateSku=records_(ss,'Products').find(item=>String(item.sku||'').trim().toUpperCase()===sku&&item.product_id!==(old?old.product_id:''));
+    if(duplicateSku)throw new Error('รหัส SKU นี้ถูกใช้งานแล้ว กรุณาใช้รหัสอื่น');
+    const now=now_(), values={shop_id:old?old.shop_id:shop.shop_id,category_id:cat.category_id,category_name:cat.name,name,slug:slug_(name)+'-'+(id||id_('PRD')).slice(-5),description:clean_(form.description,3000),price,compare_at_price:Math.max(0,Number(form.compareAtPrice)||0),stock,sku,image_url:clean_(form.imageUrl,1000),gallery_json:'[]',status,featured:old?old.featured:false,is_demo:old?old.is_demo:false,updated_at:now};
     if(old){
       updateById_(ss,'Products','product_id',id,values);
       const delta=stock-Number(old.stock||0);
@@ -498,10 +823,28 @@ function uploadProductImage(token, dataUrl, fileName) {
     const bytes=Utilities.base64Decode(match[2]);if(bytes.length>APP_CONFIG.MAX_IMAGE_BYTES)throw new Error('รูปภาพมีขนาดเกิน 3 MB');
     const ext=match[1].split('/')[1].replace('jpeg','jpg');
     const blob=Utilities.newBlob(bytes,match[1],clean_(fileName||('product.'+ext),100));
-    const folder=DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('NOVA_DRIVE_FOLDER_ID'));
+    const folder=driveFolder_();
     const file=folder.createFile(blob).setName('NOVA-'+id_('IMG')+'.'+ext);
     try{file.setSharing(DriveApp.Access.ANYONE_WITH_LINK,DriveApp.Permission.VIEW);}catch(shareErr){file.setTrashed(true);throw new Error('ไม่สามารถเปิดสิทธิ์ดูรูปภาพผ่านลิงก์ได้ โปรดตรวจสอบนโยบาย Google Drive ของบัญชี');}
     return ok_({url:'https://drive.google.com/uc?export=view&id='+file.getId(),fileId:file.getId()});
+  }catch(err){return fail_(err);}
+}
+
+function uploadPublicImage(token, dataUrl, fileName) {
+  try {
+    const user=auth_(token);requireRole_(user,['admin','vendor','customer']);
+    const match=String(dataUrl||'').match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+    if(!match)throw new Error('รองรับไฟล์ JPG, PNG หรือ WEBP เท่านั้น');
+    const bytes=Utilities.base64Decode(match[2]);
+    if(!bytes.length||bytes.length>APP_CONFIG.MAX_IMAGE_BYTES)throw new Error('รูปภาพต้องมีขนาดไม่เกิน 3 MB');
+    const ext=match[1].split('/')[1].replace('jpeg','jpg');
+    const safeName=clean_(fileName||('image.'+ext),100).replace(/[^a-zA-Z0-9._-]/g,'_');
+    const blob=Utilities.newBlob(bytes,match[1],safeName||('image.'+ext));
+    const folder=driveFolder_();
+    const file=folder.createFile(blob).setName('NOVA-'+id_('IMG')+'.'+ext);
+    try{file.setSharing(DriveApp.Access.ANYONE_WITH_LINK,DriveApp.Permission.VIEW);}
+    catch(shareErr){file.setTrashed(true);throw new Error('ไม่สามารถเปิดสิทธิ์ดูรูปภาพผ่านลิงก์ได้ โปรดตรวจสอบนโยบาย Google Drive ของบัญชี');}
+    return ok_({url:'https://lh3.googleusercontent.com/d/'+file.getId(),fileId:file.getId(),fileName:file.getName()});
   }catch(err){return fail_(err);}
 }
 
@@ -516,7 +859,7 @@ function uploadPaymentProof(token, orderId, dataUrl, fileName) {
     const bytes=Utilities.base64Decode(match[2]);if(bytes.length>APP_CONFIG.MAX_IMAGE_BYTES)throw new Error('ไฟล์ต้องมีขนาดไม่เกิน 3 MB');
     const ext=match[1].split('/')[1].replace('jpeg','jpg');
     const blob=Utilities.newBlob(bytes,match[1],clean_(fileName||('slip.'+ext),100));
-    const folder=DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('NOVA_DRIVE_FOLDER_ID'));
+    const folder=driveFolder_();
     const file=folder.createFile(blob).setName('NOVA-PAYMENT-'+id_('SLIP')+'.'+ext);
     // Payment slips contain banking data; keep the Drive file private to the script owner.
     const payment=findBy_(ss,'Payments','order_id',order.order_id);if(!payment)throw new Error('ไม่พบรายการชำระเงิน');
@@ -617,8 +960,8 @@ function approveShop(token, shopId, status) {
 function updatePlatformSettings(token, values) {
   try {
     const ss=db_(),user=auth_(token);requireRole_(user,['admin']);
-    const allowed={platform_name:160,currency:8,commission_rate:10,shipping_flat:20,store_announcement:500,support_email:160,bank_transfer_instructions:1000};
-    Object.keys(allowed).forEach(k=>{if(values&&values[k]!==undefined){let v=clean_(values[k],allowed[k]);if(['commission_rate','shipping_flat'].includes(k)&&(!isFinite(Number(v))||Number(v)<0||Number(v)>100&&k==='commission_rate'))throw new Error('ค่าตั้งค่า '+k+' ไม่ถูกต้อง');setSetting_(ss,k,v);}});
+    const allowed={platform_name:160,currency:8,locale:16,timezone:64,commission_rate:10,shipping_flat:20,store_announcement:500,support_email:160,bank_transfer_instructions:1000};
+    Object.keys(allowed).forEach(k=>{if(values&&values[k]!==undefined){let v=clean_(values[k],allowed[k]);if(['commission_rate','shipping_flat'].includes(k)&&(!isFinite(Number(v))||Number(v)<0||Number(v)>100&&k==='commission_rate'))throw new Error('ค่าตั้งค่า '+k+' ไม่ถูกต้อง');if(k==='locale'&&!['th-TH','en-US'].includes(v))throw new Error('รูปแบบภาษา/วันที่ไม่ถูกต้อง');if(k==='timezone'&&!['Asia/Bangkok','Asia/Yangon','Asia/Singapore','UTC'].includes(v))throw new Error('เขตเวลาร้านค้าไม่ถูกต้อง');setSetting_(ss,k,v);}});
     ['allow_vendor_registration','allow_customer_registration'].forEach(k=>{if(values&&values[k]!==undefined)setSetting_(ss,k,values[k]?'true':'false');});
     logActivity_(ss,user.user_id,user.role,'UPDATE_SETTINGS',values||{});
     return ok_({settings:settingsObject_(ss),message:'บันทึกการตั้งค่าแล้ว'});
@@ -643,7 +986,7 @@ function updateShopProfile(token, form) {
     const shop=findBy_(ss,'Shops','owner_user_id',user.user_id);if(!shop)throw new Error('ไม่พบข้อมูลร้านค้า');
     const name=clean_(form&&form.shopName,120),description=clean_(form&&form.description,1000);
     if(!name)throw new Error('กรุณาระบุชื่อร้านค้า');
-    updateById_(ss,'Shops','shop_id',shop.shop_id,{shop_name:name,slug:slug_(name)+'-'+shop.shop_id.slice(-5),description,updated_at:now_()});
+    updateById_(ss,'Shops','shop_id',shop.shop_id,{shop_name:name,slug:slug_(name)+'-'+shop.shop_id.slice(-5),description,logo_url:clean_(form&&form.logoUrl,1000),cover_url:clean_(form&&form.coverUrl,1000),updated_at:now_()});
     logActivity_(ss,user.user_id,user.role,'UPDATE_SHOP_PROFILE',{shopId:shop.shop_id});
     return ok_({message:'บันทึกข้อมูลร้านค้าแล้ว'});
   }catch(err){return fail_(err);}
@@ -709,11 +1052,11 @@ function getAdminModuleData(token, module) {
   try {
     const ss=db_(), user=auth_(token); requireRole_(user,['admin']);
     const mod=String(module||'dashboard');
-    const users=records_(ss,'Users'), shops=records_(ss,'Shops'), products=records_(ss,'Products');
+    const users=records_(ss,'Users').sort(descDate_), shops=records_(ss,'Shops').sort(descDate_), products=records_(ss,'Products').sort(descDate_);
     const orders=records_(ss,'Orders').sort(descDate_), items=records_(ss,'OrderItems'), payments=records_(ss,'Payments');
     const official=shops.find(s=>String(s.is_official)==='true')||null;
     const mapOrders=arr=>arr.map(o=>publicOrder_(o,ss,items,shops,payments));
-    const mapProducts=arr=>arr.map(p=>Object.assign(publicProductBasic_(p),{shopName:(shops.find(s=>s.shop_id===p.shop_id)||{}).shop_name||''}));
+    const mapProducts=arr=>arr.slice().sort(descDate_).map(p=>Object.assign(publicProductBasic_(p),{shopName:(shops.find(s=>s.shop_id===p.shop_id)||{}).shop_name||''}));
     const data={module:mod};
     switch(mod){
       case 'dashboard': {
@@ -726,19 +1069,53 @@ function getAdminModuleData(token, module) {
       }
       case 'products': data.products=mapProducts(products);data.shops=shops.map(adminShop_);data.categories=records_(ss,'Categories');break;
       case 'categories': data.categories=records_(ss,'Categories').sort((a,b)=>Number(a.sort_order)-Number(b.sort_order));data.productCounts=products.reduce((o,p)=>(o[p.category_id]=(o[p.category_id]||0)+1,o),{});break;
-      case 'inventory': data.products=mapProducts(products);data.logs=records_(ss,'InventoryLogs').sort(descDate_).slice(0,250);break;
+      case 'inventory': {
+        data.products=mapProducts(products);
+        const productById={};products.forEach(p=>{productById[String(p.product_id)] = p;});
+        data.logs=records_(ss,'InventoryLogs').sort(descDate_).slice(0,250).map(log=>{
+          const p=productById[String(log.product_id)]||{};
+          const product=publicProductBasic_(p);
+          return Object.assign({},log,{
+            productName:p.name||'สินค้า',
+            sku:p.sku||'',
+            shopName:(shops.find(sh=>sh.shop_id===log.shop_id)||{}).shop_name||'',
+            imageUrl:product.imageUrl||'',
+            imageGallery:product.imageGallery||[]
+          });
+        });
+        break;
+      }
       case 'orders': data.orders=mapOrders(orders);break;
       case 'payments': data.payments=payments.slice().sort(descDate_).map(p=>{const o=orders.find(x=>x.order_id===p.order_id)||{};return {payment_id:p.payment_id,order_id:p.order_id,orderId:p.order_id,method:p.method,amount:Number(p.amount)||0,status:p.status,hasProof:!!p.proof_url,created_at:p.created_at,updated_at:p.updated_at,customerName:o.shipping_name||'',customerPhone:o.shipping_phone||'',shopName:(shops.find(s=>s.shop_id===o.shop_id)||{}).shop_name||'',orderStatus:o.status||''};});break;
       case 'shipping': data.orders=mapOrders(orders.filter(o=>!['completed','cancelled'].includes(o.status)));break;
-      case 'customers': data.users=users.filter(u=>u.role==='customer').map(publicUser_);data.orderCounts=orders.reduce((o,x)=>(o[x.customer_id]=(o[x.customer_id]||0)+1,o),{});break;
-      case 'sellers': data.shops=shops.filter(s=>String(s.is_official)!=='true').map(adminShop_);data.users=users.filter(u=>u.role==='vendor').map(publicUser_);data.productCounts=products.reduce((o,p)=>(o[p.shop_id]=(o[p.shop_id]||0)+1,o),{});break;
+      case 'customers': data.users=users.filter(u=>u.role==='customer').sort(descDate_).map(publicUser_);data.orderCounts=orders.reduce((o,x)=>(o[x.customer_id]=(o[x.customer_id]||0)+1,o),{});break;
+      case 'sellers': data.shops=shops.filter(s=>String(s.is_official)!=='true').sort(descDate_).map(adminShop_);data.users=users.filter(u=>u.role==='vendor').map(publicUser_);data.productCounts=products.reduce((o,p)=>(o[p.shop_id]=(o[p.shop_id]||0)+1,o),{});break;
       case 'chats':
       case 'official-chats': {
-        const msgs=records_(ss,'ChatMessages').sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)));
-        data.messages=mod==='official-chats'&&official?msgs.filter(m=>m.shop_id===official.shop_id):msgs;
-        data.shops=shops.map(adminShop_);data.users=users.map(publicUser_);break;
+        // Chat messages are served only by getChatWorkspaceData(), which validates
+        // initiator, shop ownership, participant IDs and sender roles per thread.
+        data.scope=mod==='official-chats'?'official':'all';
+        data.threads=[];data.selectedMessages=[];data.shops=shops.map(adminShop_);
+        break;
       }
-      case 'official-store': data.shop=official?adminShop_(official):null;data.products=official?mapProducts(products.filter(p=>p.shop_id===official.shop_id)):[];break;
+      case 'official-store': {
+        const officialProducts=official?products.filter(p=>p.shop_id===official.shop_id):[];
+        const officialOrders=official?orders.filter(o=>o.shop_id===official.shop_id):[];
+        const nonCancelled=officialOrders.filter(o=>o.status!=='cancelled');
+        const paidOrders=nonCancelled.filter(o=>o.payment_status==='paid');
+        data.shop=official?adminShop_(official):null;
+        data.products=mapProducts(officialProducts);
+        data.orders=mapOrders(officialOrders);
+        data.stats={
+          products:officialProducts.length,
+          activeProducts:officialProducts.filter(p=>p.status==='active').length,
+          orders:officialOrders.length,
+          sales:nonCancelled.reduce((sum,o)=>sum+(Number(o.total_amount)||0),0),
+          paidSales:paidOrders.reduce((sum,o)=>sum+(Number(o.total_amount)||0),0),
+          customers:new Set(officialOrders.map(o=>o.customer_id).filter(Boolean)).size
+        };
+        break;
+      }
       case 'official-products': data.products=official?mapProducts(products.filter(p=>p.shop_id===official.shop_id)):[];data.shop=official?adminShop_(official):null;data.categories=records_(ss,'Categories');break;
       case 'official-orders': data.orders=official?mapOrders(orders.filter(o=>o.shop_id===official.shop_id)):[];break;
       case 'flash-deals': data.deals=records_(ss,'FlashDeals').sort(descDate_);data.products=mapProducts(products.filter(p=>p.status!=='deleted'));break;
@@ -750,7 +1127,7 @@ function getAdminModuleData(token, module) {
       case 'banners': data.banners=records_(ss,'Banners').sort((a,b)=>Number(a.sort_order)-Number(b.sort_order));break;
       case 'reports': data.reports=buildReports_(ss);break;
       case 'store-settings': data.settings=settingsObject_(ss);data.shop=official?adminShop_(official):null;break;
-      case 'roles': data.users=users.map(publicUser_);break;
+      case 'roles': data.users=users.slice().sort(descDate_).map(publicUser_);break;
       case 'activity': data.logs=records_(ss,'ActivityLogs').sort(descDate_).slice(0,500).map(x=>Object.assign({},x,{userName:(users.find(u=>u.user_id===x.user_id)||{}).name||'บัญชีที่ไม่พบ'}));break;
       case 'subscribers': data.subscribers=records_(ss,'Subscribers').sort(descDate_);break;
       case 'demo-data': data.products=products.filter(p=>String(p.is_demo)==='true').map(p=>Object.assign(publicProductBasic_(p),{shopName:(shops.find(s=>s.shop_id===p.shop_id)||{}).shop_name||''}));data.counts={products:data.products.length,shops:shops.filter(s=>String(s.is_demo)==='true').length};break;
@@ -802,7 +1179,782 @@ function saveBanner(token,form){try{const ss=db_(),u=auth_(token);requireRole_(u
 function deleteBanner(token,id){try{const ss=db_(),u=auth_(token);requireRole_(u,['admin']);deleteById_(ss,'Banners','banner_id',String(id));return ok_({});}catch(e){return fail_(e);}}
 function updateUserRole(token,userId,role){try{const ss=db_(),u=auth_(token);requireRole_(u,['admin']);if(!['customer','vendor'].includes(role))throw new Error('กำหนดได้เฉพาะบทบาทลูกค้าหรือผู้ขาย');const target=findBy_(ss,'Users','user_id',String(userId));if(!target||target.role==='admin')throw new Error('ไม่สามารถแก้ไขบัญชีเจ้าของระบบ');if(role==='vendor'&&!findBy_(ss,'Shops','owner_user_id',target.user_id))throw new Error('ผู้ใช้นี้ยังไม่มีข้อมูลร้านค้า');updateById_(ss,'Users','user_id',target.user_id,{role,updated_at:now_()});logActivity_(ss,u.user_id,u.role,'CHANGE_USER_ROLE',{targetUserId:userId,role});return ok_({});}catch(e){return fail_(e);}}
 
-function sendChatMessage(token, form){try{const ss=db_(),u=auth_(token);const shopId=String(form.shopId||'');let customerId=String(form.customerId||'');const message=clean_(form.message,2000);if(!message)throw new Error('กรุณาพิมพ์ข้อความ');const shop=findBy_(ss,'Shops','shop_id',shopId);if(!shop)throw new Error('ไม่พบร้านค้า');let customer=customerId?findBy_(ss,'Users','user_id',customerId):null;let threadId=String(form.threadId||'');if(u.role==='customer'){customerId=u.user_id;customer=u;requireRole_(u,['customer']);if(shop.status!=='approved')throw new Error('ร้านค้านี้ไม่เปิดให้ติดต่อ');}else if(u.role==='vendor'){const own=findBy_(ss,'Shops','owner_user_id',u.user_id);if(!own||own.shop_id!==shopId)throw new Error('ไม่มีสิทธิ์ตอบแชตร้านค้านี้');if(!customer||customer.role!=='customer')throw new Error('ไม่พบลูกค้า');const hasThread=records_(ss,'ChatMessages').some(m=>m.thread_id===threadId&&m.shop_id===shopId&&m.customer_id===customerId);const hasOrder=records_(ss,'Orders').some(o=>o.shop_id===shopId&&o.customer_id===customerId);if(!hasThread&&!hasOrder)throw new Error('ร้านค้าตอบกลับได้เฉพาะลูกค้าที่มีบทสนทนาหรือคำสั่งซื้อกับร้าน');}else requireRole_(u,['admin']);if(!customer||customer.role!=='customer')throw new Error('ไม่พบข้อมูลลูกค้า');if(!threadId)threadId='CHAT-'+customer.user_id+'-'+shop.shop_id;const now=now_();append_(ss,'ChatMessages',{message_id:id_('MSG'),thread_id:threadId,shop_id:shop.shop_id,customer_id:customer.user_id,order_id:clean_(form.orderId,100),sender_id:u.user_id,sender_role:u.role,message,attachment_url:clean_(form.attachmentUrl,1000),read_by_admin:u.role==='admin',read_by_customer:u.role==='customer',created_at:now});logActivity_(ss,u.user_id,u.role,'SEND_CHAT_MESSAGE',{threadId,shopId});return ok_({threadId});}catch(e){return fail_(e);}}
+function chatMessagesVisibleToAccount_(ss,user,shopScope){
+  const allowedShopId=user.role==='vendor'&&shopScope?String(shopScope.shop_id):'';
+  const messages=records_(ss,'ChatMessages').filter(m=>user.role==='customer'?String(m.customer_id)===String(user.user_id):String(m.shop_id)===allowedShopId).sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||'')));
+  const groups={};messages.forEach(m=>{const key=String(m.thread_id||'');if(key)(groups[key]||(groups[key]=[])).push(m);});
+  const visible=[];
+  Object.keys(groups).forEach(threadId=>{
+    const rows=groups[threadId],first=rows[0],shop=findBy_(ss,'Shops','shop_id',String(first.shop_id));
+    if(!shop)return;
+    if(user.role==='customer'){
+      if(String(first.customer_id)!==String(user.user_id)||!chatThreadIsCustomerInitiated_(rows)||!chatThreadSendersAreValid_(ss,rows,shop))return;
+    }else if(user.role==='vendor'){
+      if(String(first.shop_id)!==allowedShopId||!chatThreadSendersAreValid_(ss,rows,shop))return;
+      const customerThread=chatThreadIsCustomerInitiated_(rows)&&String(first.customer_id)!==String(user.user_id);
+      const ownSupport=chatThreadIsVendorSupport_(rows)&&String(first.customer_id)===String(user.user_id)&&String(shop.owner_user_id)===String(user.user_id);
+      if(!customerThread&&!ownSupport)return;
+    }else return;
+    rows.forEach(m=>visible.push(m));
+  });
+  return visible.sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||'')));
+}
+
+function chatRowsForThread_(ss,threadId){
+  return records_(ss,'ChatMessages').filter(m=>String(m.thread_id)===String(threadId))
+    .sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||'')));
+}
+function chatConversationType_(message){
+  return String(message && message.conversation_type || 'customer_shop');
+}
+function chatRowsConsistent_(rows){
+  if(!rows||!rows.length)return false;
+  const first=rows[0],threadId=String(first.thread_id||''),shopId=String(first.shop_id||''),peerId=String(first.customer_id||''),type=chatConversationType_(first);
+  return !!threadId&&!!shopId&&!!peerId&&rows.every(m=>String(m.thread_id||'')===threadId&&String(m.shop_id||'')===shopId&&String(m.customer_id||'')===peerId&&chatConversationType_(m)===type);
+}
+function chatThreadIsCustomerInitiated_(rows){
+  if(!chatRowsConsistent_(rows))return false;
+  const first=rows[0],customerId=String(first.customer_id||'');
+  if(chatConversationType_(first)!=='customer_shop'||String(first.sender_role)!=='customer'||String(first.sender_id)!==customerId)return false;
+  return rows.every(m=>['customer','vendor','admin'].includes(String(m.sender_role))&&(String(m.sender_role)!=='customer'||String(m.sender_id)===customerId));
+}
+function chatThreadIsVendorSupport_(rows){
+  if(!chatRowsConsistent_(rows))return false;
+  const first=rows[0],vendorId=String(first.customer_id||'');
+  if(chatConversationType_(first)!=='vendor_admin'||String(first.sender_role)!=='vendor'||String(first.sender_id)!==vendorId)return false;
+  return rows.every(m=>['vendor','admin'].includes(String(m.sender_role))&&(String(m.sender_role)!=='vendor'||String(m.sender_id)===vendorId));
+}
+function chatThreadSendersMatchMap_(rows,shop,peer,userById){
+  if(!chatRowsConsistent_(rows)||!shop||!peer)return false;
+  const type=chatConversationType_(rows[0]);
+  if(type==='customer_shop'){
+    if(String(peer.role)!=='customer'||String(rows[0].sender_role)!=='customer'||String(rows[0].sender_id)!==String(peer.user_id))return false;
+    return rows.every(m=>{
+      const sender=userById[String(m.sender_id)];
+      if(!sender||String(sender.role)!==String(m.sender_role))return false;
+      if(m.sender_role==='customer')return String(m.sender_id)===String(peer.user_id);
+      if(m.sender_role==='vendor')return String(m.sender_id)===String(shop.owner_user_id);
+      return m.sender_role==='admin';
+    });
+  }
+  if(type==='vendor_admin'){
+    if(String(peer.role)!=='vendor'||String(peer.user_id)!==String(shop.owner_user_id)||String(rows[0].sender_role)!=='vendor'||String(rows[0].sender_id)!==String(peer.user_id))return false;
+    return rows.every(m=>{
+      const sender=userById[String(m.sender_id)];
+      if(!sender||String(sender.role)!==String(m.sender_role))return false;
+      if(m.sender_role==='vendor')return String(m.sender_id)===String(peer.user_id);
+      return m.sender_role==='admin';
+    });
+  }
+  return false;
+}
+
+function chatThreadSendersAreValid_(ss,rows,shop){
+  if(!chatRowsConsistent_(rows)||!shop)return false;
+  const type=chatConversationType_(rows[0]),peerId=String(rows[0].customer_id||''),users=records_(ss,'Users');
+  const peer=users.find(x=>String(x.user_id)===peerId);
+  if(type==='customer_shop'){
+    if(!chatThreadIsCustomerInitiated_(rows)||!peer||peer.role!=='customer')return false;
+    return rows.every(m=>{
+      const sender=users.find(x=>String(x.user_id)===String(m.sender_id));
+      if(m.sender_role==='customer')return String(m.sender_id)===peerId;
+      if(m.sender_role==='vendor')return !!sender&&sender.role==='vendor'&&String(shop.owner_user_id)===String(sender.user_id);
+      if(m.sender_role==='admin')return !!sender&&sender.role==='admin';
+      return false;
+    });
+  }
+  if(type==='vendor_admin'){
+    if(!chatThreadIsVendorSupport_(rows)||!peer||peer.role!=='vendor'||String(shop.owner_user_id)!==String(peer.user_id))return false;
+    return rows.every(m=>{
+      const sender=users.find(x=>String(x.user_id)===String(m.sender_id));
+      if(m.sender_role==='vendor')return String(m.sender_id)===peerId&&!!sender&&sender.role==='vendor';
+      if(m.sender_role==='admin')return !!sender&&sender.role==='admin';
+      return false;
+    });
+  }
+  return false;
+}
+function sendChatMessage(token, form){
+  try{
+    const ss=db_(),u=auth_(token),shopId=String(form.shopId||'');
+    let customerId=String(form.customerId||'');
+    const message=clean_(form.message,2000),attachmentUrl=clean_(form.attachmentUrl,1000);
+    const requestedType=String(form.conversationType||'customer_shop');
+    const productId=clean_(form.productId,100);
+    const orderId=clean_(form.orderId,100);
+    if(!message&&!attachmentUrl)throw new Error('กรุณาพิมพ์ข้อความหรือแนบรูปภาพ');
+    const shop=findBy_(ss,'Shops','shop_id',shopId);if(!shop)throw new Error('ไม่พบร้านค้า');
+    if(productId){const linkedProduct=findBy_(ss,'Products','product_id',productId);if(!linkedProduct||String(linkedProduct.shop_id)!==shopId)throw new Error('ไม่พบสินค้าที่ต้องการแนบ หรือสินค้าไม่ได้อยู่ในร้านค้านี้');}
+    let peer=customerId?findBy_(ss,'Users','user_id',customerId):null;
+    let threadId=String(form.threadId||'');
+    let conversationType='customer_shop';
+    let existingRows=threadId?chatRowsForThread_(ss,threadId):[];
+
+    if(u.role==='customer'){
+      requireRole_(u,['customer']);
+      if(requestedType!=='customer_shop')throw new Error('บัญชีลูกค้าส่งข้อความได้เฉพาะบทสนทนากับร้านค้า');
+      if(shop.status!=='approved')throw new Error('ร้านค้านี้ไม่เปิดให้ติดต่อ');
+      customerId=u.user_id;peer=u;conversationType='customer_shop';
+      const canonicalThreadId='CHAT-'+u.user_id+'-'+shop.shop_id;
+      if(!threadId)threadId=canonicalThreadId;
+      existingRows=chatRowsForThread_(ss,threadId);
+      if(existingRows.length){
+        if(!chatThreadSendersAreValid_(ss,existingRows,shop)||!chatThreadIsCustomerInitiated_(existingRows)||String(existingRows[0].shop_id)!==shopId||String(existingRows[0].customer_id)!==u.user_id)throw new Error('ไม่สามารถส่งข้อความในบทสนทนานี้ได้');
+      }else if(threadId!==canonicalThreadId){
+        throw new Error('ไม่สามารถสร้างบทสนทนาด้วยรหัสที่ไม่ถูกต้อง');
+      }
+      ensureChatCRMFields_(ss);
+      if(chatContactIsBlocked_(ss,threadId,shopId,customerId))throw new Error('ร้านค้านี้ปิดรับข้อความจากบัญชีของคุณแล้ว');
+    }else if(u.role==='vendor'){
+      const own=findBy_(ss,'Shops','owner_user_id',u.user_id);
+      if(!own||String(own.shop_id)!==shopId)throw new Error('ไม่มีสิทธิ์ตอบแชตร้านค้านี้');
+      if(requestedType==='vendor_admin'){
+        conversationType='vendor_admin';customerId=u.user_id;peer=u;
+        const canonicalSupportId='SUPPORT-'+own.shop_id+'-'+u.user_id;
+        if(!threadId)threadId=canonicalSupportId;
+        existingRows=chatRowsForThread_(ss,threadId);
+        if(existingRows.length&&(!chatThreadSendersAreValid_(ss,existingRows,own)||!chatThreadIsVendorSupport_(existingRows)||String(existingRows[0].shop_id)!==shopId||String(existingRows[0].customer_id)!==u.user_id))throw new Error('ไม่สามารถเข้าถึงบทสนทนากับเจ้าของระบบนี้ได้');
+        if(!existingRows.length&&threadId!==canonicalSupportId)throw new Error('ไม่สามารถสร้างบทสนทนาด้วยรหัสที่ไม่ถูกต้อง');
+      }else{
+        conversationType='customer_shop';
+        if(!peer||peer.role!=='customer')throw new Error('ไม่พบลูกค้า');
+        if(!threadId)throw new Error('ร้านค้าตอบกลับได้เฉพาะลูกค้าที่เริ่มทักเข้ามาก่อน');
+        existingRows=chatRowsForThread_(ss,threadId);
+        if(!chatThreadSendersAreValid_(ss,existingRows,own)||!chatThreadIsCustomerInitiated_(existingRows)||String(existingRows[0].shop_id)!==shopId||String(existingRows[0].customer_id)!==customerId)throw new Error('ร้านค้าสามารถตอบกลับได้เฉพาะลูกค้าที่เริ่มทักเข้ามาหาเท่านั้น');
+        ensureChatCRMFields_(ss);
+        if(chatContactIsBlocked_(ss,threadId,shopId,customerId))throw new Error('ลูกค้าบล็อกร้านค้านี้อยู่ ไม่สามารถส่งข้อความตอบกลับได้');
+      }
+    }else if(u.role==='admin'){
+      if(!threadId)throw new Error('เจ้าของระบบตอบกลับได้เฉพาะบทสนทนาที่มีผู้ติดต่อเข้ามาก่อน');
+      existingRows=chatRowsForThread_(ss,threadId);
+      const targetShop=findBy_(ss,'Shops','shop_id',shopId);
+      if(!existingRows.length||!targetShop||String(existingRows[0].shop_id)!==shopId||!chatThreadSendersAreValid_(ss,existingRows,targetShop))throw new Error('ไม่พบบทสนทนาที่ผู้ใช้เริ่มติดต่อ หรือไม่มีสิทธิ์เข้าถึง');
+      conversationType=chatConversationType_(existingRows[0]);
+      if(conversationType==='vendor_admin'){
+        if(!chatThreadIsVendorSupport_(existingRows)||String(existingRows[0].customer_id)!==customerId)throw new Error('เจ้าของระบบตอบกลับได้เฉพาะร้านค้าที่เริ่มติดต่อเข้ามา');
+        peer=customerId?findBy_(ss,'Users','user_id',customerId):null;
+        if(!peer||peer.role!=='vendor'||String(targetShop.owner_user_id)!==String(peer.user_id))throw new Error('ไม่พบข้อมูลผู้ขาย');
+      }else{
+        const isOfficial=targetShop.is_official===true||chatBool_(targetShop.is_official);
+        if(!isOfficial)throw new Error('เจ้าของระบบตอบลูกค้าได้เฉพาะบทสนทนาของร้านค้าทางการ ร้านค้าอื่นต้องเป็นฝ่ายติดต่อเจ้าของระบบก่อน');
+        if(!chatThreadIsCustomerInitiated_(existingRows)||String(existingRows[0].customer_id)!==customerId)throw new Error('เจ้าของระบบตอบกลับได้เฉพาะลูกค้าที่เริ่มติดต่อร้านค้าทางการ');
+        peer=customerId?findBy_(ss,'Users','user_id',customerId):null;
+        if(!peer||peer.role!=='customer')throw new Error('ไม่พบข้อมูลลูกค้า');
+      }
+    }else throw new Error('ไม่มีสิทธิ์ส่งข้อความ');
+
+    if(!peer)throw new Error('ไม่พบข้อมูลผู้ติดต่อ');
+    if(orderId&&u.role==='customer'){const linkedOrder=findBy_(ss,'Orders','order_id',orderId);if(!linkedOrder||String(linkedOrder.customer_id)!==String(u.user_id)||String(linkedOrder.shop_id)!==shopId)throw new Error('ไม่พบคำสั่งซื้อของร้านค้านี้ หรือคุณไม่มีสิทธิ์แนบรายการดังกล่าว');}
+    if(attachmentUrl&&attachmentUrl.indexOf('https://')!==0)throw new Error('ลิงก์รูปภาพไม่ถูกต้อง');
+    const now=now_(),messageId=id_('MSG');
+    append_(ss,'ChatMessages',{message_id:messageId,thread_id:threadId,shop_id:shop.shop_id,customer_id:customerId,order_id:orderId,product_id:productId,sender_id:u.user_id,sender_role:u.role,message,attachment_url:attachmentUrl,read_by_admin:u.role==='admin',read_by_vendor:u.role==='vendor',read_by_customer:u.role==='customer',created_at:now,conversation_type:conversationType});
+    logActivity_(ss,u.user_id,u.role,'SEND_CHAT_MESSAGE',{threadId,shopId,messageId,conversationType});
+    return ok_({threadId,messageId,createdAt:now,message,attachmentUrl,senderRole:u.role,conversationType});
+  }catch(e){return fail_(e);}
+}
+
+/** Send one text message to multiple existing, authorized chat conversations. No new table is required. */
+function sendChatBroadcast(token, form){
+  try{
+    const ss=db_(),u=auth_(token);requireRole_(u,['admin','vendor']);
+    const rawIds=Array.isArray(form&&form.threadIds)?form.threadIds:(form&&form.threadIds?[form.threadIds]:[]);
+    const threadIds=Array.from(new Set(rawIds.map(x=>String(x||'').trim()).filter(Boolean)));
+    const message=clean_(form&&form.message,4000);
+    const attachmentUrl=clean_(form&&form.attachmentUrl,1000);
+    if(attachmentUrl&&attachmentUrl.indexOf('https://')!==0)throw new Error('ลิงก์รูปภาพบรอดแคสต์ไม่ถูกต้อง');
+    if(!threadIds.length)throw new Error('กรุณาเลือกรายชื่อผู้รับอย่างน้อย 1 คน');
+    if(threadIds.length>200)throw new Error('บรอดแคสต์ได้ครั้งละไม่เกิน 200 บทสนทนา');
+    if(!message&&!attachmentUrl)throw new Error('กรุณาพิมพ์ข้อความหรือเลือกรูปภาพบรอดแคสต์');
+    ensureChatCRMFields_(ss);
+    const users=records_(ss,'Users'),shops=records_(ss,'Shops');
+    const requestedScope=(u.role==='admin'&&String(form&&form.scope)==='official')?'official':(u.role==='vendor'?'vendor':'all');
+    const scopeContext=chatScopeForUser_(ss,u,requestedScope);
+    const ownShop=u.role==='vendor'?shops.find(x=>String(x.owner_user_id)===String(u.user_id)):null;
+    if(u.role==='vendor'&&!ownShop)throw new Error('ไม่พบร้านค้าของบัญชีนี้');
+    // Validate every destination before writing, so an invalid selection cannot create a partial batch.
+    const destinations=threadIds.map(threadId=>{
+      const rows=chatRowsForThread_(ss,threadId);
+      if(!rows.length||!chatRowsConsistent_(rows))throw new Error('ไม่พบบทสนทนาที่เลือก หรือข้อมูลบทสนทนาไม่ถูกต้อง');
+      const first=rows[0],shop=shops.find(x=>String(x.shop_id)===String(first.shop_id));
+      if(!shop||!chatThreadSendersAreValid_(ss,rows,shop))throw new Error('มีบทสนทนาที่ไม่มีสิทธิ์ส่งข้อความ');
+      if(scopeContext.allowedShopIds&&!scopeContext.allowedShopIds.has(String(shop.shop_id)))throw new Error('บทสนทนานี้อยู่นอกขอบเขตที่คุณกำลังใช้งาน');
+      const type=chatConversationType_(first);
+      if(u.role==='vendor'){
+        if(String(shop.shop_id)!==String(ownShop.shop_id)||type!=='customer_shop'||!chatThreadIsCustomerInitiated_(rows))throw new Error('ร้านค้าส่งบรอดแคสต์ได้เฉพาะลูกค้าที่เคยเริ่มบทสนทนากับร้านของตนเอง');
+      }else if(requestedScope==='official'){
+        const isOfficial=shop.is_official===true||chatBool_(shop.is_official);
+        if(type!=='customer_shop'||!isOfficial||!chatThreadIsCustomerInitiated_(rows))throw new Error('บรอดแคสต์ร้านค้าทางการส่งได้เฉพาะลูกค้าที่เริ่มทักร้านค้าทางการ');
+      }else{
+        if(type!=='vendor_admin'||!chatThreadIsVendorSupport_(rows))throw new Error('บรอดแคสต์แชทกับร้านค้าส่งได้เฉพาะร้านค้าที่เริ่มติดต่อเจ้าของระบบ');
+      }
+      const peer=users.find(x=>String(x.user_id)===String(first.customer_id));
+      if(!peer)throw new Error('ไม่พบผู้รับในบางบทสนทนา');
+      if(chatContactIsBlocked_(ss,threadId,first.shop_id,first.customer_id))throw new Error('มีผู้รับที่ถูกบล็อกอยู่ กรุณานำออกจากรายการก่อนส่ง');
+      return {threadId,first,shop,type,peer};
+    });
+    const now=now_(),results=[];
+    destinations.forEach(dest=>{
+      const messageId=id_('MSG');
+      append_(ss,'ChatMessages',{message_id:messageId,thread_id:dest.threadId,shop_id:dest.shop.shop_id,customer_id:dest.first.customer_id,order_id:'',sender_id:u.user_id,sender_role:u.role,message,attachment_url:attachmentUrl,read_by_admin:u.role==='admin',read_by_vendor:u.role==='vendor',read_by_customer:false,created_at:now,conversation_type:dest.type});
+      results.push({threadId:dest.threadId,messageId});
+    });
+    logActivity_(ss,u.user_id,u.role,'SEND_CHAT_BROADCAST',{recipientCount:results.length,threadIds:threadIds});
+    return ok_({sentCount:results.length,createdAt:now});
+  }catch(e){return fail_(e);}
+}
+
+function ensureChatNotesSheet_(ss){
+  const headers=TABLES.ChatNotes;let sh=ss.getSheetByName('ChatNotes');
+  if(!sh){sh=ss.insertSheet('ChatNotes');sh.getRange(1,1,1,headers.length).setValues([headers]);sh.setFrozenRows(1);sh.getRange(1,1,1,headers.length).setFontWeight('bold').setBackground('#2563eb').setFontColor('#ffffff');}
+  else{const current=sh.getRange(1,1,1,Math.max(sh.getLastColumn(),1)).getDisplayValues()[0].map(String);headers.forEach(h=>{if(!current.includes(h))sh.getRange(1,sh.getLastColumn()+1).setValue(h);});}
+  return sh;
+}
+function ensureVendorSupportThread_(ss,vendor,shop){
+  if(!vendor||!shop||String(vendor.role)!=='vendor'||String(shop.owner_user_id)!==String(vendor.user_id))return false;
+  const rows=records_(ss,'ChatMessages');
+  const existing=rows.some(m=>String(m.shop_id)===String(shop.shop_id)&&String(m.customer_id)===String(vendor.user_id)&&chatConversationType_(m)==='vendor_admin');
+  if(existing)return false;
+  const now=now_(),threadId='SUPPORT-'+String(shop.shop_id)+'-'+String(vendor.user_id);
+  append_(ss,'ChatMessages',{
+    message_id:id_('MSG'),thread_id:threadId,shop_id:shop.shop_id,customer_id:vendor.user_id,
+    order_id:'',sender_id:vendor.user_id,sender_role:'vendor',
+    message:'ระบบได้เปิดห้องติดต่อเจ้าของระบบให้ร้านค้าแล้ว สามารถใช้ห้องนี้สอบถามและติดต่อทีมงานได้',
+    attachment_url:'',read_by_admin:false,read_by_vendor:true,read_by_customer:true,
+    created_at:now,conversation_type:'vendor_admin'
+  });
+  return true;
+}
+function ensureVendorSupportThreads_(ss){
+  const users=records_(ss,'Users').filter(u=>String(u.role)==='vendor');
+  const shops=records_(ss,'Shops');
+  const shopByOwner={};shops.forEach(s=>{shopByOwner[String(s.owner_user_id)]=s;});
+  const existing= new Set(records_(ss,'ChatMessages')
+    .filter(m=>chatConversationType_(m)==='vendor_admin')
+    .map(m=>String(m.shop_id)+'|'+String(m.customer_id)));
+  users.forEach(v=>{
+    const shop=shopByOwner[String(v.user_id)];
+    if(!shop)return;
+    const key=String(shop.shop_id)+'|'+String(v.user_id);
+    if(existing.has(key))return;
+    const now=now_(),threadId='SUPPORT-'+String(shop.shop_id)+'-'+String(v.user_id);
+    append_(ss,'ChatMessages',{
+      message_id:id_('MSG'),thread_id:threadId,shop_id:shop.shop_id,customer_id:v.user_id,
+      order_id:'',sender_id:v.user_id,sender_role:'vendor',
+      message:'ระบบได้เปิดห้องติดต่อเจ้าของระบบให้ร้านค้าแล้ว สามารถใช้ห้องนี้สอบถามและติดต่อทีมงานได้',
+      attachment_url:'',read_by_admin:false,read_by_vendor:true,read_by_customer:true,
+      created_at:now,conversation_type:'vendor_admin'
+    });
+    existing.add(key);
+  });
+}
+
+function chatScopeForUser_(ss,user,scope){
+  if(user.role==='admin'){
+    let allowedShopIds=null;
+    if(scope==='official'){
+      const official=records_(ss,'Shops').find(s=>String(s.is_official)==='true');
+      allowedShopIds=new Set(official?[String(official.shop_id)]:[]);
+    }
+    return {allowedShopIds,shopId:'',role:'admin',mode:scope==='official'?'official':'all'};
+  }
+  if(user.role==='vendor'){
+    const shop=findBy_(ss,'Shops','owner_user_id',user.user_id);
+    if(!shop)throw new Error('ไม่พบร้านค้าของบัญชีนี้');
+    return {allowedShopIds:new Set([String(shop.shop_id)]),shopId:String(shop.shop_id),role:'vendor',mode:'vendor',vendorUserId:String(user.user_id)};
+  }
+  throw new Error('ไม่มีสิทธิ์เข้าถึงกล่องข้อความ');
+}
+function ensureChatCRMFields_(ss){
+  let sh=ss.getSheetByName('ChatCRM');
+  if(!sh){sh=ss.insertSheet('ChatCRM');const baseHeaders=TABLES.ChatCRM.slice(0,11);sh.getRange(1,1,1,baseHeaders.length).setValues([baseHeaders]);sh.setFrozenRows(1);}
+  const wanted=['rank','promotion_status','blocked','pinned','hidden','muted'];
+  const headers=sh.getRange(1,1,1,Math.max(sh.getLastColumn(),1)).getDisplayValues()[0].map(String);
+  wanted.forEach(name=>{if(!headers.includes(name))sh.getRange(1,sh.getLastColumn()+1).setValue(name);});
+  return sh;
+}
+function chatContactIsBlocked_(ss,threadId,shopId,customerId){
+  const rows=records_(ss,'ChatCRM');
+  return rows.some(x=>String(x.thread_id)===String(threadId)&&String(x.shop_id)===String(shopId)&&String(x.customer_id)===String(customerId)&&chatBool_(x.blocked));
+}
+
+function chatThreadMessages_(ss,user,threadId,scope){
+  const context=chatScopeForUser_(ss,user,scope);
+  const allRows=chatRowsForThread_(ss,threadId);
+  const rows=allRows.filter(m=>!context.allowedShopIds||context.allowedShopIds.has(String(m.shop_id)));
+  if(!rows.length||rows.length!==allRows.length)throw new Error('ไม่พบบทสนทนาหรือไม่มีสิทธิ์เข้าถึง');
+  const first=rows[0],shop=findBy_(ss,'Shops','shop_id',String(first.shop_id));
+  if(!shop||!chatThreadSendersAreValid_(ss,rows,shop))throw new Error('บทสนทนานี้ไม่ผ่านการตรวจสอบผู้เริ่มติดต่อและผู้ร่วมสนทนา');
+  const type=chatConversationType_(first);
+  if(context.role==='vendor'){
+    const customerThread=type==='customer_shop'&&String(first.sender_role)==='customer';
+    const ownSupport=type==='vendor_admin'&&String(first.sender_role)==='vendor'&&String(first.customer_id)===context.vendorUserId&&String(first.shop_id)===context.shopId;
+    if(!customerThread&&!ownSupport)throw new Error('ร้านค้าสามารถเข้าถึงได้เฉพาะลูกค้าที่เริ่มทักเข้ามา และบทสนทนาติดต่อเจ้าของระบบของร้านตนเอง');
+  }else{
+    const customerThread=type==='customer_shop'&&String(first.sender_role)==='customer'&&chatThreadIsCustomerInitiated_(rows);
+    const vendorSupport=type==='vendor_admin'&&String(first.sender_role)==='vendor'&&chatThreadIsVendorSupport_(rows);
+    if(context.mode==='all'&&!vendorSupport)throw new Error('หน้าแชทกับร้านค้าเข้าถึงได้เฉพาะร้านค้าที่ติดต่อเจ้าของระบบ');
+    if(context.mode==='official'){
+      const isOfficial=shop.is_official===true||chatBool_(shop.is_official);
+      if(!customerThread||!isOfficial||!context.allowedShopIds||!context.allowedShopIds.has(String(first.shop_id)))throw new Error('หน้าแชทร้านค้าทางการเข้าถึงได้เฉพาะลูกค้าที่เริ่มทักร้านค้าทางการ');
+    }
+    if(context.mode!=='all'&&context.mode!=='official')throw new Error('ขอบเขตบทสนทนาไม่ถูกต้อง');
+  }
+  return rows;
+}
+function getChatWorkspaceData(token,scope,selectedThreadId){
+  try{
+    const ss=db_(),u=auth_(token);requireRole_(u,['admin','vendor']);
+    ensureChatCRMFields_(ss);
+    const mode=(u.role==='admin'&&scope==='official')?'official':(u.role==='vendor'?'vendor':'all');
+    if(u.role==='admin'&&mode==='all')ensureVendorSupportThreads_(ss);
+    if(u.role==='vendor'){
+      const ownShop=findBy_(ss,'Shops','owner_user_id',u.user_id);
+      if(ownShop)ensureVendorSupportThread_(ss,u,ownShop);
+    }
+    const context=chatScopeForUser_(ss,u,mode);
+    const allMessages=records_(ss,'ChatMessages').filter(m=>!context.allowedShopIds||context.allowedShopIds.has(String(m.shop_id))).sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||'')));
+    const users=records_(ss,'Users'),shops=records_(ss,'Shops');
+    const groups={};allMessages.forEach(m=>{const key=String(m.thread_id||('CHAT-'+m.customer_id+'-'+m.shop_id));(groups[key]||(groups[key]=[])).push(m);});
+    const userById={};users.forEach(x=>{userById[String(x.user_id)]=x;});
+    const shopById={};shops.forEach(x=>{shopById[String(x.shop_id)]=x;});
+    const products=records_(ss,'Products'),productById={};products.forEach(x=>{productById[String(x.product_id)]=x;});
+    // AccountPreferences is the canonical place where profile-page avatar URLs are saved.
+    // Merge it into chat contacts so customers and vendors do not lose their profile photos.
+    const accountPreferences=records_(ss,'AccountPreferences');
+    const preferenceByUserId={};accountPreferences.forEach(x=>{preferenceByUserId[String(x.user_id)]=x;});
+    const notes=records_(ss,'ChatNotes');
+    const crmRows=records_(ss,'ChatCRM').filter(x=>String(x.owner_user_id)===String(u.user_id)&&String(x.owner_role)===String(u.role));
+    const quickReplies=records_(ss,'ChatQuickReplies').filter(q=>String(q.owner_user_id)===String(u.user_id)&&String(q.owner_role)===String(u.role)&&String(q.shop_id||'')===(u.role==='vendor'?context.shopId:'')).sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0)||String(a.created_at).localeCompare(String(b.created_at))).map(q=>({quickReplyId:q.quick_reply_id,title:q.title||q.keyword||'',keyword:chatQuickReplyKeyword_(q.keyword||q.title||''),category:String(q.category||'ทั่วไป'),message:q.message,sortOrder:Number(q.sort_order)||0,updatedAt:q.updated_at||''}));
+    const validGroups={};
+    Object.keys(groups).forEach(threadId=>{
+      const rows=groups[threadId],first=rows[0],type=chatConversationType_(first),shopId=String(first.shop_id);
+      const shop=shopById[shopId],peer=userById[String(first.customer_id)];
+      if(!shop||!peer)return;
+      const consistent=chatRowsConsistent_(rows);
+      const validParticipants=consistent&&chatThreadSendersMatchMap_(rows,shop,peer,userById);
+      const isCustomer=validParticipants&&chatThreadIsCustomerInitiated_(rows)&&peer.role==='customer';
+      const isVendorSupport=validParticipants&&chatThreadIsVendorSupport_(rows)&&peer.role==='vendor'&&String(peer.user_id)===String(shop.owner_user_id);
+      if(context.role==='vendor'&&!isCustomer)return;
+      if(context.role==='admin'&&mode==='official'){
+        const isOfficial=shop.is_official===true||chatBool_(shop.is_official);
+        if(!isCustomer||!isOfficial||!context.allowedShopIds||!context.allowedShopIds.has(shopId))return;
+      }
+      if(context.role==='admin'&&mode==='all'&&!isVendorSupport)return;
+      validGroups[threadId]=rows;
+    });
+    const threads=Object.keys(validGroups).map(threadId=>{
+      const rows=validGroups[threadId],first=rows[0],last=rows[rows.length-1],type=chatConversationType_(first),shop=shops.find(x=>String(x.shop_id)===String(first.shop_id))||{};
+      const peer=users.find(x=>String(x.user_id)===String(first.customer_id))||{};
+      const participantRole=type==='vendor_admin'?'vendor':'customer';
+      const peerPreferences=preferenceByUserId[String(peer.user_id)]||{};
+      // For vendor support threads prefer the shop logo; for customer chats prefer
+      // the customer's own profile image. Fall back through AccountPreferences and
+      // legacy user image columns so old accounts remain compatible.
+      const avatarUrl=participantRole==='vendor'
+        ? chatFirstProfileImage_(shop.logo_url,peerPreferences.avatar_url,peer.avatar_url,peer.avatarUrl,peer.profile_image,peer.profile_image_url,peer.photo_url,peer.photoUrl,peer.image_url,peer.imageUrl,peer.picture_url,peer.picture)
+        : chatFirstProfileImage_(peerPreferences.avatar_url,peer.avatar_url,peer.avatarUrl,peer.profile_image,peer.profile_image_url,peer.photo_url,peer.photoUrl,peer.image_url,peer.imageUrl,peer.picture_url,peer.picture);
+      const unread=rows.filter(m=>{
+        if(u.role==='admin')return (type==='vendor_admin'?m.sender_role==='vendor':m.sender_role==='customer')&&!chatBool_(m.read_by_admin);
+        if(type==='vendor_admin')return m.sender_role==='admin'&&!chatBool_(m.read_by_vendor);
+        return m.sender_role==='customer'&&!chatBool_(m.read_by_vendor);
+      }).length;
+      const ownNotes=notes.filter(n=>String(n.thread_id)===threadId&&String(n.shop_id)===String(first.shop_id)&&String(n.updated_by)===String(u.user_id)).sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||''))).map(n=>({noteId:n.note_id,note:String(n.note||''),updatedAt:n.updated_at||''}));
+      const wallet=participantRole==='vendor'?Number(shop.balance||0):Number(peer.wallet_balance||0);
+      const crm=crmRows.find(x=>String(x.thread_id)===threadId&&String(x.shop_id)===String(first.shop_id))||{};
+      let tags=[];try{tags=JSON.parse(String(crm.tags_json||'[]'));}catch(e){tags=[];}if(!Array.isArray(tags))tags=[];
+      // CRM assignment options are limited to active admin/vendor accounts that actually sent a message in this thread.
+      // Do not add the current user implicitly; the displayed choices must match real conversation participants.
+      const staffParticipantIds=new Set(rows.filter(m=>['admin','vendor'].includes(String(m.sender_role))).map(m=>String(m.sender_id||'' )).filter(Boolean));
+      const threadAssignees=Array.from(staffParticipantIds).map(id=>userById[id]).filter(person=>person&&person.status==='active'&&['admin','vendor'].includes(String(person.role))&&(person.role!=='vendor'||String(person.user_id)===String(shop.owner_user_id))).map(person=>({userId:String(person.user_id),name:person.name||person.username||person.email,role:String(person.role)}));
+      const assignee=threadAssignees.find(x=>String(x.userId)===String(crm.assignee_id))||null;
+      return {threadId,customerId:first.customer_id,shopId:first.shop_id,shopName:shop.shop_name||'ร้านค้า',customerName:participantRole==='vendor'?(shop.shop_name||peer.name||'ผู้ขาย'):(peer.name||'ลูกค้า'),displayName:String(crm.display_name||''),crm:{displayName:String(crm.display_name||''),tags:tags.map(x=>String(x)),assigneeId:String(crm.assignee_id||''),assigneeName:assignee?.name||'',status:String(crm.status||''),rank:String(crm.rank||peer.rank||peer.customer_rank||''),promotionStatus:String(crm.promotion_status||''),blocked:chatBool_(crm.blocked),pinned:chatBool_(crm.pinned),hidden:chatBool_(crm.hidden),updatedAt:crm.updated_at||''},assignees:threadAssignees,username:String(peer.username||peer.email||''),rank:String(peer.rank||peer.customer_rank||crm.rank||''),customerPhone:peer.phone||'',customerEmail:peer.email||'',customerBalance:isFinite(wallet)?wallet:0,avatarUrl,participantRole,conversationType:type,latestText:String(last.message||'').trim()||(last.attachment_url?'ส่งรูปภาพ':'ข้อความ'),latestAttachment:last.attachment_url||'',latestAt:last.created_at||'',latestSenderRole:last.sender_role||'',unreadCount:unread,messageCount:rows.length,orderId:last.order_id||'',notes:ownNotes};
+    }).filter(t=>!t.crm.hidden).sort((a,b)=>(Number(!!b.crm.pinned)-Number(!!a.crm.pinned))||String(b.latestAt).localeCompare(String(a.latestAt)));
+    // Vendor support is kept separate from customer conversations and is never shown as a customer thread.
+    let supportThread=null;
+    if(u.role==='vendor'){
+      const supportEntry=Object.keys(groups).find(threadId=>{const rows=groups[threadId],shop=shopById[String(rows[0].shop_id)]||{},peer=userById[String(rows[0].customer_id)]||{};return chatThreadIsVendorSupport_(rows)&&chatThreadSendersMatchMap_(rows,shop,peer,userById)&&String(rows[0].shop_id)===context.shopId&&String(rows[0].customer_id)===context.vendorUserId;});
+      if(supportEntry){
+        const rows=groups[supportEntry],last=rows[rows.length-1],admin=users.find(x=>x.role==='admin')||{};
+        const adminPreferences=preferenceByUserId[String(admin.user_id)]||{};
+        const adminAvatar=chatFirstProfileImage_(adminPreferences.avatar_url,admin.avatar_url,admin.avatarUrl,admin.profile_image,admin.profile_image_url,admin.photo_url,admin.photoUrl,admin.image_url,admin.imageUrl,admin.picture_url,admin.picture);
+        supportThread={threadId:supportEntry,customerId:u.user_id,shopId:context.shopId,shopName:'ฝ่ายดูแล NOVA SHOP',customerName:admin.name||'ฝ่ายดูแล NOVA SHOP',customerPhone:'',customerEmail:'',customerBalance:0,avatarUrl:adminAvatar,participantRole:'admin',conversationType:'vendor_admin',latestText:String(last.message||'').trim()||(last.attachment_url?'ส่งรูปภาพ':'ข้อความ'),latestAttachment:last.attachment_url||'',latestAt:last.created_at||'',latestSenderRole:last.sender_role||'',unreadCount:rows.filter(m=>m.sender_role==='admin'&&!chatBool_(m.read_by_vendor)).length,messageCount:rows.length,orderId:''};
+      }
+    }
+    let selected=String(selectedThreadId||'');
+    let selectedGroup=validGroups[selected]||null;
+    if(!selectedGroup&&supportThread&&selected===supportThread.threadId)selectedGroup=groups[selected];
+    const selectedCRM=crmRows.find(x=>String(x.thread_id)===selected);
+    if(chatBool_(selectedCRM&&selectedCRM.hidden)){selected='';selectedGroup=null;}
+    if(!selectedGroup)selected='';
+    const selectedMessages=selectedGroup?selectedGroup.map(m=>{
+      const sender=userById[String(m.sender_id)]||{};
+      const fallbackName=m.sender_role==='admin'?'เจ้าหน้าที่':m.sender_role==='vendor'?'ร้านค้า':'ลูกค้า';
+      const linked=productById[String(m.product_id||'')];return {messageId:m.message_id,threadId:m.thread_id,shopId:m.shop_id,customerId:m.customer_id,orderId:m.order_id||'',productId:String(m.product_id||''),product:linked?Object.assign(publicProductBasic_(linked),{shopName:shopById[String(linked.shop_id)]?.shop_name||''}):null,senderId:m.sender_id,senderRole:m.sender_role,senderName:String(sender.name||sender.username||sender.email||fallbackName),message:String(m.message||''),attachmentUrl:m.attachment_url||'',conversationType:chatConversationType_(m),readByAdmin:chatBool_(m.read_by_admin),readByVendor:chatBool_(m.read_by_vendor),readByCustomer:chatBool_(m.read_by_customer),createdAt:m.created_at||''};
+    }):[];
+    const thread=threads.find(t=>t.threadId===selected)||(supportThread&&supportThread.threadId===selected?supportThread:null);
+    const selectedNotes=thread&&thread.participantRole==='customer'?notes.filter(n=>String(n.thread_id)===selected&&String(n.shop_id)===String(thread.shopId)&&String(n.updated_by)===String(u.user_id)).sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||''))).map(n=>({noteId:n.note_id,note:String(n.note||''),updatedAt:n.updated_at||''})):[];
+    return ok_({data:{scope:mode,currentUserId:u.user_id,currentUserRole:u.role,currentShopId:context.shopId||'',threads,supportThread,quickReplies,assignees:thread?.assignees||[],selectedThreadId:selected,selectedMessages,customer:thread?{userId:thread.customerId,name:thread.customerName,displayName:thread.displayName||'',phone:thread.customerPhone,email:thread.customerEmail,balance:thread.customerBalance,avatarUrl:thread.avatarUrl,participantRole:thread.participantRole,shopName:thread.shopName,crm:thread.crm}:null,notes:selectedNotes,unreadTotal:threads.reduce((sum,t)=>sum+t.unreadCount,0),serverTime:now_()}});
+  }catch(e){return fail_(e);}
+}
+/** Customer-owned chat inbox for the storefront docked chat widget. Uses the existing ChatMessages sheet. */
+function getCustomerChatWorkspaceData(token,selectedThreadId,targetShopId,contextProductId){
+  try{
+    const ss=db_(),u=auth_(token);requireRole_(u,['customer']);
+    const messages=records_(ss,'ChatMessages').filter(m=>String(m.customer_id)===String(u.user_id)&&chatConversationType_(m)==='customer_shop').sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||'')));
+    const groups={};messages.forEach(m=>{const key=String(m.thread_id||'');if(key)(groups[key]||(groups[key]=[])).push(m);});
+    const users=records_(ss,'Users'),shops=records_(ss,'Shops'),products=records_(ss,'Products'),preferences=records_(ss,'AccountPreferences'),crmRows=records_(ss,'ChatCRM');
+    const userById={},shopById={},productById={},preferenceByUserId={},customerChatPrefs={};
+    users.forEach(x=>userById[String(x.user_id)]=x);shops.forEach(x=>shopById[String(x.shop_id)]=x);products.forEach(x=>productById[String(x.product_id)]=x);preferences.forEach(x=>preferenceByUserId[String(x.user_id)]=x);
+    crmRows.filter(x=>String(x.owner_user_id)===String(u.user_id)&&String(x.owner_role)==='customer').forEach(x=>customerChatPrefs[String(x.thread_id)]={muted:chatBool_(x.muted),blocked:chatBool_(x.blocked)});
+    const customerPreferenceFor=threadId=>customerChatPrefs[String(threadId)]||{muted:false,blocked:false};
+    const validGroups={};
+    Object.keys(groups).forEach(threadId=>{
+      const rows=groups[threadId],first=rows[0],shop=shopById[String(first.shop_id)];
+      if(!shop||String(first.customer_id)!==String(u.user_id)||!chatThreadIsCustomerInitiated_(rows)||!chatThreadSendersAreValid_(ss,rows,shop))return;
+      validGroups[threadId]=rows;
+    });
+    const productForRows=rows=>{
+      for(let i=rows.length-1;i>=0;i--){const id=String(rows[i].product_id||'');if(id&&productById[id]){const p=productById[id];return Object.assign(publicProductBasic_(p),{shopName:shopById[String(p.shop_id)]?.shop_name||''});}}
+      return null;
+    };
+    const shopAvatar=shop=>{
+      const owner=userById[String(shop.owner_user_id)]||{},pref=preferenceByUserId[String(owner.user_id)]||{};
+      return chatFirstProfileImage_(shop.logo_url,pref.avatar_url,owner.avatar_url,owner.avatarUrl,owner.profile_image,owner.profile_image_url,owner.photo_url,owner.photoUrl,owner.image_url,owner.imageUrl,owner.picture_url,owner.picture);
+    };
+    const threads=Object.keys(validGroups).map(threadId=>{
+      const rows=validGroups[threadId],first=rows[0],last=rows[rows.length-1],shop=shopById[String(first.shop_id)]||{};
+      const unread=rows.filter(m=>String(m.sender_role)!=='customer'&&!chatBool_(m.read_by_customer)).length;
+      const customerPref=customerPreferenceFor(threadId);return {threadId,shopId:String(shop.shop_id||first.shop_id),shopName:String(shop.shop_name||'ร้านค้า'),shopDescription:String(shop.description||''),avatarUrl:shopAvatar(shop),shopLogoUrl:String(shop.logo_url||''),shopCoverUrl:String(shop.cover_url||''),shopStatus:String(shop.status||''),latestText:String(last.message||'').trim()||(last.attachment_url?'ส่งไฟล์แนบ':'ข้อความ'),latestAttachment:last.attachment_url||'',latestAt:last.created_at||'',latestSenderRole:last.sender_role||'',unreadCount:customerPref.muted?0:unread,muted:customerPref.muted,blocked:customerPref.blocked,messageCount:rows.length,product:productForRows(rows)};
+    }).sort((a,b)=>String(b.latestAt).localeCompare(String(a.latestAt)));
+    let selected=String(selectedThreadId||''),selectedShop=null,selectedRows=validGroups[selected]||null,selectedThread=null;
+    // When a customer opens the chat from a product page, reuse the existing shop thread
+    // rather than displaying an empty placeholder for a conversation that already exists.
+    if(!selectedRows&&targetShopId){const candidateShop=shopById[String(targetShopId)];if(candidateShop){const canonical='CHAT-'+u.user_id+'-'+String(candidateShop.shop_id);if(!selected||selected===canonical){selected=canonical;selectedRows=validGroups[canonical]||null;}}}
+    if(selectedRows){
+      const first=selectedRows[0];selectedShop=shopById[String(first.shop_id)]||null;
+      if(!selectedShop||String(first.customer_id)!==String(u.user_id))throw new Error('ไม่มีสิทธิ์เข้าถึงบทสนทนานี้');
+      // Mark only messages in the open thread as read for this customer.
+      const sheet=ss.getSheetByName('ChatMessages'),values=sheet.getDataRange().getValues(),headers=values[0].map(String),idCol=headers.indexOf('message_id'),readCol=headers.indexOf('read_by_customer');
+      if(idCol>=0&&readCol>=0){const unreadIds=new Set(selectedRows.filter(m=>String(m.sender_role)!=='customer'&&!chatBool_(m.read_by_customer)).map(m=>String(m.message_id)));for(let r=1;r<values.length;r++){if(unreadIds.has(String(values[r][idCol])))sheet.getRange(r+1,readCol+1).setValue(true);}}
+      selectedRows=chatRowsForThread_(ss,selected);
+      const product=productForRows(selectedRows),last=selectedRows[selectedRows.length-1],shop=selectedShop;
+      const customerPref=customerPreferenceFor(selected);selectedThread={threadId:selected,shopId:String(shop.shop_id),shopName:String(shop.shop_name||'ร้านค้า'),shopDescription:String(shop.description||''),avatarUrl:shopAvatar(shop),shopLogoUrl:String(shop.logo_url||''),shopCoverUrl:String(shop.cover_url||''),shopStatus:String(shop.status||''),latestText:String(last?.message||'').trim()||(last?.attachment_url?'ส่งไฟล์แนบ':'ข้อความ'),latestAttachment:last?.attachment_url||'',latestAt:last?.created_at||'',latestSenderRole:last?.sender_role||'',unreadCount:0,muted:customerPref.muted,blocked:customerPref.blocked,messageCount:selectedRows.length,product};
+      const openedThread=threads.find(t=>String(t.threadId)===selected);if(openedThread)openedThread.unreadCount=0;
+    }else if(targetShopId){
+      selectedShop=shopById[String(targetShopId)];
+      if(!selectedShop||selectedShop.status!=='approved')throw new Error('ร้านค้านี้ยังไม่พร้อมรับการติดต่อ');
+      const canonical='CHAT-'+u.user_id+'-'+String(selectedShop.shop_id);
+      if(selected&&selected!==canonical)throw new Error('รหัสบทสนทนาไม่ถูกต้อง');
+      selected=canonical;
+      let product=null;
+      if(contextProductId){const p=productById[String(contextProductId)];if(!p||String(p.shop_id)!==String(selectedShop.shop_id)||p.status!=='active')throw new Error('ไม่พบสินค้าที่ต้องการสอบถาม');product=Object.assign(publicProductBasic_(p),{shopName:selectedShop.shop_name||''});}
+      const customerPref=customerPreferenceFor(selected);selectedThread={threadId:selected,shopId:String(selectedShop.shop_id),shopName:String(selectedShop.shop_name||'ร้านค้า'),shopDescription:String(selectedShop.description||''),avatarUrl:shopAvatar(selectedShop),shopLogoUrl:String(selectedShop.logo_url||''),shopCoverUrl:String(selectedShop.cover_url||''),shopStatus:String(selectedShop.status||''),latestText:'เริ่มต้นบทสนทนา',latestAttachment:'',latestAt:'',latestSenderRole:'',unreadCount:0,muted:customerPref.muted,blocked:customerPref.blocked,messageCount:0,product};
+    }else{selected='';}
+    const selectedMessages=(selectedRows||[]).map(m=>{
+      const sender=userById[String(m.sender_id)]||{};
+      const linked=productById[String(m.product_id||'')];return {messageId:String(m.message_id),threadId:String(m.thread_id),shopId:String(m.shop_id),customerId:String(m.customer_id),orderId:String(m.order_id||''),productId:String(m.product_id||''),product:linked?Object.assign(publicProductBasic_(linked),{shopName:shopById[String(linked.shop_id)]?.shop_name||''}):null,senderId:String(m.sender_id),senderRole:String(m.sender_role),senderName:String(sender.name||sender.username||(m.sender_role==='vendor'?'ร้านค้า':'เจ้าของระบบ')),message:String(m.message||''),attachmentUrl:String(m.attachment_url||''),createdAt:m.created_at||'',readByCustomer:chatBool_(m.read_by_customer)};
+    });
+    const unreadTotal=threads.reduce((sum,t)=>sum+Number(t.unreadCount||0),0);
+    return ok_({data:{threads,selectedThreadId:selected,selectedThread,selectedMessages,unreadTotal,serverTime:now_()}});
+  }catch(e){return fail_(e);}
+}
+
+
+/** Customer sends multiple catalog products into one existing/new shop conversation. Each product is stored as a ChatMessages row. */
+function sendCustomerChatProductInquiries(token,form){
+  const lock=LockService.getScriptLock();
+  try{
+    lock.waitLock(10000);
+    const ss=db_(),u=auth_(token);requireRole_(u,['customer']);
+    const shopId=String(form&&form.shopId||'').trim(),shop=findBy_(ss,'Shops','shop_id',shopId);
+    if(!shop||shop.status!=='approved')throw new Error('ไม่พบร้านค้าหรือร้านค้านี้ไม่พร้อมรับการติดต่อ');
+    const threadId='CHAT-'+u.user_id+'-'+shopId;
+    if(form&&form.threadId&&String(form.threadId)!==threadId)throw new Error('รหัสห้องสนทนาไม่ถูกต้อง');
+    const ids=Array.isArray(form&&form.productIds)?Array.from(new Set(form.productIds.map(x=>String(x||'').trim()).filter(Boolean))):[];
+    if(!ids.length)throw new Error('กรุณาเลือกสินค้าอย่างน้อย 1 รายการ');
+    if(ids.length>20)throw new Error('แนบสินค้าได้ครั้งละไม่เกิน 20 รายการ');
+    const existing=chatRowsForThread_(ss,threadId);
+    if(existing.length&&(!chatThreadIsCustomerInitiated_(existing)||!chatThreadSendersAreValid_(ss,existing,shop)||String(existing[0].customer_id)!==String(u.user_id)||String(existing[0].shop_id)!==shopId))throw new Error('ไม่สามารถเข้าถึงบทสนทนานี้ได้');
+    ensureChatCRMFields_(ss);
+    if(chatContactIsBlocked_(ss,threadId,shopId,u.user_id))throw new Error('คุณหรือร้านค้านี้บล็อกการสนทนาอยู่ กรุณาปลดบล็อกก่อนส่งสินค้า');
+    const allProducts=records_(ss,'Products'),chosen=ids.map(id=>allProducts.find(p=>String(p.product_id)===id));
+    if(chosen.some(p=>!p||String(p.shop_id)!==shopId||String(p.status)!=='active'))throw new Error('มีสินค้าที่ไม่พร้อมขายหรือไม่ได้อยู่ในร้านค้านี้ กรุณาเลือกใหม่');
+    const now=now_(),results=[];
+    chosen.forEach(p=>{
+      const messageId=id_('MSG');
+      append_(ss,'ChatMessages',{message_id:messageId,thread_id:threadId,shop_id:shopId,customer_id:u.user_id,order_id:'',product_id:p.product_id,sender_id:u.user_id,sender_role:'customer',message:'สอบถามสินค้านี้',attachment_url:'',read_by_admin:false,read_by_vendor:false,read_by_customer:true,created_at:now,conversation_type:'customer_shop'});
+      results.push({messageId,productId:p.product_id,name:p.name,price:Number(p.price)||0});
+    });
+    logActivity_(ss,u.user_id,u.role,'SEND_CHAT_PRODUCT_INQUIRIES',{threadId,shopId,count:results.length});
+    return ok_({threadId,count:results.length,products:results});
+  }catch(e){return fail_(e);}finally{try{lock.releaseLock();}catch(ignore){}}
+}
+
+/** Customer-owned per-shop notification and block preferences, stored in the existing ChatCRM sheet. */
+function saveCustomerChatPreference(token,threadId,shopId,action,value){
+  const lock=LockService.getScriptLock();
+  try{
+    lock.waitLock(8000);
+    const ss=db_(),u=auth_(token);requireRole_(u,['customer']);
+    const tid=String(threadId||'').trim(),sid=String(shopId||'').trim(),mode=String(action||'').trim();
+    if(!sid||tid!=='CHAT-'+u.user_id+'-'+sid)throw new Error('รหัสห้องสนทนาไม่ถูกต้อง');
+    const shop=findBy_(ss,'Shops','shop_id',sid);if(!shop)throw new Error('ไม่พบร้านค้า');
+    if(!['muted','blocked'].includes(mode))throw new Error('ประเภทการตั้งค่าไม่ถูกต้อง');
+    ensureChatCRMFields_(ss);
+    const sh=ss.getSheetByName('ChatCRM');
+    const existing=records_(ss,'ChatCRM').find(x=>String(x.thread_id)===tid&&String(x.shop_id)===sid&&String(x.customer_id)===String(u.user_id)&&String(x.owner_user_id)===String(u.user_id)&&String(x.owner_role)==='customer');
+    const payload={thread_id:tid,shop_id:sid,customer_id:u.user_id,owner_user_id:u.user_id,owner_role:'customer',display_name:String(existing&&existing.display_name||''),tags_json:String(existing&&existing.tags_json||'[]'),assignee_id:'',status:'',rank:'',promotion_status:'',blocked:chatBool_(existing&&existing.blocked),pinned:chatBool_(existing&&existing.pinned),hidden:chatBool_(existing&&existing.hidden),muted:chatBool_(existing&&existing.muted),updated_at:now_()};
+    payload[mode]=value===true||String(value)==='true';
+    if(existing)updateById_(ss,'ChatCRM','crm_id',String(existing.crm_id),payload);else append_(ss,'ChatCRM',Object.assign({crm_id:id_('CRM')},payload));
+    logActivity_(ss,u.user_id,u.role,mode==='muted'?(payload.muted?'MUTE_CUSTOMER_CHAT_SHOP':'UNMUTE_CUSTOMER_CHAT_SHOP'):(payload.blocked?'BLOCK_CUSTOMER_CHAT_SHOP':'UNBLOCK_CUSTOMER_CHAT_SHOP'),{threadId:tid,shopId:sid});
+    return ok_({threadId:tid,preference:{muted:payload.muted,blocked:payload.blocked,updatedAt:payload.updated_at}});
+  }catch(e){return fail_(e);}finally{try{lock.releaseLock();}catch(ignore){}}
+}
+
+function chatFirstProfileImage_(...values){
+  for(const value of values){
+    if(value===null||value===undefined)continue;
+    let candidate=value;
+    if(typeof candidate==='object')candidate=candidate.url||candidate.src||candidate.imageUrl||candidate.image_url||candidate.photoUrl||candidate.photo_url||candidate.fileUrl||candidate.file_url||candidate.fileId||candidate.file_id||'';
+    candidate=String(candidate||'').trim();
+    if(/^https:\/\//i.test(candidate))return candidate;
+  }
+  return '';
+}
+function chatBool_(value){return value===true||String(value).toLowerCase()==='true'||String(value)==='1';}
+function markCustomerChatMessagesRead_(ss,customerId){
+  const sh=ss.getSheetByName('ChatMessages');
+  if(!sh||sh.getLastRow()<2)return 0;
+  const values=sh.getDataRange().getValues(),headers=values[0].map(String);
+  const customerCol=headers.indexOf('customer_id'),senderCol=headers.indexOf('sender_role'),readCol=headers.indexOf('read_by_customer');
+  if(customerCol<0||senderCol<0||readCol<0)return 0;
+  let marked=0;
+  for(let r=1;r<values.length;r++){
+    if(String(values[r][customerCol])===String(customerId)&&String(values[r][senderCol])!=='customer'&&!chatBool_(values[r][readCol])){
+      sh.getRange(r+1,readCol+1).setValue(true);marked++;
+    }
+  }
+  return marked;
+}
+
+function markChatThreadRead(token,threadId,scope){
+  try{
+    const ss=db_(),u=auth_(token);requireRole_(u,['admin','vendor']);
+    const rows=chatThreadMessages_(ss,u,String(threadId),scope),type=chatConversationType_(rows[0]);
+    const sh=ss.getSheetByName('ChatMessages'),values=sh.getDataRange().getValues(),headers=values[0].map(String),idCol=headers.indexOf('message_id');
+    const readField=u.role==='admin'?'read_by_admin':'read_by_vendor',readCol=headers.indexOf(readField);
+    if(readCol<0||idCol<0)throw new Error('โครงสร้างตารางข้อความไม่ถูกต้อง กรุณาอัปเดตฐานข้อมูลเป็น schema ล่าสุด');
+    const unreadIds=new Set(rows.filter(m=>{
+      if(u.role==='admin')return (type==='vendor_admin'?m.sender_role==='vendor':m.sender_role==='customer')&&!chatBool_(m.read_by_admin);
+      return (type==='vendor_admin'?m.sender_role==='admin':m.sender_role==='customer')&&!chatBool_(m.read_by_vendor);
+    }).map(m=>String(m.message_id)));
+    for(let r=1;r<values.length;r++){if(unreadIds.has(String(values[r][idCol])))sh.getRange(r+1,readCol+1).setValue(true);}
+    return ok_({marked:unreadIds.size});
+  }catch(e){return fail_(e);}
+}
+/**
+ * Sender-only message deletion. A message can be deleted only within two minutes.
+ * Rows remain in the existing ChatMessages sheet; no new table is created.
+ */
+function deleteChatMessage(token,messageId,threadId,scope){
+  const lock=LockService.getScriptLock();
+  try{
+    lock.waitLock(10000);
+    const ss=db_(),u=auth_(token);requireRole_(u,['admin','vendor']);
+    const id=String(messageId||''),tid=String(threadId||'');
+    if(!id||!tid)throw new Error('ข้อมูลข้อความไม่ครบถ้วน');
+    const permittedRows=chatThreadMessages_(ss,u,tid,scope);
+    const target=permittedRows.find(m=>String(m.message_id)===id);
+    if(!target)throw new Error('ไม่พบข้อความหรือไม่มีสิทธิ์เข้าถึง');
+    if(String(target.sender_id)!==String(u.user_id)||String(target.sender_role)!==String(u.role)){
+      throw new Error('ลบได้เฉพาะข้อความที่คุณส่งเอง');
+    }
+    const created=target.created_at instanceof Date?target.created_at:new Date(target.created_at);
+    if(Number.isNaN(created.getTime()))throw new Error('ไม่สามารถตรวจสอบเวลาส่งข้อความได้');
+    const age=Date.now()-created.getTime();
+    if(age<0||age>120000)throw new Error('ข้อความนี้ส่งเกิน 2 นาทีแล้ว ไม่สามารถลบได้');
+    const sh=ss.getSheetByName('ChatMessages');
+    const values=sh.getDataRange().getValues(),headers=values[0].map(String);
+    const idCol=headers.indexOf('message_id');
+    if(idCol<0)throw new Error('ไม่พบคอลัมน์รหัสข้อความ');
+    let rowNumber=0;
+    for(let r=1;r<values.length;r++){
+      if(String(values[r][idCol])===id){rowNumber=r+1;break;}
+    }
+    if(!rowNumber)throw new Error('ข้อความนี้ถูกลบไปแล้ว');
+    sh.deleteRow(rowNumber);
+    logActivity_(ss,u.user_id,u.role,'DELETE_CHAT_MESSAGE',{threadId:tid,messageId:id});
+    return ok_({deleted:true,messageId:id});
+  }catch(e){return fail_(e);}
+  finally{try{lock.releaseLock();}catch(ignore){}}
+}
+
+function saveChatNote(token,threadId,note,scope,noteId){
+  const lock=LockService.getScriptLock();
+  try{
+    lock.waitLock(8000);const ss=db_(),u=auth_(token);requireRole_(u,['admin','vendor']);
+    const rows=chatThreadMessages_(ss,u,String(threadId),scope);const first=rows[0];if(chatConversationType_(first)!=='customer_shop')throw new Error('บันทึกโน้ตได้เฉพาะบทสนทนากับลูกค้า');
+    const value=clean_(note,3000);if(!value)throw new Error('กรุณากรอกข้อความโน้ต');
+    const sh=ensureChatNotesSheet_(ss),id=String(noteId||'');
+    if(id){
+      const existing=records_(ss,'ChatNotes').find(n=>String(n.note_id)===id&&String(n.thread_id)===String(threadId)&&String(n.shop_id)===String(first.shop_id)&&String(n.updated_by)===String(u.user_id));
+      if(!existing)throw new Error('ไม่พบโน้ตหรือไม่มีสิทธิ์แก้ไข');
+      updateById_(ss,'ChatNotes','note_id',id,{note:value,updated_at:now_()});
+    }else append_(ss,'ChatNotes',{note_id:id_('NOTE'),thread_id:String(threadId),shop_id:first.shop_id,customer_id:first.customer_id,note:value,updated_by:u.user_id,updated_at:now_()});
+    logActivity_(ss,u.user_id,u.role,id?'EDIT_CHAT_NOTE':'ADD_CHAT_NOTE',{threadId:String(threadId),noteId:id});
+    return ok_({note:value,noteId:id||'',updatedAt:now_()});
+  }catch(e){return fail_(e);}finally{try{lock.releaseLock();}catch(x){}}
+}
+/**
+ * Saves per-inbox conversation preferences. Pin and hide are private to the
+ * authenticated inbox owner; hide never deletes shared ChatMessages rows.
+ * Block applies only to customer-initiated shop conversations.
+ */
+function saveChatThreadPreference(token,threadId,action,value,scope){
+  const lock=LockService.getScriptLock();
+  try{
+    lock.waitLock(8000);
+    const ss=db_(),u=auth_(token);requireRole_(u,['admin','vendor']);
+    const tid=String(threadId||'').trim(),mode=String(action||'').trim();
+    if(!tid)throw new Error('ไม่พบรหัสห้องสนทนา');
+    if(!['pinned','hidden','blocked'].includes(mode))throw new Error('ประเภทการเปลี่ยนแปลงไม่ถูกต้อง');
+    const rows=chatThreadMessages_(ss,u,tid,scope),first=rows[0];
+    const type=chatConversationType_(first);
+    if(mode==='blocked'&&type!=='customer_shop')throw new Error('บล็อกได้เฉพาะบทสนทนากับลูกค้า');
+    const shopId=String(first.shop_id),customerId=String(first.customer_id);
+    const sh=ensureChatCRMFields_(ss);
+    const existing=records_(ss,'ChatCRM').find(x=>String(x.thread_id)===tid&&String(x.shop_id)===shopId&&String(x.customer_id)===customerId&&String(x.owner_user_id)===String(u.user_id)&&String(x.owner_role)===String(u.role));
+    const payload={
+      thread_id:tid,shop_id:shopId,customer_id:customerId,
+      owner_user_id:u.user_id,owner_role:u.role,
+      display_name:String(existing&&existing.display_name||''),
+      tags_json:String(existing&&existing.tags_json||'[]'),
+      assignee_id:String(existing&&existing.assignee_id||''),
+      status:String(existing&&existing.status||''),
+      rank:String(existing&&existing.rank||''),
+      promotion_status:String(existing&&existing.promotion_status||''),
+      blocked:chatBool_(existing&&existing.blocked),
+      pinned:chatBool_(existing&&existing.pinned),
+      hidden:chatBool_(existing&&existing.hidden),
+      updated_at:now_()
+    };
+    payload[mode]=value===true||String(value)==='true';
+    if(existing)updateById_(ss,'ChatCRM','crm_id',String(existing.crm_id),payload);
+    else append_(ss,'ChatCRM',Object.assign({crm_id:id_('CRM')},payload));
+    const actionName=mode==='pinned'?(payload.pinned?'PIN_CHAT_THREAD':'UNPIN_CHAT_THREAD'):
+      mode==='hidden'?(payload.hidden?'HIDE_CHAT_THREAD':'RESTORE_CHAT_THREAD'):
+      (payload.blocked?'BLOCK_CHAT_CONTACT':'UNBLOCK_CHAT_CONTACT');
+    logActivity_(ss,u.user_id,u.role,actionName,{threadId:tid,shopId,customerId});
+    return ok_({threadId:tid,preference:{pinned:payload.pinned,hidden:payload.hidden,blocked:payload.blocked,updatedAt:payload.updated_at}});
+  }catch(e){return fail_(e);}finally{try{lock.releaseLock();}catch(ignore){}}
+}
+
+function saveChatCRM(token,threadId,form,scope){
+  const lock=LockService.getScriptLock();
+  try{
+    lock.waitLock(8000);
+    const ss=db_(),u=auth_(token);requireRole_(u,['admin','vendor']);
+    const rows=chatThreadMessages_(ss,u,String(threadId),scope);
+    if(chatConversationType_(rows[0])!=='customer_shop')throw new Error('แก้ไขข้อมูล CRM ได้เฉพาะบทสนทนากับลูกค้า');
+    const first=rows[0],shopId=String(first.shop_id),customerId=String(first.customer_id);
+    const displayName=clean_(form&&form.displayName,120);
+    let tags=Array.isArray(form&&form.tags)?form.tags:String(form&&form.tags||'').split(',');
+    tags=tags.map(x=>clean_(x,40)).filter(Boolean).filter((x,i,a)=>a.indexOf(x)===i).slice(0,12);
+    const sh=ensureChatCRMFields_(ss);
+    const existing=records_(ss,'ChatCRM').find(x=>String(x.thread_id)===String(threadId)&&String(x.shop_id)===shopId&&String(x.customer_id)===customerId&&String(x.owner_user_id)===String(u.user_id)&&String(x.owner_role)===String(u.role));
+    const hasStatus=!!(form&&Object.prototype.hasOwnProperty.call(form,'status'));
+    const status=hasStatus?String(form.status==null?'':form.status).trim():String(existing&&existing.status||'');
+    if(!['','pending','done'].includes(status))throw new Error('สถานะสนทนาไม่ถูกต้อง');
+    const requestedAssignee=String(form&&form.assigneeId||'');
+    let assigneeId='';
+    if(requestedAssignee){
+      const assignee=findBy_(ss,'Users','user_id',requestedAssignee);
+      const participantStaffIds=new Set(rows.filter(m=>['admin','vendor'].includes(String(m.sender_role))).map(m=>String(m.sender_id||'')).filter(Boolean));
+      if(!assignee||assignee.status!=='active'||!['admin','vendor'].includes(String(assignee.role))||!participantStaffIds.has(String(assignee.user_id)))throw new Error('ผู้รับผิดชอบต้องเป็นเจ้าหน้าที่หรือผู้ขายที่มีส่วนร่วมในบทสนทนานี้และยังเปิดใช้งาน');
+      if(assignee.role==='vendor'){
+        const ownShop=findBy_(ss,'Shops','owner_user_id',assignee.user_id);
+        if(!ownShop||String(ownShop.shop_id)!==shopId)throw new Error('ผู้ขายที่รับผิดชอบต้องเป็นเจ้าของร้านของบทสนทนานี้');
+      }
+      if(u.role==='vendor'&&requestedAssignee!==String(u.user_id))throw new Error('ร้านค้าสามารถมอบหมายให้บัญชีของร้านตนเองเท่านั้น');
+      assigneeId=String(assignee.user_id);
+    }
+    const rank=form&&form.rank!==undefined?clean_(form.rank,40):String(existing&&existing.rank||'');
+    const promotionStatus=form&&form.promotionStatus!==undefined?clean_(form.promotionStatus,30):String(existing&&existing.promotion_status||'');
+    const blocked=form&&form.blocked!==undefined?(form.blocked===true||String(form.blocked)==='true'):chatBool_(existing&&existing.blocked);
+    const payload={thread_id:String(threadId),shop_id:shopId,customer_id:customerId,owner_user_id:u.user_id,owner_role:u.role,display_name:displayName,tags_json:JSON.stringify(tags),assignee_id:assigneeId,status,rank,promotion_status:promotionStatus,blocked,updated_at:now_()};
+    if(existing)updateById_(ss,'ChatCRM','crm_id',String(existing.crm_id),payload);
+    else append_(ss,'ChatCRM',Object.assign({crm_id:id_('CRM')},payload));
+    logActivity_(ss,u.user_id,u.role,'SAVE_CHAT_CRM',{threadId:String(threadId),status,tagsCount:tags.length,blocked});
+    const assignee=assigneeId?findBy_(ss,'Users','user_id',assigneeId):null;
+    return ok_({crm:{displayName,tags,assigneeId,assigneeName:assignee?(assignee.name||assignee.username||assignee.email):'',status,rank,promotionStatus,blocked,updatedAt:payload.updated_at}});
+  }catch(e){return fail_(e);}finally{try{lock.releaseLock();}catch(x){}}
+}
+
+function setChatContactBlocked(token,threadId,blocked,scope){
+  const lock=LockService.getScriptLock();
+  try{
+    lock.waitLock(8000);
+    const ss=db_(),u=auth_(token);requireRole_(u,['admin','vendor']);
+    ensureChatCRMFields_(ss);
+    const rows=chatThreadMessages_(ss,u,String(threadId),scope);
+    if(chatConversationType_(rows[0])!=='customer_shop')throw new Error('บล็อกได้เฉพาะผู้ติดต่อที่เป็นลูกค้า');
+    const first=rows[0],shopId=String(first.shop_id),customerId=String(first.customer_id);
+    const existing=records_(ss,'ChatCRM').find(x=>String(x.thread_id)===String(threadId)&&String(x.shop_id)===shopId&&String(x.customer_id)===customerId&&String(x.owner_user_id)===String(u.user_id)&&String(x.owner_role)===String(u.role));
+    const payload={thread_id:String(threadId),shop_id:shopId,customer_id:customerId,owner_user_id:u.user_id,owner_role:u.role,blocked:blocked===true||String(blocked)==='true',updated_at:now_()};
+    if(existing)updateById_(ss,'ChatCRM','crm_id',String(existing.crm_id),payload);
+    else append_(ss,'ChatCRM',Object.assign({crm_id:id_('CRM'),display_name:'',tags_json:'[]',assignee_id:'',status:'',rank:'',promotion_status:''},payload));
+    logActivity_(ss,u.user_id,u.role,payload.blocked?'BLOCK_CHAT_CONTACT':'UNBLOCK_CHAT_CONTACT',{threadId:String(threadId),customerId});
+    return ok_({blocked:payload.blocked});
+  }catch(e){return fail_(e);}finally{try{lock.releaseLock();}catch(x){}}
+}
+
+function deleteChatNote(token,threadId,noteId,scope){
+  const lock=LockService.getScriptLock();try{lock.waitLock(8000);const ss=db_(),u=auth_(token);requireRole_(u,['admin','vendor']);const rows=chatThreadMessages_(ss,u,String(threadId),scope);if(chatConversationType_(rows[0])!=='customer_shop')throw new Error('ลบโน้ตได้เฉพาะบทสนทนากับลูกค้า');const n=records_(ss,'ChatNotes').find(x=>String(x.note_id)===String(noteId)&&String(x.thread_id)===String(threadId)&&String(x.shop_id)===String(rows[0].shop_id)&&String(x.updated_by)===String(u.user_id));if(!n)throw new Error('ไม่พบโน้ตหรือไม่มีสิทธิ์ลบ');deleteById_(ss,'ChatNotes','note_id',String(noteId));logActivity_(ss,u.user_id,u.role,'DELETE_CHAT_NOTE',{threadId:String(threadId),noteId:String(noteId)});return ok_({});}catch(e){return fail_(e);}finally{try{lock.releaseLock();}catch(x){}}
+}
+function chatQuickReplyKeyword_(value){
+  // Strip legacy slash/semicolon prefixes so existing saved shortcuts remain usable as plain keywords.
+  return clean_(value,60).trim().replace(/^[\/;]+/,'').trim();
+}
+function saveChatQuickReply(token,form,scope){
+  const lock=LockService.getScriptLock();try{
+    lock.waitLock(8000);const ss=db_(),u=auth_(token);requireRole_(u,['admin','vendor']);
+    const keyword=chatQuickReplyKeyword_(form&&form.keyword||form&&form.title),title=keyword,message=clean_(form&&form.message,2000),category=clean_(form&&form.category,60)||'ทั่วไป';
+    if(!keyword||!/^\S{1,60}$/.test(keyword))throw new Error('กรุณาระบุ Keyword เป็นคำเดียว ไม่ต้องใส่ / หรือ ; และห้ามมีช่องว่าง');
+    if(!message)throw new Error('กรุณากรอกข้อความตอบกลับแบบเต็ม');
+    const shop=u.role==='vendor'?findBy_(ss,'Shops','owner_user_id',u.user_id):null;if(u.role==='vendor'&&!shop)throw new Error('ไม่พบร้านค้าของบัญชีนี้');
+    const ownerShopId=shop?String(shop.shop_id):'',id=String(form&&form.quickReplyId||''),rows=records_(ss,'ChatQuickReplies');
+    const duplicate=rows.find(q=>String(q.owner_user_id)===String(u.user_id)&&String(q.owner_role)===String(u.role)&&String(q.shop_id||'')===ownerShopId&&chatQuickReplyKeyword_(q.keyword||q.title).toLowerCase()===keyword.toLowerCase()&&String(q.quick_reply_id)!==id);
+    if(duplicate)throw new Error('คำย่อนี้มีอยู่แล้ว กรุณาใช้คำอื่น');
+    const obj={owner_user_id:u.user_id,owner_role:u.role,shop_id:ownerShopId,title,keyword,message,category,sort_order:Number(form&&form.sortOrder)||0,updated_at:now_()};
+    let savedId=id;
+    if(id){const existing=rows.find(q=>String(q.quick_reply_id)===id&&String(q.owner_user_id)===String(u.user_id)&&String(q.owner_role)===String(u.role)&&String(q.shop_id||'')===ownerShopId);if(!existing)throw new Error('ไม่พบคีย์เวิร์ดหรือไม่มีสิทธิ์แก้ไข');updateById_(ss,'ChatQuickReplies','quick_reply_id',id,obj);}
+    else{savedId=id_('QRP');append_(ss,'ChatQuickReplies',Object.assign({quick_reply_id:savedId,created_at:now_()},obj));}
+    logActivity_(ss,u.user_id,u.role,id?'EDIT_CHAT_QUICK_REPLY':'ADD_CHAT_QUICK_REPLY',{quickReplyId:savedId,keyword,category});
+    return ok_({quickReply:{quickReplyId:savedId,keyword,category,message,sortOrder:obj.sort_order,updatedAt:obj.updated_at}});
+  }catch(e){return fail_(e);}finally{try{lock.releaseLock();}catch(x){}}
+}
+function deleteChatQuickReply(token,quickReplyId){
+  try{const ss=db_(),u=auth_(token);requireRole_(u,['admin','vendor']);const shop=u.role==='vendor'?findBy_(ss,'Shops','owner_user_id',u.user_id):null;if(u.role==='vendor'&&!shop)throw new Error('ไม่พบร้านค้าของบัญชีนี้');const ownerShopId=shop?String(shop.shop_id):'';const q=records_(ss,'ChatQuickReplies').find(x=>String(x.quick_reply_id)===String(quickReplyId)&&String(x.owner_user_id)===String(u.user_id)&&String(x.owner_role)===String(u.role)&&String(x.shop_id||'')===ownerShopId);if(!q)throw new Error('ไม่พบข้อความตอบกลับด่วนหรือไม่มีสิทธิ์ลบ');deleteById_(ss,'ChatQuickReplies','quick_reply_id',String(quickReplyId));logActivity_(ss,u.user_id,u.role,'DELETE_CHAT_QUICK_REPLY',{quickReplyId:String(quickReplyId)});return ok_({});}catch(e){return fail_(e);}
+}
+
+function uploadChatAttachment(token,dataUrl,fileName){
+  try{
+    const ss=db_(),u=auth_(token);requireRole_(u,['admin','vendor','customer']);
+    const match=String(dataUrl||'').match(/^data:(image\/(?:jpeg|png|webp)|video\/(?:mp4|webm|quicktime));base64,([A-Za-z0-9+/=]+)$/i);
+    if(!match)throw new Error('รองรับรูปภาพ JPG, PNG, WEBP และวิดีโอ MP4, WEBM, MOV เท่านั้น');
+    const mime=String(dataUrl).match(/^data:(image\/(?:jpeg|png|webp)|video\/(?:mp4|webm|quicktime));/i)[1].toLowerCase();
+    const isVideo=mime.indexOf('video/')===0;
+    const bytes=Utilities.base64Decode(match[2]);
+    if(isVideo&&bytes.length>10*1024*1024)throw new Error('วิดีโอต้องมีขนาดไม่เกิน 10 MB');
+    if(!isVideo&&bytes.length>APP_CONFIG.MAX_IMAGE_BYTES)throw new Error('รูปภาพต้องมีขนาดไม่เกิน 3 MB');
+    const ext=mime==='image/jpeg'?'jpg':mime==='video/quicktime'?'mov':mime.split('/')[1];
+    const file=driveFolder_().createFile(Utilities.newBlob(bytes,mime,clean_(fileName||('chat.'+ext),100))).setName('NOVA-CHAT-'+id_(isVideo?'VID':'IMG')+'.'+ext);
+    try{file.setSharing(DriveApp.Access.ANYONE_WITH_LINK,DriveApp.Permission.VIEW);}catch(err){file.setTrashed(true);throw new Error('ไม่สามารถเปิดสิทธิ์ดูไฟล์แนบผ่านลิงก์ได้ โปรดตรวจสอบนโยบาย Google Drive');}
+    const url=isVideo?'https://drive.google.com/file/d/'+file.getId()+'/preview?kind=video':'https://drive.google.com/uc?export=view&id='+file.getId();
+    return ok_({url,fileId:file.getId(),kind:isVideo?'video':'image'});
+  }catch(e){return fail_(e);}
+}
+
 function createReturnRequest(token,form){try{const ss=db_(),u=auth_(token);requireRole_(u,['customer']);const order=findBy_(ss,'Orders','order_id',String(form.orderId));if(!order||order.customer_id!==u.user_id)throw new Error('ไม่พบคำสั่งซื้อ');if(order.status!=='completed')throw new Error('สามารถขอคืนสินค้าได้หลังจากคำสั่งซื้อสำเร็จ/ได้รับสินค้าแล้วเท่านั้น');if(records_(ss,'ReturnRequests').some(r=>r.order_id===order.order_id&&!['rejected'].includes(r.status)))throw new Error('คำสั่งซื้อนี้มีคำขอคืนสินค้าอยู่แล้ว');append_(ss,'ReturnRequests',{return_id:id_('RET'),order_id:order.order_id,customer_id:u.user_id,shop_id:order.shop_id,reason:clean_(form.reason,150),details:clean_(form.details,1500),evidence_url:clean_(form.evidenceUrl,1000),refund_amount:Number(order.total_amount)||0,status:'requested',admin_note:'',restock_done:false,created_at:now_(),updated_at:now_()});logActivity_(ss,u.user_id,u.role,'REQUEST_RETURN',{orderId:order.order_id});return ok_({});}catch(e){return fail_(e);}}
 function processReturnRequest(token,returnId,status,note){const lock=LockService.getScriptLock();try{lock.waitLock(15000);const ss=db_(),u=auth_(token);requireRole_(u,['admin']);const r=findBy_(ss,'ReturnRequests','return_id',String(returnId));if(!r)throw new Error('ไม่พบคำขอคืนสินค้า');const allowed=['approved','rejected','received','refunded'];if(!allowed.includes(status))throw new Error('สถานะไม่ถูกต้อง');if(status===r.status)return ok_({message:'รายการนี้อยู่ในสถานะดังกล่าวแล้ว'});const transitions={requested:['approved','rejected'],approved:['received','rejected'],received:['refunded'],rejected:[],refunded:[]};if(!(transitions[r.status]||[]).includes(status))throw new Error('ไม่สามารถเปลี่ยนสถานะคำขอนี้ได้');const order=findBy_(ss,'Orders','order_id',r.order_id);if(status==='received'&&String(r.restock_done)!=='true'){if(order)restoreOrderStock_(ss,order,u.user_id);updateById_(ss,'ReturnRequests','return_id',r.return_id,{restock_done:true});}if(status==='refunded'){if(!order)throw new Error('ไม่พบคำสั่งซื้อสำหรับคืนเงิน');const pay=findBy_(ss,'Payments','order_id',r.order_id);if(!pay||pay.status!=='paid')throw new Error('ต้องตรวจสอบว่ายอดชำระถูกบันทึกว่าได้รับเงินจริงก่อนคืนเงิน');if(String(order.balance_credited)==='true'){const shop=findBy_(ss,'Shops','shop_id',order.shop_id);if(shop){const adjusted=Number(shop.balance||0)-Number(order.vendor_net_amount||0);updateById_(ss,'Shops','shop_id',shop.shop_id,{balance:adjusted,updated_at:now_()});logActivity_(ss,u.user_id,u.role,'REFUND_VENDOR_BALANCE_DEBIT',{returnId:r.return_id,orderId:order.order_id,amount:order.vendor_net_amount,resultingBalance:adjusted});}}updateById_(ss,'Payments','payment_id',pay.payment_id,{status:'refunded',updated_at:now_()});updateById_(ss,'Orders','order_id',order.order_id,{payment_status:'refunded',updated_at:now_()});}updateById_(ss,'ReturnRequests','return_id',r.return_id,{status,admin_note:clean_(note,1000),updated_at:now_()});logActivity_(ss,u.user_id,u.role,'PROCESS_RETURN',{returnId,status});return ok_({});}catch(e){return fail_(e);}finally{try{lock.releaseLock();}catch(x){}}}
 function requestVendorPayout(token,form){const lock=LockService.getScriptLock();try{lock.waitLock(12000);const ss=db_(),u=auth_(token);requireRole_(u,['vendor']);const shop=findBy_(ss,'Shops','owner_user_id',u.user_id);if(!shop||shop.status!=='approved')throw new Error('ไม่พบร้านค้าที่เปิดใช้งาน');const amount=Number(form.amount);if(!isFinite(amount)||amount<=0)throw new Error('จำนวนเงินไม่ถูกต้อง');const pending=records_(ss,'Payouts').filter(p=>p.shop_id===shop.shop_id&&p.status==='pending').reduce((s,p)=>s+Number(p.amount||0),0);if(amount>Number(shop.balance||0)-pending)throw new Error('ยอดเงินที่ถอนได้ไม่เพียงพอ');append_(ss,'Payouts',{payout_id:id_('OUT'),shop_id:shop.shop_id,amount,bank_name:clean_(form.bankName,100),account_name:clean_(form.accountName,120),account_number:clean_(form.accountNumber,60),status:'pending',admin_note:'',requested_at:now_(),processed_at:''});logActivity_(ss,u.user_id,u.role,'REQUEST_PAYOUT',{amount});return ok_({});}catch(e){return fail_(e);}finally{try{lock.releaseLock();}catch(x){}}}
@@ -810,12 +1962,49 @@ function processVendorPayout(token,payoutId,status,note){const lock=LockService.
 function subscribeNewsletter(email){try{const ss=db_(),address=clean_(email,160).toLowerCase();if(!/^\S+@\S+\.\S+$/.test(address))throw new Error('กรุณากรอกอีเมลให้ถูกต้อง');const exists=records_(ss,'Subscribers').find(s=>s.email===address);if(exists){if(exists.status!=='active')updateById_(ss,'Subscribers','subscriber_id',exists.subscriber_id,{status:'active',updated_at:now_()});return ok_({message:'อีเมลนี้ลงทะเบียนรับข่าวสารแล้ว'});}append_(ss,'Subscribers',{subscriber_id:id_('SUB'),email:address,status:'active',source:'storefront',created_at:now_(),updated_at:now_()});return ok_({message:'ลงทะเบียนรับข่าวสารเรียบร้อย'});}catch(e){return fail_(e);}}
 function createDemoData(token){try{const ss=db_(),u=auth_(token);requireRole_(u,['admin']);const shop=ensureOfficialStore_(ss);const samples=[['ชุดทดลองสินค้าอิเล็กทรอนิกส์','อิเล็กทรอนิกส์',990,20,'📦'],['ชุดทดลองแฟชั่น','แฟชั่น',490,35,'👕'],['ชุดทดลองของใช้ในบ้าน','บ้านและเครื่องใช้ไฟฟ้า',790,15,'🏠']];samples.forEach(x=>{const c=findBy_(ss,'Categories','name',x[1]);const p={product_id:id_('PRD'),shop_id:shop.shop_id,category_id:c?c.category_id:'',category_name:x[1],name:x[0],slug:slug_(x[0])+'-'+id_('X').slice(-5),description:'ข้อมูลตัวอย่างสำหรับทดสอบระบบเท่านั้น สามารถลบได้จากเมนูข้อมูลตัวอย่าง',price:x[2],compare_at_price:0,stock:x[3],sku:'DEMO-'+id_('SKU').slice(-6),image_url:'',gallery_json:'[]',status:'draft',featured:false,is_demo:true,created_at:now_(),updated_at:now_()};append_(ss,'Products',p);});logActivity_(ss,u.user_id,u.role,'CREATE_DEMO_DATA',{count:samples.length});return ok_({count:samples.length});}catch(e){return fail_(e);}}
 function clearDemoData(token){try{const ss=db_(),u=auth_(token);requireRole_(u,['admin']);const demo=records_(ss,'Products').filter(p=>String(p.is_demo)==='true');demo.forEach(p=>{records_(ss,'FlashDeals').filter(d=>d.product_id===p.product_id).forEach(d=>deleteById_(ss,'FlashDeals','deal_id',d.deal_id));deleteById_(ss,'Products','product_id',p.product_id);});logActivity_(ss,u.user_id,u.role,'CLEAR_DEMO_DATA',{count:demo.length});return ok_({count:demo.length});}catch(e){return fail_(e);}}
-function createDatabaseBackup(token){try{const ss=db_(),u=auth_(token);requireRole_(u,['admin']);const backup={name:'NOVA SHOP Backup',version:APP_CONFIG.VERSION,createdAt:now_(),spreadsheetId:ss.getId(),tables:{}};Object.keys(TABLES).forEach(t=>{if(!['Sessions','PasswordResets','Backups'].includes(t))backup.tables[t]=records_(ss,t);});const folder=DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('NOVA_DRIVE_FOLDER_ID'));const file=folder.createFile('NOVA-SHOP-Backup-'+Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyyMMdd-HHmmss')+'.json',JSON.stringify(backup,null,2),MimeType.PLAIN_TEXT);append_(ss,'Backups',{backup_id:id_('BKP'),file_id:file.getId(),file_name:file.getName(),size_bytes:file.getSize(),created_at:now_(),created_by:u.user_id,status:'available'});logActivity_(ss,u.user_id,u.role,'CREATE_BACKUP',{fileId:file.getId()});return ok_({fileUrl:file.getUrl(),fileName:file.getName()});}catch(e){return fail_(e);}}
+function createDatabaseBackup(token){try{const ss=db_(),u=auth_(token);requireRole_(u,['admin']);const backup={name:'NOVA SHOP Backup',version:APP_CONFIG.APP_VERSION,createdAt:now_(),spreadsheetId:ss.getId(),tables:{}};Object.keys(TABLES).forEach(t=>{if(!['Sessions','PasswordResets','Backups'].includes(t))backup.tables[t]=records_(ss,t);});const folder=driveFolder_();const file=folder.createFile('NOVA-SHOP-Backup-'+Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyyMMdd-HHmmss')+'.json',JSON.stringify(backup,null,2),MimeType.PLAIN_TEXT);append_(ss,'Backups',{backup_id:id_('BKP'),file_id:file.getId(),file_name:file.getName(),size_bytes:file.getSize(),created_at:now_(),created_by:u.user_id,status:'available'});logActivity_(ss,u.user_id,u.role,'CREATE_BACKUP',{fileId:file.getId()});return ok_({fileUrl:file.getUrl(),fileName:file.getName()});}catch(e){return fail_(e);}}
 function restoreDatabaseBackup(token,backupId){const lock=LockService.getScriptLock();try{lock.waitLock(20000);const ss=db_(),u=auth_(token);requireRole_(u,['admin']);const b=findBy_(ss,'Backups','backup_id',String(backupId));if(!b)throw new Error('ไม่พบไฟล์สำรอง');const file=DriveApp.getFileById(b.file_id);const data=JSON.parse(file.getBlob().getDataAsString());if(!data||!data.tables||!data.tables.Users)throw new Error('รูปแบบไฟล์สำรองไม่ถูกต้อง');Object.keys(data.tables).forEach(t=>{if(!TABLES[t]||['Sessions','PasswordResets','Backups'].includes(t))return;let sh=ss.getSheetByName(t);if(!sh){sh=ss.insertSheet(t);sh.getRange(1,1,1,TABLES[t].length).setValues([TABLES[t]]);}const headers=sh.getRange(1,1,1,sh.getLastColumn()).getDisplayValues()[0].map(String);if(sh.getLastRow()>1)sh.getRange(2,1,sh.getLastRow()-1,sh.getLastColumn()).clearContent();const rows=data.tables[t].map(obj=>headers.map(h=>obj[h]===undefined?'':obj[h]));if(rows.length)sh.getRange(2,1,rows.length,headers.length).setValues(rows);});logActivity_(ss,u.user_id,u.role,'RESTORE_BACKUP',{backupId});return ok_({message:'กู้คืนข้อมูลเรียบร้อย กรุณาออกจากระบบและเข้าสู่ระบบใหม่'});}catch(e){return fail_(e);}finally{try{lock.releaseLock();}catch(x){}}}
 
+function normalizeGoogleId_(value, label) {
+  const raw = String(value || '').trim();
+  if (!raw) throw new Error('กรุณาระบุ ' + label);
+  let match = raw.match(/\/d\/([a-zA-Z0-9_-]{20,})/);
+  if (!match) match = raw.match(/\/folders\/([a-zA-Z0-9_-]{20,})/);
+  const id = match ? match[1] : raw;
+  if (!/^[a-zA-Z0-9_-]{20,}$/.test(id)) throw new Error(label + ' ไม่ถูกต้อง กรุณาใส่ ID หรือ URL ของ Google');
+  return id;
+}
+function configuredSpreadsheetId_() {
+  const fromCode = String(SHEET_ID || '').trim();
+  if (fromCode) return normalizeGoogleId_(fromCode, 'SHEET_ID');
+  const fromProperties = PropertiesService.getScriptProperties().getProperty('NOVA_SPREADSHEET_ID') || '';
+  return fromProperties ? normalizeGoogleId_(fromProperties, 'NOVA_SPREADSHEET_ID') : '';
+}
+function configuredFolderId_() {
+  const fromCode = String(FOLDER_ID || '').trim();
+  if (fromCode) return normalizeGoogleId_(fromCode, 'FOLDER_ID');
+  const fromProperties = PropertiesService.getScriptProperties().getProperty('NOVA_DRIVE_FOLDER_ID') || '';
+  return fromProperties ? normalizeGoogleId_(fromProperties, 'NOVA_DRIVE_FOLDER_ID') : '';
+}
+function configuredWebAppUrl_() {
+  const configured = String(WEB_APP_URL || '').trim();
+  if (configured) {
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec(?:[?#].*)?$/.test(configured)) {
+      throw new Error('WEB_APP_URL ต้องเป็น URL ที่ Deploy แล้วและลงท้ายด้วย /exec');
+    }
+    return configured;
+  }
+  try { return ScriptApp.getService().getUrl() || ''; } catch (err) { return ''; }
+}
+function driveFolder_() {
+  const id = configuredFolderId_();
+  if (!id) throw new Error('ยังไม่ได้กำหนด FOLDER_ID หรือ NOVA_DRIVE_FOLDER_ID กรุณารัน setupSystem()');
+  return DriveApp.getFolderById(id);
+}
+
 function db_() {
-  const id=PropertiesService.getScriptProperties().getProperty('NOVA_SPREADSHEET_ID');
-  if(!id)throw new Error('ยังไม่ได้ติดตั้งฐานข้อมูล กรุณาเปิด Apps Script แล้วรัน setupSystem() ก่อน');
+  const id=configuredSpreadsheetId_();
+  if(!id)throw new Error('ยังไม่ได้เชื่อมต่อฐานข้อมูล กรุณากำหนด SHEET_ID ด้านบนของ code.gs หรือรัน setupSystem() ก่อน');
   const ss=SpreadsheetApp.openById(id);
   const props=PropertiesService.getScriptProperties();
   if(props.getProperty('NOVA_SCHEMA_VERSION')!==APP_CONFIG.VERSION){ensureSchema_(ss);migrateUsernames_(ss);seedDefaults_(ss);ensureOfficialStore_(ss);props.setProperty('NOVA_SCHEMA_VERSION',APP_CONFIG.VERSION);}
@@ -861,17 +2050,28 @@ function seedDefaults_(ss) {
 function records_(ss, table) {
   const sh=ss.getSheetByName(table);if(!sh||sh.getLastRow()<2)return [];
   const values=sh.getDataRange().getValues(),headers=values[0].map(String);
-  return values.slice(1).filter(row=>row.some(v=>v!==''&&v!==null)).map(row=>{const o={};headers.forEach((h,i)=>o[h]=row[i] instanceof Date?row[i].toISOString():row[i]);return o;});
+  return values.slice(1).filter(row=>row.some(v=>v!==''&&v!==null)).map(row=>{
+    const o={};headers.forEach((h,i)=>{const value=row[i] instanceof Date?row[i].toISOString():row[i];o[h]=isPhoneColumn_(h)?normalizePhone_(value):value;});return o;
+  });
 }
 function append_(ss,table,obj) {
   const sh=ss.getSheetByName(table);
   const headers=sh.getRange(1,1,1,sh.getLastColumn()).getDisplayValues()[0].map(String);
-  const row=headers.map(h=>obj[h]===undefined?'':obj[h]);sh.appendRow(row);
+  const row=headers.map(h=>obj[h]===undefined?'':(isPhoneColumn_(h)?normalizePhone_(obj[h]):obj[h]));
+  const rowIndex=sh.getLastRow()+1;
+  headers.forEach((h,i)=>{if(isPhoneColumn_(h))sh.getRange(rowIndex,i+1).setNumberFormat('@');});
+  sh.getRange(rowIndex,1,1,headers.length).setValues([row]);
 }
 function findBy_(ss,table,key,value){return records_(ss,table).find(o=>String(o[key])===String(value))||null;}
 function updateById_(ss,table,key,id,patch){
   const sh=ss.getSheetByName(table),values=sh.getDataRange().getValues(),headers=values[0].map(String),idx=headers.indexOf(key);if(idx<0)return false;
-  for(let r=1;r<values.length;r++){if(String(values[r][idx])===String(id)){Object.keys(patch).forEach(k=>{const c=headers.indexOf(k);if(c>=0)sh.getRange(r+1,c+1).setValue(patch[k]);});return true;}}return false;
+  for(let r=1;r<values.length;r++){
+    if(String(values[r][idx])===String(id)){
+      Object.keys(patch).forEach(k=>{const c=headers.indexOf(k);if(c>=0){const cell=sh.getRange(r+1,c+1);if(isPhoneColumn_(headers[c])){cell.setNumberFormat('@');cell.setValue(normalizePhone_(patch[k]));}else cell.setValue(patch[k]);}});
+      return true;
+    }
+  }
+  return false;
 }
 function deleteById_(ss,table,key,id){
   const sh=ss.getSheetByName(table),values=sh.getDataRange().getValues(),headers=values[0].map(String),idx=headers.indexOf(key);
@@ -884,22 +2084,47 @@ function auth_(token){
   const ss=db_(),hash=tokenHash_(token),row=records_(ss,'Sessions').find(s=>s.token_hash===hash&&s.status==='active');
   if(!row||new Date(row.expires_at).getTime()<Date.now())throw new Error('เซสชันหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง');
   const user=findBy_(ss,'Users','user_id',row.user_id);if(!user||user.status!=='active')throw new Error('บัญชีนี้ไม่สามารถใช้งานได้');
+  if(user.role!=='admin'&&String(settingsObject_(ss).maintenance_mode||'false')==='true')throw new Error('ระบบอยู่ระหว่างปรับปรุงชั่วคราว กรุณาลองใหม่ภายหลัง');
   if(Date.now()-new Date(row.last_seen_at||row.created_at).getTime()>300000)updateById_(ss,'Sessions','session_id',row.session_id,{last_seen_at:now_()});return user;
 }
-function createSession_(ss,userId){
+function createSession_(ss,userId,userAgent){
   const token=randomToken_()+randomToken_(),now=Date.now(),expires=new Date(now+APP_CONFIG.SESSION_HOURS*3600000).toISOString();
-  append_(ss,'Sessions',{session_id:id_('SES'),user_id:userId,token_hash:tokenHash_(token),expires_at:expires,created_at:new Date(now).toISOString(),last_seen_at:new Date(now).toISOString(),status:'active'});
+  const ua=clean_(userAgent,300),label=/Android/i.test(ua)?'Android':/iPhone|iPad|iPod/i.test(ua)?'iPhone / iPad':/Windows/i.test(ua)?'Windows':/Macintosh|Mac OS/i.test(ua)?'Mac':/Linux/i.test(ua)?'Linux':'อุปกรณ์ที่ไม่ระบุ';
+  append_(ss,'Sessions',{session_id:id_('SES'),user_id:userId,token_hash:tokenHash_(token),expires_at:expires,created_at:new Date(now).toISOString(),last_seen_at:new Date(now).toISOString(),status:'active',user_agent:ua,device_label:label});
   return token;
 }
 function passwordHash_(password,salt){const pepper=PropertiesService.getScriptProperties().getProperty('NOVA_PASSWORD_PEPPER')||'NOVA-SHOP';return Utilities.base64Encode(Utilities.computeHmacSha256Signature(String(password)+'|'+salt,pepper));}
 function tokenHash_(token){return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,String(token||'')));}
-function publicUser_(u){return {userId:u.user_id,username:u.username||'',email:u.email,name:u.name,phone:u.phone,role:u.role,status:u.status};}
+function publicUser_(u){return {userId:u.user_id,username:u.username||'',email:u.email,name:u.name,phone:normalizePhone_(u.phone),walletBalance:Number(u.wallet_balance)||0,role:u.role,status:u.status};}
 function publicShop_(s){return {shopId:s.shop_id,name:s.shop_name,description:s.description,logoUrl:s.logo_url,coverUrl:s.cover_url,status:s.status};}
 function adminShop_(s){return Object.assign(publicShop_(s),{ownerUserId:s.owner_user_id||'',commissionRate:Number(s.commission_rate)||0,balance:Number(s.balance)||0,isOfficial:String(s.is_official)==='true',isDemo:String(s.is_demo)==='true'});}
-function publicProduct_(p,shops,ss,allDeals){const shop=shops.find(s=>s.shop_id===p.shop_id);const out=Object.assign(publicProductBasic_(p),{shopName:shop?shop.shop_name:'',shopId:p.shop_id});if(ss){const price=effectiveProductPrice_(ss,p,allDeals);if(price<Number(p.price)){out.compareAtPrice=Number(p.price);out.price=price;out.flashDeal=true;}}return out;}
-function publicProductBasic_(p){return {productId:p.product_id,shopId:p.shop_id,categoryId:p.category_id,categoryName:p.category_name,name:p.name,description:p.description,price:Number(p.price)||0,compareAtPrice:Number(p.compare_at_price)||0,stock:Number(p.stock)||0,sku:p.sku,imageUrl:p.image_url,status:p.status,featured:p.featured===true||String(p.featured)==='true',createdAt:p.created_at};}
+function publicProduct_(p,shops,ss,allDeals,vendorChatAvailability){const shop=shops.find(s=>s.shop_id===p.shop_id);const availability=shop&&vendorChatAvailability?vendorChatAvailability[String(shop.owner_user_id)]!==false:true;const out=Object.assign(publicProductBasic_(p),{shopName:shop?shop.shop_name:'',shopId:p.shop_id,shopChatAvailable:availability});if(ss){const price=effectiveProductPrice_(ss,p,allDeals);if(price<Number(p.price)){out.compareAtPrice=Number(p.price);out.price=price;out.flashDeal=true;}}return out;}
+function normalizeDriveImageUrl_(value){
+  let raw='';
+  if(typeof value==='string')raw=value.trim();
+  else if(value&&typeof value==='object')raw=String(value.url||value.src||value.imageUrl||value.image_url||value.downloadUrl||value.fileUrl||value.file_url||value.fileId||value.file_id||value.driveId||value.id||'').trim();
+  if(!raw)return '';
+  if(/^data:image\//i.test(raw))return raw;
+  const patterns=[/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i,/[?&]id=([a-zA-Z0-9_-]+)/i,/googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/i,/drive\.google\.com\/thumbnail\?id=([a-zA-Z0-9_-]+)/i];
+  let fileId='';
+  for(let i=0;i<patterns.length;i++){const match=raw.match(patterns[i]);if(match){fileId=match[1];break;}}
+  if(!fileId&&/^[a-zA-Z0-9_-]{20,}$/.test(raw))fileId=raw;
+  if(fileId)return 'https://lh3.googleusercontent.com/d/'+fileId;
+  return /^https?:\/\//i.test(raw)?raw:'';
+}
+function productImageGallery_(p){
+  const images=[];
+  const add=value=>{const url=normalizeDriveImageUrl_(value);if(url&&!images.includes(url))images.push(url);};
+  add(p&&p.image_url);
+  let gallery=p&&p.gallery_json;
+  if(typeof gallery==='string'&&gallery.trim()){try{gallery=JSON.parse(gallery)}catch(e){gallery=[]}}
+  if(!Array.isArray(gallery))gallery=gallery?[gallery]:[];
+  gallery.forEach(add);
+  return images;
+}
+function publicProductBasic_(p){const images=productImageGallery_(p);return {productId:p.product_id,shopId:p.shop_id,categoryId:p.category_id,categoryName:p.category_name,name:p.name,description:p.description,price:Number(p.price)||0,compareAtPrice:Number(p.compare_at_price)||0,stock:Number(p.stock)||0,sku:p.sku,imageUrl:images[0]||'',imageGallery:images,status:p.status,featured:p.featured===true||String(p.featured)==='true',createdAt:p.created_at,updatedAt:p.updated_at||p.created_at};}
 function cartForUser_(ss,userId){const products=records_(ss,'Products'),shops=records_(ss,'Shops'),deals=records_(ss,'FlashDeals');return records_(ss,'CartItems').filter(c=>c.user_id===userId).map(c=>{const p=products.find(x=>x.product_id===c.product_id);const shop=p?shops.find(s=>s.shop_id===p.shop_id):null;return p?{product:publicProduct_(p,shops,ss,deals),quantity:Number(c.quantity)||0,shopName:shop?shop.shop_name:''}:null;}).filter(Boolean);}
-function publicOrder_(o,ss,allItems,allShops,allPayments){const sourceItems=allItems||records_(ss,'OrderItems');const items=sourceItems.filter(i=>i.order_id===o.order_id).map(i=>({productId:i.product_id,name:i.product_name,imageUrl:i.product_image,unitPrice:Number(i.unit_price),quantity:Number(i.quantity),lineTotal:Number(i.line_total)}));const sourceShops=allShops||records_(ss,'Shops');const sourcePayments=allPayments||records_(ss,'Payments');const sh=sourceShops.find(x=>x.shop_id===o.shop_id);const payment=sourcePayments.find(x=>x.order_id===o.order_id)||{};return {orderId:o.order_id,checkoutGroupId:o.checkout_group_id,shopName:sh?sh.shop_name:'',subtotal:Number(o.subtotal),shippingFee:Number(o.shipping_fee),total:Number(o.total_amount),commission:Number(o.commission_amount),vendorNet:Number(o.vendor_net_amount),shippingName:o.shipping_name,shippingPhone:o.shipping_phone,address:o.shipping_address,paymentMethod:o.payment_method,paymentStatus:o.payment_status,hasProof:!!payment.proof_url,balanceCredited:String(o.balance_credited)==='true',status:o.status,trackingNumber:o.tracking_number,createdAt:o.created_at,items};}
+function publicOrder_(o,ss,allItems,allShops,allPayments){const sourceItems=allItems||records_(ss,'OrderItems');const items=sourceItems.filter(i=>i.order_id===o.order_id).map(i=>({productId:i.product_id,name:i.product_name,imageUrl:i.product_image,unitPrice:Number(i.unit_price),quantity:Number(i.quantity),lineTotal:Number(i.line_total)}));const sourceShops=allShops||records_(ss,'Shops');const sourcePayments=allPayments||records_(ss,'Payments');const sh=sourceShops.find(x=>x.shop_id===o.shop_id);const payment=sourcePayments.find(x=>x.order_id===o.order_id)||{};return {orderId:o.order_id,checkoutGroupId:o.checkout_group_id,shopId:o.shop_id,shopName:sh?sh.shop_name:'',subtotal:Number(o.subtotal),shippingFee:Number(o.shipping_fee),total:Number(o.total_amount),commission:Number(o.commission_amount),vendorNet:Number(o.vendor_net_amount),shippingName:o.shipping_name,shippingPhone:normalizePhone_(o.shipping_phone),address:o.shipping_address,paymentMethod:o.payment_method,paymentStatus:o.payment_status,hasProof:!!payment.proof_url,balanceCredited:String(o.balance_credited)==='true',status:o.status,trackingNumber:o.tracking_number,createdAt:o.created_at,items};}
 function adminStats_(ss){const users=records_(ss,'Users'),shops=records_(ss,'Shops'),products=records_(ss,'Products'),orders=records_(ss,'Orders');const total=orders.filter(o=>o.status!=='cancelled').reduce((s,o)=>s+(Number(o.total_amount)||0),0);return {sales:total,orders:orders.length,shops:shops.length,users:users.length,products:products.length,pendingShops:shops.filter(s=>s.status==='pending').length,pendingOrders:orders.filter(o=>o.status==='new').length};}
 function creditVendorBalance_(ss,orderId){
   const order=findBy_(ss,'Orders','order_id',orderId);
@@ -926,3 +2151,47 @@ function slug_(s){return String(s||'item').toLowerCase().replace(/[^a-z0-9ก-�
 function descDate_(a,b){return String(b.created_at||'').localeCompare(String(a.created_at||''));}
 function ok_(data){return Object.assign({ok:true},data||{});}
 function fail_(err){return {ok:false,message:(err&&err.message)?err.message:String(err||'เกิดข้อผิดพลาด')};}
+
+/**
+ * Return live sidebar notification counts using existing platform sheets.
+ * Counts are distinct unread conversations (not individual unread messages) for chat items,
+ * plus pending items for orders / payouts / returns / approvals.
+ */
+function getSidebarNotificationCounts(token){
+  try{
+    const ss=db_(),u=auth_(token);
+    requireRole_(u,['admin','vendor']);
+    const shops=records_(ss,'Shops');
+    const orders=records_(ss,'Orders');
+    const payouts=records_(ss,'Payouts');
+    const messages=records_(ss,'ChatMessages');
+    const counts={};
+    const officialShopIds=new Set(shops.filter(s=>s.is_official===true||String(s.is_official).toLowerCase()==='true'||String(s.is_official)==='1').map(s=>String(s.shop_id)));
+    const unreadThreads=(rows,readField,accept)=>{
+      const ids=new Set();
+      rows.forEach(m=>{
+        if(!m.thread_id||!accept(m)||chatBool_(m[readField]))return;
+        ids.add(String(m.thread_id));
+      });
+      return ids.size;
+    };
+    if(u.role==='admin'){
+      counts.chats=unreadThreads(messages,'read_by_admin',m=>String(m.conversation_type||'customer_shop')==='vendor_admin'&&String(m.sender_role)==='vendor');
+      counts['official-chats']=unreadThreads(messages,'read_by_admin',m=>String(m.conversation_type||'customer_shop')==='customer_shop'&&String(m.sender_role)==='customer'&&officialShopIds.has(String(m.shop_id)));
+      counts.payouts=payouts.filter(p=>String(p.status)==='pending').length;
+      counts.orders=orders.filter(o=>String(o.status)==='new').length;
+      counts.payments=records_(ss,'Payments').filter(p=>['pending','unpaid','awaiting_payment'].includes(String(p.status||'').toLowerCase())).length;
+      counts.returns=records_(ss,'ReturnRequests').filter(r=>['requested','pending'].includes(String(r.status||'').toLowerCase())).length;
+      counts.sellers=shops.filter(s=>String(s.status)==='pending'&&String(s.is_official)!=='true').length;
+      return ok_({counts:{admin:counts}});
+    }
+    const shop=shops.find(s=>String(s.owner_user_id)===String(u.user_id));
+    if(!shop)throw new Error('ไม่พบร้านค้าของบัญชีนี้');
+    const shopId=String(shop.shop_id);
+    const scopedMessages=messages.filter(m=>String(m.shop_id)===shopId);
+    counts.chats=unreadThreads(scopedMessages,'read_by_vendor',m=>String(m.sender_role)==='customer'&&String(m.conversation_type||'customer_shop')==='customer_shop');
+    counts.payouts=payouts.filter(p=>String(p.shop_id)===shopId&&String(p.status)==='pending').length;
+    counts.orders=orders.filter(o=>String(o.shop_id)===shopId&&String(o.status)==='new').length;
+    return ok_({counts:{vendor:counts}});
+  }catch(e){return fail_(e);}
+}
