@@ -2160,7 +2160,7 @@
     state.modal='checkout';document.body.classList.add('drawer-open');
   }
 
-  function passwordModal(){openModal(`<div class="modal-head"><h2>เปลี่ยนรหัสผ่าน</h2><button class="close-btn" data-action="close-modal">×</button></div><div class="modal-body"><form id="password-form"><div class="form-group"><label class="field-label">รหัสผ่านปัจจุบัน</label><div class="password-input-wrap"><input class="field" type="password" name="currentPassword" required autocomplete="current-password"><button type="button" class="password-eye-button" data-password-toggle aria-label="แสดงรหัสผ่าน" aria-pressed="false"><svg class="password-eye-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div><div class="form-group"><label class="field-label">รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร)</label><div class="password-input-wrap"><input class="field" type="password" name="newPassword" minlength="10" required autocomplete="new-password"><button type="button" class="password-eye-button" data-password-toggle aria-label="แสดงรหัสผ่าน" aria-pressed="false"><svg class="password-eye-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div><button class="btn primary block">บันทึกรหัสผ่านใหม่</button></form></div>`)}
+  function passwordModal(){openModal(`<div class="modal-head"><h2>เปลี่ยนรหัสผ่าน</h2><button class="close-btn" data-action="close-modal">×</button></div><div class="modal-body"><form id="password-form"><div class="form-group"><label class="field-label">รหัสผ่านปัจจุบัน</label><div class="password-input-wrap"><input class="field" type="password" name="currentPassword" required autocomplete="current-password"><button type="button" class="password-eye-button" data-password-toggle aria-label="แสดงรหัสผ่าน" aria-pressed="false"><svg class="password-eye-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div><div class="form-group"><label class="field-label">รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร)</label><div class="password-input-wrap"><input class="field" type="password" name="newPassword" minlength="8" required autocomplete="new-password"><button type="button" class="password-eye-button" data-password-toggle aria-label="แสดงรหัสผ่าน" aria-pressed="false"><svg class="password-eye-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div><button class="btn primary block">บันทึกรหัสผ่านใหม่</button></form></div>`)}
   function orderUpdateModal(orderId){const o=(state.account?.orders||[]).concat(state.adminData?.orders||state.adminData?.recentOrders||[]).find(x=>x.orderId===orderId);if(!o)return;openModal(`<div class="modal-head"><h2>อัปเดตคำสั่งซื้อ</h2><button class="close-btn" data-action="close-modal">×</button></div><div class="modal-body"><p class="small muted">${esc(o.orderId)} · ${cash(o.total)}</p><form id="order-update-form"><input type="hidden" name="orderId" value="${esc(o.orderId)}"><div class="form-group"><label class="field-label">สถานะคำสั่งซื้อ</label><select class="field" name="status">${[['new','รอดำเนินการ'],['confirmed','ยืนยันแล้ว'],['packing','กำลังเตรียมสินค้า'],['shipped','จัดส่งแล้ว'],['completed','สำเร็จ'],['cancelled','ยกเลิก']].map(x=>`<option value="${x[0]}" ${o.status===x[0]?'selected':''}>${x[1]}</option>`).join('')}</select></div><div class="form-group"><label class="field-label">เลขพัสดุ</label><input class="field" name="tracking" value="${esc(o.trackingNumber||'')}"></div><button class="btn primary block">บันทึกสถานะ</button></form></div>`)}
   function categoryModal(category=null){
     const editing=!!category;
@@ -2493,29 +2493,54 @@
         try{const patch={};patch[key]=enabled;const r=await run('updateAccountPreferences',state.token,patch);state.account.preferences=Object.assign({},state.account.preferences||{},r.preferences||{});if(key==='chat_available'){const statusNode=document.querySelector('.account-availability-state');if(statusNode){statusNode.classList.toggle('is-offline',!enabled);statusNode.innerHTML=`<span class="account-availability-dot ${enabled?'is-online':'is-offline'}"></span><b>${enabled?'พร้อมรับแชทลูกค้า':'ไม่พร้อมรับแชทชั่วคราว'}</b>`;}await refreshPublic();}toast('บันทึกการตั้งค่าแล้ว');}
         catch(err){b.checked=!enabled;throw err;}finally{b.disabled=false;}return;
       }
-      if(['create-tenant-storage','rotate-tenant-api-key','test-tenant-storage'].includes(a)){
+      if(a==='save-tenant-storage'||a==='rotate-tenant-api-key'||a==='test-tenant-storage'||a==='delete-tenant-storage'){
         const kind=String(b.dataset.tenantType||''),tenantId=String(b.dataset.tenantId||'');
         if(!kind||!tenantId)throw new Error('ข้อมูลฐานข้อมูลแยกไม่ครบถ้วน');
         b.disabled=true;
         try{
-          let r,title,description;
-          if(a==='create-tenant-storage'){
-            const sheetId=b.closest('form')?.elements?.sheetId?.value||'';
-            r=await run('createTenantStorage',state.token,kind,tenantId,sheetId);
-            title='สร้างฐานข้อมูลและ API ID สำเร็จ';
-            description='คัดลอก API ID นี้ไปเก็บในระบบต้นทาง คีย์แบบเต็มจะแสดงเพียงครั้งเดียว';
-          }else if(a==='rotate-tenant-api-key'){
-            r=await run('rotateTenantApiKey',state.token,kind,tenantId);
-            title='สร้าง API ID ใหม่สำเร็จ';
-            description='API ID เดิมของรายการนี้ถูกยกเลิกแล้ว กรุณาอัปเดตระบบต้นทางด้วยคีย์ใหม่นี้';
-          }else{
-            r=await run('testTenantStorage',state.token,kind,tenantId);
+          if(a==='delete-tenant-storage'){
+            const r=await run('deleteTenantStorage',state.token,kind,tenantId);
+            await loadAdminModule('store-settings',true);replaceWorkspaceModuleOnly();
+            toast('ลบการเชื่อมต่อ '+(kind==='vendor'?'ร้านค้า':'ลูกค้า')+' แล้ว · ไฟล์ Google Sheets เดิมยังคงอยู่','success');
+            return;
+          }
+          if(a==='test-tenant-storage'){
+            const r=await run('testTenantStorage',state.token,kind,tenantId);
             await loadAdminModule('store-settings',true);replaceWorkspaceModuleOnly();
             toast('ทดสอบฐานข้อมูล '+kind+' สำเร็จ · '+r.spreadsheetName+' · '+r.eventId,'success');
             return;
           }
-          openModal('<div class="modal-head"><div><h2>'+esc(title)+'</h2><div class="small muted">'+esc(description)+'</div></div><button class="close-btn" data-action="close-modal">×</button></div><div class="modal-body"><div class="nova-tenant-meta"><span>ประเภท</span><b>'+esc(r.tenantType)+'</b></div><div class="nova-tenant-meta"><span>SHEET ID</span><code>'+esc(r.spreadsheetId||'')+'</code></div><div class="nova-tenant-meta"><span>ข้อมูลที่คัดลอก</span><b>'+esc(r.copiedRecords===undefined?'-':r.copiedRecords)+' รายการ</b></div><label class="field-label" style="margin-top:12px">API ID (คัดลอกและเก็บในระบบต้นทาง)</label><input id="new-system-api-key" class="field" readonly value="'+esc(r.apiKey)+'"><div class="account-form-actions" style="margin-top:12px"><button class="btn primary" data-action="copy-new-system-api-key">คัดลอก API ID</button><a class="btn" href="'+esc(r.spreadsheetUrl||'#')+'" target="_blank" rel="noopener">เปิด Google Sheets</a></div><p class="small muted" style="margin-top:10px">Webhook URL: '+esc(r.webhookUrl||'')+'</p></div>');
+          let r,title,description;
+          if(a==='rotate-tenant-api-key'){
+            r=await run('rotateTenantApiKey',state.token,kind,tenantId);
+            title='สร้าง API ID ใหม่สำเร็จ';
+            description='API ID เดิมของรายการนี้ถูกยกเลิกแล้ว กรุณาอัปเดตระบบต้นทาง';
+          }else{
+            const editor=b.closest('.nova-tenant-storage-editor');
+            const sheetId=String(editor?.querySelector('[name="sheetId"]')?.value||'').trim();
+            if(!sheetId)throw new Error('กรุณาระบุ SHEET ID');
+            const connected=b.dataset.connected==='true';
+            r=connected
+              ? await run('updateTenantStorage',state.token,kind,tenantId,sheetId)
+              : await run('createTenantStorage',state.token,kind,tenantId,sheetId);
+            title=connected?'บันทึกการเชื่อมต่อสำเร็จ':'สร้างฐานข้อมูลและ API ID สำเร็จ';
+            description=r.apiRotated?'SHEET ID เปลี่ยนแล้ว API ID เดิมถูกยกเลิก กรุณาอัปเดตระบบต้นทาง':'คัดลอก API ID นี้เก็บไว้ในระบบต้นทาง หากมีการสร้างใหม่';
+          }
+          if(r.apiKey){
+            openModal('<div class="modal-head"><div><h2>'+esc(title)+'</h2><div class="small muted">'+esc(description)+'</div></div><button class="close-btn" data-action="close-modal">×</button></div><div class="modal-body"><div class="nova-tenant-meta"><span>ประเภท</span><b>'+esc(r.tenantType)+'</b></div><div class="nova-tenant-meta"><span>SHEET ID</span><code>'+esc(r.spreadsheetId||'')+'</code></div><div class="nova-tenant-meta"><span>ข้อมูลที่คัดลอก</span><b>'+esc(r.copiedRecords===undefined?'-':r.copiedRecords)+' รายการ</b></div><label class="field-label" style="margin-top:12px">API ID (แสดงเต็มเพียงครั้งเดียว)</label><input id="new-system-api-key" class="field" readonly value="'+esc(r.apiKey)+'"><div class="account-form-actions" style="margin-top:12px"><button class="btn primary" data-action="copy-new-system-api-key">คัดลอก API ID</button><a class="btn" href="'+esc(r.spreadsheetUrl||'#')+'" target="_blank" rel="noopener">เปิด Google Sheets</a></div><p class="small muted" style="margin-top:10px">Webhook URL: '+esc(r.webhookUrl||'')+'</p></div>');
+          }else{
+            toast(r.message||'บันทึกการเชื่อมต่อแล้ว','success');
+          }
           await loadAdminModule('store-settings',true);replaceWorkspaceModuleOnly();
+        }finally{b.disabled=false;}
+        return;
+      }
+      if(a==='revoke-admin-api-id'){
+        b.disabled=true;
+        try{
+          await run('revokeSystemAdminApiKey',state.token);
+          await loadAdminModule('store-settings',true);replaceWorkspaceModuleOnly();
+          toast('ลบ ADMIN API ID แล้ว','success');
         }finally{b.disabled=false;}
         return;
       }
