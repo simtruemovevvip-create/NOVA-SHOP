@@ -43,8 +43,9 @@ Slot B, C และ D ต้องใส่ Spreadsheet ID ก่อน จึ�
 1. ใช้ Google Spreadsheet ที่มีข้อมูล NOVA SHOP เดิมเป็น `idsheetA` อย่าเลือกชีตเปล่าหรือชีตของระบบอื่น เพราะระบบจะตรวจสอบบัญชีเจ้าของระบบก่อนสลับฐานข้อมูล
 2. สำหรับ `idsheetB`–`idsheetD` ให้สร้าง Google Spreadsheet แยกตามงานที่ต้องการรับ Webhook และให้บัญชีเจ้าของ Apps Script มีสิทธิ์แก้ไขไฟล์เหล่านั้น
 3. ใส่ Google Drive Folder ID หรือ URL ของโฟลเดอร์ใน `FOLDER_ID` และให้บัญชีเจ้าของ Apps Script มีสิทธิ์แก้ไข
-4. Deploy Apps Script เป็น Web App แล้วคัดลอก URL ที่ลงท้ายด้วย `/exec` ใส่ใน `WEB_APP_URL`.
-5. กด **บันทึกการเชื่อมต่อ** ระบบจะตรวจสอบการเข้าถึง Spreadsheet, Drive Folder และรูปแบบ Web App URL ก่อนบันทึกค่าใน Script Properties
+4. ใน Apps Script เลือก **Deploy → New deployment → Web app** ตั้งค่า **Execute as: Me** เพื่อให้ Web App ใช้สิทธิ์เจ้าของโปรเจกต์ในการเขียน Google Sheets และเลือก **Who has access: Anyone** สำหรับระบบต้นทางที่เรียก API แบบ Server-to-Server (องค์กรบางแห่งอาจปิดการเข้าถึงแบบ Anyone ตามนโยบาย Workspace)
+5. Deploy แล้วคัดลอก URL ที่ลงท้ายด้วย `/exec` ใส่ใน `WEB_APP_URL`. อย่าใช้ URL สำหรับทดสอบที่ลงท้ายด้วย `/dev`.
+6. กด **บันทึกการเชื่อมต่อ** ระบบจะตรวจสอบการเข้าถึง Spreadsheet, Drive Folder และรูปแบบ Web App URL ก่อนบันทึกค่าใน Script Properties
 
 การเปลี่ยน `idsheetA` จะทำได้เมื่อชีตปลายทางมีบัญชี admin เดิมที่ตรงกับระบบปัจจุบัน เพื่อป้องกันการสลับไปฐานข้อมูลที่ไม่มีบัญชีเจ้าของระบบและทำให้ล็อกอินไม่ได้ หากต้องการใช้ฐานข้อมูลใหม่ ให้เตรียมสำเนาฐานข้อมูล NOVA SHOP ให้ครบก่อน
 
