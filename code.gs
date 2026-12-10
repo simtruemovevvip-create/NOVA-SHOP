@@ -2297,7 +2297,7 @@ function createTenantStorage(token,type,tenantId,spreadsheetInput) {
     else target=SpreadsheetApp.create(kind==='customer'?'NOVA SHOP - Customer Database':'NOVA SHOP - Vendor - '+(findBy_(master,'Shops','shop_id',id).shop_name||id));
     const targetId=target.getId();
     if(targetId===configuredSpreadsheetId_())throw new Error('ห้ามใช้ SHEET ID เดียวกับฐานข้อมูลเจ้าของระบบ');
-    const used=records_(master,'TenantConnections').some(x=>x.spreadsheet_id===targetId&&x.status==='active');
+    const used=records_(master,'TenantConnections').some(x=>String(x.spreadsheet_id)===targetId&&(x.status==='active'||String(x.tenant_type)!==kind||String(x.tenant_id)!==id));
     if(used)throw new Error('SHEET ID นี้ถูกผูกกับฐานข้อมูลอื่นแล้ว');
     ensureTenantSchema_(target,kind);
     const copied=seedTenantStorage_(master,target,kind,id);
@@ -2323,7 +2323,7 @@ function updateTenantStorage(token,type,tenantId,spreadsheetInput) {
     const input=String(spreadsheetInput||'').trim();
     const newId=normalizeGoogleId_(input,'SHEET ID');
     if(newId===configuredSpreadsheetId_())throw new Error('ห้ามใช้ SHEET ID เดียวกับฐานข้อมูลเจ้าของระบบ');
-    const duplicate=records_(master,'TenantConnections').find(x=>x.status==='active'&&x.connection_id!==connection.connection_id&&String(x.spreadsheet_id)===newId);
+    const duplicate=records_(master,'TenantConnections').find(x=>x.connection_id!==connection.connection_id&&String(x.spreadsheet_id)===newId&&(x.status==='active'||String(x.tenant_type)!==kind||String(x.tenant_id)!==id));
     if(duplicate)throw new Error('SHEET ID นี้ถูกผูกกับฐานข้อมูลอื่นแล้ว');
     const target=SpreadsheetApp.openById(newId);
     ensureTenantSchema_(target,kind);
@@ -2364,6 +2364,7 @@ function rotateTenantApiKey(token,type,tenantId) {
   try{
     const master=db_(),user=auth_(token);requireRole_(user,['admin']);
     const kind=String(type||'').toLowerCase(),id=String(tenantId||'').trim();
+    if(!['customer','vendor'].includes(kind))throw new Error('ประเภทฐานข้อมูลไม่ถูกต้อง');
     const connection=tenantConnection_(master,kind,id);
     if(!connection)throw new Error('ยังไม่ได้สร้างฐานข้อมูลสำหรับรายการนี้');
     const raw='nova_'+kind+'_live_'+randomToken_()+randomToken_();
@@ -2376,6 +2377,7 @@ function testTenantStorage(token,type,tenantId) {
   try{
     const master=db_(),user=auth_(token);requireRole_(user,['admin']);
     const kind=String(type||'').toLowerCase(),id=String(tenantId||'').trim();
+    if(!['customer','vendor'].includes(kind))throw new Error('ประเภทฐานข้อมูลไม่ถูกต้อง');
     const connection=tenantConnection_(master,kind,id);
     if(!connection)throw new Error('ยังไม่ได้สร้างฐานข้อมูลสำหรับรายการนี้');
     const target=SpreadsheetApp.openById(connection.spreadsheet_id);
