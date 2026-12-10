@@ -560,6 +560,21 @@
         const s=d.settings||{},c=d.connectionSettings||{},tenantConnections=c.tenantConnections||{};
         const customerStorage=tenantConnections.customer||{},vendorStorage=tenantConnections.vendors||[];
         const adminApi=(c.apiSlots||{}).A||{};
+        const connectionProfiles=Array.isArray(c.connectionProfiles)?c.connectionProfiles:[];
+        const profileCards=(scopeType,scopeId)=>{
+          const rows=connectionProfiles.filter(p=>p.scopeType===scopeType&&String(p.scopeId)===String(scopeId));
+          return '<section class="nova-connection-profile-list"><div class="nova-connection-profile-list-head"><div><b>การเชื่อมต่อเพิ่มเติม</b><small>เพิ่ม SHEET ID, FOLDER ID หรือ WEB APP URL ได้หลายรายการ</small></div><button type="button" class="btn sm primary" data-action="add-connection-profile" data-scope-type="'+esc(scopeType)+'" data-scope-id="'+esc(scopeId)+'">＋ เพิ่มการเชื่อมต่อ</button></div>'+
+            (rows.length?rows.map(p=>
+              '<article class="nova-connection-profile-card"><div class="nova-connection-profile-head"><b>'+esc(p.connectionName||'การเชื่อมต่อ')+'</b>'+(p.useForUploads?'<span class="nova-connection-profile-default">โฟลเดอร์อัปโหลดหลัก</span>':'')+'</div>'+
+                (p.spreadsheetId?'<div class="nova-connection-profile-field"><span>SHEET ID</span><code>'+esc(p.spreadsheetId)+'</code></div>':'')+
+                (p.folderId?'<div class="nova-connection-profile-field"><span>FOLDER ID</span><code>'+esc(p.folderId)+'</code></div>':'')+
+                (p.webAppUrl?'<div class="nova-connection-profile-field"><span>WEB APP URL</span><code>'+esc(p.webAppUrl)+'</code></div>':'')+
+                '<div class="nova-tenant-actions"><button type="button" class="btn sm" data-action="test-connection-profile" data-profile-id="'+esc(p.profileId)+'">ทดสอบ</button><button type="button" class="btn sm" data-action="edit-connection-profile" data-profile-id="'+esc(p.profileId)+'">แก้ไข</button><button type="button" class="btn sm danger" data-action="delete-connection-profile" data-profile-id="'+esc(p.profileId)+'">ลบ</button></div>'+
+              '</article>'
+            ).join(''):'<div class="nova-connection-profile-empty">ยังไม่มีการเชื่อมต่อเพิ่มเติม กด “เพิ่มการเชื่อมต่อ” เพื่อเริ่มต้น</div>')+
+          '</section>';
+        };
+
         const passwordEye=(name,label,autocomplete,minlength)=>'<label class="nova-settings-field"><span><b>'+label+'</b></span><div class="password-input-wrap"><input class="field" type="password" name="'+name+'" autocomplete="'+autocomplete+'" '+(minlength?'minlength="8"':'')+' required><button type="button" class="password-eye-button" data-password-toggle aria-label="แสดงรหัสผ่าน" aria-pressed="false"><svg class="password-eye-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></label>';
         const adminPasswordCard=
           '<section class="nova-admin-security-block"><div><b>ความปลอดภัยเจ้าของระบบ</b><small>เปลี่ยนรหัสผ่าน ADMIN ได้จากส่วนนี้ · รหัสผ่านใหม่อย่างน้อย 8 ตัวอักษร</small></div>'+
@@ -574,7 +589,7 @@
             '</div>'+
             '<div class="nova-tenant-api-summary"><div class="nova-tenant-meta"><span>ADMIN API ID</span><b>'+(adminApi.configured?'เชื่อมต่อแล้ว ····'+esc(adminApi.last4||''):'ยังไม่ได้สร้าง')+'</b></div>'+
               '<div class="nova-tenant-actions"><button type="button" class="btn sm" data-action="generate-api-slot" data-slot="A">'+(adminApi.configured?'สร้าง API ID ใหม่':'สร้าง API ID')+'</button><button type="button" class="btn sm" data-action="test-api-slot" data-slot="A" '+(adminApi.configured?'':'disabled')+'>ทดสอบ API</button></div></div>'+
-            adminPasswordCard+'</article>';
+            profileCards('admin','ADMIN')+adminPasswordCard+'</article>';
         const customerConnected=!!customerStorage.configured;
         const customerCard=
           '<article class="nova-tenant-role-card nova-customer-tenant-card">'+
@@ -586,7 +601,7 @@
                   '<div class="nova-tenant-meta"><span>CUSTOMER API ID</span><b>'+(customerStorage.apiConfigured?'เชื่อมต่อแล้ว ····'+esc(customerStorage.last4||''):'ยังไม่มี API ID')+'</b></div>'+
                   '<div class="nova-tenant-actions"><button type="button" class="btn sm" data-action="rotate-tenant-api-key" data-tenant-type="customer" data-tenant-id="CUSTOMER">สร้าง API ID ใหม่</button><button type="button" class="btn sm" data-action="test-tenant-storage" data-tenant-type="customer" data-tenant-id="CUSTOMER">ทดสอบ</button></div>'
                 : '<div class="notice warning">ยังไม่ได้ตั้งค่าฐานข้อมูล CUSTOMER</div><div class="nova-tenant-actions"><button type="button" class="btn primary sm" data-action="save-tenant-storage" data-tenant-type="customer" data-tenant-id="CUSTOMER" data-connected="false">สร้างฐานข้อมูลและ API ID</button></div>')+
-            '</div>'+
+            '</div>'+profileCards('customer','CUSTOMER')+
           '</article>';
         const vendorCards=(d.shops||[]).map(shop=>{
           const saved=vendorStorage.find(x=>String(x.shopId)===String(shop.shopId));
@@ -598,7 +613,7 @@
                 '<div class="nova-tenant-meta"><span>VENDOR API ID</span><b>'+(saved.apiConfigured?'เชื่อมต่อแล้ว ····'+esc(saved.last4||''):'ยังไม่มี API ID')+'</b></div>'+
                 '<div class="nova-tenant-actions"><button type="button" class="btn sm" data-action="rotate-tenant-api-key" data-tenant-type="vendor" data-tenant-id="'+esc(shop.shopId)+'">สร้าง API ID ใหม่</button><button type="button" class="btn sm" data-action="test-tenant-storage" data-tenant-type="vendor" data-tenant-id="'+esc(shop.shopId)+'">ทดสอบ</button></div>'
               : '<div class="notice warning">ร้านค้านี้ยังไม่มีฐานข้อมูลแยก</div><div class="nova-tenant-actions"><button type="button" class="btn primary sm" data-action="save-tenant-storage" data-tenant-type="vendor" data-tenant-id="'+esc(shop.shopId)+'" data-connected="false">สร้างฐานข้อมูลและ API ID</button></div>')+
-            '</article>';
+            profileCards('vendor',shop.shopId)+'</article>';
         }).join('');
         const vendorCard=
           '<article class="nova-tenant-role-card nova-vendor-tenant-card">'+
@@ -2162,6 +2177,22 @@
   }
 
   function passwordModal(){openModal(`<div class="modal-head"><h2>เปลี่ยนรหัสผ่าน</h2><button class="close-btn" data-action="close-modal">×</button></div><div class="modal-body"><form id="password-form"><div class="form-group"><label class="field-label">รหัสผ่านปัจจุบัน</label><div class="password-input-wrap"><input class="field" type="password" name="currentPassword" required autocomplete="current-password"><button type="button" class="password-eye-button" data-password-toggle aria-label="แสดงรหัสผ่าน" aria-pressed="false"><svg class="password-eye-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div><div class="form-group"><label class="field-label">รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร)</label><div class="password-input-wrap"><input class="field" type="password" name="newPassword" minlength="8" required autocomplete="new-password"><button type="button" class="password-eye-button" data-password-toggle aria-label="แสดงรหัสผ่าน" aria-pressed="false"><svg class="password-eye-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div><button class="btn primary block">บันทึกรหัสผ่านใหม่</button></form></div>`)}
+  function connectionProfileModal(scopeType,scopeId,profile=null){
+    const editing=!!profile;
+    const titles={admin:'เจ้าของระบบ (ADMIN)',customer:'ลูกค้า (CUSTOMER)',vendor:'ฐานข้อมูลร้านค้า'};
+    openModal('<div class="modal-head"><div><h2>'+(editing?'แก้ไขการเชื่อมต่อ':'เพิ่มการเชื่อมต่อ')+'</h2><div class="small muted">'+esc(titles[scopeType]||scopeType)+' · กำหนด SHEET ID, FOLDER ID และ WEB APP URL แยกกัน</div></div></div>'+
+      '<div class="modal-body"><form id="connection-profile-form">'+
+        '<input type="hidden" name="profileId" value="'+esc(profile?.profileId||'')+'">'+
+        '<input type="hidden" name="scopeType" value="'+esc(scopeType)+'">'+
+        '<input type="hidden" name="scopeId" value="'+esc(scopeId)+'">'+
+        '<div class="form-group"><label class="field-label">ชื่อการเชื่อมต่อ *</label><input class="field" name="connectionName" required maxlength="100" value="'+esc(profile?.connectionName||'')+'" placeholder="เช่น ฐานข้อมูลสำรอง / ระบบสาขา 1"></div>'+
+        '<div class="form-group"><label class="field-label">SHEET ID</label><input class="field" name="spreadsheetId" value="'+esc(profile?.spreadsheetId||'')+'" placeholder="Google Spreadsheet ID หรือ URL"></div>'+
+        '<div class="form-group"><label class="field-label">FOLDER ID</label><input class="field" name="folderId" value="'+esc(profile?.folderId||'')+'" placeholder="Google Drive Folder ID หรือ URL"></div>'+
+        '<div class="form-group"><label class="field-label">WEB APP URL</label><input class="field" name="webAppUrl" type="url" value="'+esc(profile?.webAppUrl||'')+'" placeholder="https://script.google.com/macros/s/.../exec"></div>'+
+        '<label class="nova-profile-upload-option"><input type="checkbox" name="useForUploads" value="true" '+(profile?.useForUploads?'checked':'')+'><span><b>ใช้ FOLDER ID นี้เป็นโฟลเดอร์อัปโหลดหลัก</b><small>ไฟล์รูปภาพและไฟล์แนบใหม่ของบทบาทนี้จะถูกเก็บในโฟลเดอร์นี้ หากไม่เลือกจะใช้ FOLDER ID หลักเดิม</small></span></label>'+
+        '<p class="small muted">กรอกข้อมูลอย่างน้อย 1 รายการ ระบบจะตรวจสอบสิทธิ์เข้าถึง SHEET ID และ FOLDER ID ตอนบันทึก และตรวจสอบ WEB APP URL เมื่อกดทดสอบ</p>'+
+      '</form></div>',true);
+  }
   function orderUpdateModal(orderId){const o=(state.account?.orders||[]).concat(state.adminData?.orders||state.adminData?.recentOrders||[]).find(x=>x.orderId===orderId);if(!o)return;openModal(`<div class="modal-head"><h2>อัปเดตคำสั่งซื้อ</h2><button class="close-btn" data-action="close-modal">×</button></div><div class="modal-body"><p class="small muted">${esc(o.orderId)} · ${cash(o.total)}</p><form id="order-update-form"><input type="hidden" name="orderId" value="${esc(o.orderId)}"><div class="form-group"><label class="field-label">สถานะคำสั่งซื้อ</label><select class="field" name="status">${[['new','รอดำเนินการ'],['confirmed','ยืนยันแล้ว'],['packing','กำลังเตรียมสินค้า'],['shipped','จัดส่งแล้ว'],['completed','สำเร็จ'],['cancelled','ยกเลิก']].map(x=>`<option value="${x[0]}" ${o.status===x[0]?'selected':''}>${x[1]}</option>`).join('')}</select></div><div class="form-group"><label class="field-label">เลขพัสดุ</label><input class="field" name="tracking" value="${esc(o.trackingNumber||'')}"></div><button class="btn primary block">บันทึกสถานะ</button></form></div>`)}
   function categoryModal(category=null){
     const editing=!!category;
@@ -2467,6 +2498,15 @@
       if(f.id==='promotion-form'){await run('savePromotion',state.token,Object.fromEntries(fd.entries()));await finishWorkspaceSave({moduleId:'promotions',message:'บันทึกโปรโมชั่นแล้ว'});return}
       if(f.id==='coupon-form'){await run('saveCoupon',state.token,Object.fromEntries(fd.entries()));await finishWorkspaceSave({moduleId:'coupons',message:'บันทึกคูปองแล้ว'});return}
       if(f.id==='banner-form'){await run('saveBanner',state.token,Object.fromEntries(fd.entries()));await finishWorkspaceSave({moduleId:'banners',refreshPublicData:true,message:'บันทึกแบนเนอร์แล้ว'});return}
+      if(f.id==='connection-profile-form'){
+        const data=Object.fromEntries(fd.entries());
+        data.useForUploads=f.elements.useForUploads?.checked===true;
+        await run('saveConnectionProfile',state.token,data);
+        closeModal();
+        await loadAdminModule('store-settings',true);replaceWorkspaceModuleOnly();
+        toast(data.profileId?'อัปเดตการเชื่อมต่อแล้ว':'เพิ่มการเชื่อมต่อแล้ว','success');
+        return;
+      }
       if(f.id==='connection-settings-form'){const data=Object.fromEntries(fd.entries());await run('saveConnectionSettings',state.token,data);await loadAdminModule('store-settings',true);replaceWorkspaceModuleOnly();toast('บันทึกการเชื่อมต่อ Google Sheets และ Web App แล้ว');return}
        if(f.id==='admin-password-settings-form'){const data=Object.fromEntries(fd.entries());if(data.newPassword!==data.confirmPassword)throw new Error('ยืนยันรหัสผ่านใหม่ไม่ตรงกัน');await run('changePassword',state.token,data.currentPassword,data.newPassword);f.reset();toast('เปลี่ยน ADMIN_PASSWORD เรียบร้อย');return}
        if(f.id==='settings-form'){const data=Object.fromEntries(fd.entries());data.allow_vendor_registration=f.elements.allow_vendor_registration.checked;data.allow_customer_registration=f.elements.allow_customer_registration.checked;await run('updatePlatformSettings',state.token,data);await finishWorkspaceSave({moduleId:'store-settings',refreshAccountData:true,refreshPublicData:true,message:'บันทึกการตั้งค่าระบบแล้ว'});return}
@@ -2493,6 +2533,40 @@
         const key=String(b.dataset.key||''),enabled=!!b.checked;b.disabled=true;
         try{const patch={};patch[key]=enabled;const r=await run('updateAccountPreferences',state.token,patch);state.account.preferences=Object.assign({},state.account.preferences||{},r.preferences||{});if(key==='chat_available'){const statusNode=document.querySelector('.account-availability-state');if(statusNode){statusNode.classList.toggle('is-offline',!enabled);statusNode.innerHTML=`<span class="account-availability-dot ${enabled?'is-online':'is-offline'}"></span><b>${enabled?'พร้อมรับแชทลูกค้า':'ไม่พร้อมรับแชทชั่วคราว'}</b>`;}await refreshPublic();}toast('บันทึกการตั้งค่าแล้ว');}
         catch(err){b.checked=!enabled;throw err;}finally{b.disabled=false;}return;
+      }
+      if(a==='add-connection-profile'){
+        connectionProfileModal(String(b.dataset.scopeType||''),String(b.dataset.scopeId||''),null);
+        return;
+      }
+      if(a==='edit-connection-profile'){
+        const profile=(state.adminData?.connectionSettings?.connectionProfiles||[]).find(p=>String(p.profileId)===String(b.dataset.profileId||''));
+        if(!profile)throw new Error('ไม่พบรายการเชื่อมต่อ');
+        connectionProfileModal(profile.scopeType,profile.scopeId,profile);
+        return;
+      }
+      if(a==='test-connection-profile'){
+        b.disabled=true;
+        try{
+          const r=await run('testConnectionProfile',state.token,String(b.dataset.profileId||''));
+          const parts=[];
+          if(r.result?.spreadsheetName)parts.push('Sheets: '+r.result.spreadsheetName);
+          if(r.result?.folderName)parts.push('Drive: '+r.result.folderName);
+          if(r.result?.webAppStatus&&r.result.webAppStatus!=='ไม่ได้กำหนด')parts.push('Web App: '+r.result.webAppStatus);
+          await loadAdminModule('store-settings',true);replaceWorkspaceModuleOnly();
+          toast('ทดสอบการเชื่อมต่อสำเร็จ'+(parts.length?' · '+parts.join(' · '):''),'success');
+        }finally{b.disabled=false;}
+        return;
+      }
+      if(a==='delete-connection-profile'){
+        const profileId=String(b.dataset.profileId||'');
+        if(!await showConfirmDialog({title:'ลบการเชื่อมต่อ',description:'ลบชุดการเชื่อมต่อนี้ออกจากรายการหรือไม่? ไฟล์ Google Sheets และ Google Drive เดิมจะไม่ถูกลบ',confirmLabel:'ลบการเชื่อมต่อ',danger:true}))return;
+        b.disabled=true;
+        try{
+          await run('deleteConnectionProfile',state.token,profileId);
+          await loadAdminModule('store-settings',true);replaceWorkspaceModuleOnly();
+          toast('ลบรายการเชื่อมต่อแล้ว','success');
+        }finally{b.disabled=false;}
+        return;
       }
       if(a==='save-tenant-storage'||a==='rotate-tenant-api-key'||a==='test-tenant-storage'||a==='delete-tenant-storage'){
         const kind=String(b.dataset.tenantType||''),tenantId=String(b.dataset.tenantId||'');
