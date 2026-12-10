@@ -1,4 +1,4 @@
-# NOVA SHOP v1.3.47
+# NOVA SHOP v1.4.2
 
 Google Apps Script multi-vendor marketplace.
 
@@ -41,6 +41,21 @@ The admin page **ตั้งค่าร้านค้า** now manages Google
 Connection IDs and API hashes are stored in Apps Script Script Properties. Do not add secrets to this public repository. The existing single-key API continues to work through slot A for backward compatibility.
 
 See [API_GUIDE.md](API_GUIDE.md) for setup steps, request examples, slot mapping, responses and security guidance.
+
+## Role-specific connection profiles (v1.4.2)
+
+The **ตั้งค่าระบบ** page supports additional connection profiles under:
+- **เจ้าของระบบ (ADMIN)**
+- **ลูกค้า (CUSTOMER)**
+- **ฐานข้อมูลร้านค้าแยกรายร้าน** (each vendor shop has its own profile list)
+
+Each profile can independently store a Google Sheets \`SHEET ID\`, Google Drive \`FOLDER ID\`, and Apps Script \`WEB APP URL\`. Add, edit, test and remove profiles without overwriting the existing primary database settings. The backend verifies Sheets and Drive access when saving, and checks the Web App endpoint when the profile is tested.
+
+Connection profiles are stored in the primary database's \`ConnectionProfiles\` tab. The tab is created automatically by the schema migration when the updated \`code.gs\` first opens the database. No manual tab creation or \`setupSystem()\` rerun is required.
+
+A profile can be marked **ใช้ FOLDER ID นี้เป็นโฟลเดอร์อัปโหลดหลัก**. New image uploads, payment proof files and chat attachments for that role use the selected folder. If no role-specific folder is selected, the app continues using the existing global \`FOLDER_ID\`.
+
+Extra \`SHEET ID\` and \`WEB APP URL\` values are saved and testable as separate connection profiles. They do not replace the primary ADMIN database or automatically change the existing CUSTOMER/VENDOR tenant database routing. The existing tenant database connections and API IDs remain intact.
 
 
 ## Loading large client-side code
