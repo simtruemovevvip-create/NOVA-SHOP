@@ -2057,7 +2057,7 @@ const TENANT_STORE_TABLES_ = {
   vendor: ['VendorProfile','Shops','Products','Orders','OrderItems','Payments','InventoryLogs','Payouts','ReturnRequests','Reviews','AccountPreferences','ChatMessages','ChatNotes','ChatCRM','ChatQuickReplies','WebhookEvents']
 };
 const TENANT_EXTRA_HEADERS_ = {
-  CustomerProfile: ['user_id','username','email','name','phone','status','created_at','updated_at'],
+  CustomerProfile: ['user_id','username','email','name','phone','wallet_balance','status','created_at','updated_at'],
   VendorProfile: ['user_id','shop_id','username','email','name','status','created_at','updated_at']
 };
 const TENANT_TABLE_KEYS_ = {
@@ -2111,7 +2111,7 @@ function ensureTenantSchema_(ss,type) {
   });
 }
 function tenantProfileRecord_(user,shop,type) {
-  if(type==='customer')return {user_id:user.user_id,username:user.username||'',email:user.email||'',name:user.name||'',phone:normalizePhone_(user.phone),status:user.status||'',created_at:user.created_at||'',updated_at:user.updated_at||''};
+  if(type==='customer')return {user_id:user.user_id,username:user.username||'',email:user.email||'',name:user.name||'',phone:normalizePhone_(user.phone),wallet_balance:Number(user.wallet_balance)||0,status:user.status||'',created_at:user.created_at||'',updated_at:user.updated_at||''};
   return {user_id:user.user_id,shop_id:shop?shop.shop_id:'',username:user.username||'',email:user.email||'',name:user.name||'',status:user.status||'',created_at:user.created_at||'',updated_at:user.updated_at||''};
 }
 function upsertTenantRecord_(target,type,table,record) {
