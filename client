@@ -601,6 +601,7 @@
               '</article></div>'+
             '<div class="nova-tenant-vendors-head"><b>ฐานข้อมูลร้านค้าแยกรายร้าน</b><span class="small muted">'+(d.shops||[]).length+' ร้านค้า</span></div>'+
             '<div class="nova-tenant-vendor-grid">'+(vendorStorageCards||'<div class="empty small">ยังไม่มีร้านค้าในระบบ</div>')+'</div>'+
+            (c.tenantSyncError?'<div class="notice warning" style="margin-top:12px">พบปัญหาซิงก์ฐานข้อมูลแยก: '+esc(c.tenantSyncError)+' กรุณาตรวจสอบสิทธิ์แก้ไข Google Sheets ของ Apps Script</div>':'')+
             '<div class="nova-connection-help"><b>การจัดเก็บข้อมูล</b><span>ข้อมูลของร้านค้าแต่ละร้านและข้อมูลส่วนตัวของลูกค้าจะถูกคัดลอกเฉพาะขอบเขตของเจ้าของข้อมูลไปยังฐานข้อมูลแยก ข้อมูลเข้าสู่ระบบและบัญชีหลักยังคงอยู่ในฐานข้อมูล ADMIN เพื่อให้ตรวจสอบสิทธิ์ได้ ส่วนคำสั่งซื้อและการชำระเงินยังมีรายการกลางสำหรับรวมยอดและค่าธรรมเนียม</span><span>API ID แบบเต็มจะแสดงเพียงครั้งเดียว และระบบเก็บเฉพาะ Hash ไว้ในฐานข้อมูล ADMIN</span></div>'+
           '</section>';
         const platformCards=
