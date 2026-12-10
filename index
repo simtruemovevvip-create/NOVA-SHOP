@@ -2430,6 +2430,14 @@ body[data-theme="dark"] .chat-composer-area .btn.primary{background:#2563eb!impo
     .nova-security-fields>button{height:39px}
     @media(max-width:900px){.nova-connection-layout{grid-template-columns:1fr}.nova-security-fields{grid-template-columns:1fr 1fr}.nova-security-fields>button{grid-column:1/-1}}
     @media(max-width:600px){.nova-connection-card{padding:14px}.nova-connection-fields{grid-template-columns:1fr}.nova-security-fields{grid-template-columns:1fr}.nova-security-fields>button{grid-column:auto}.nova-api-endpoint-row{flex-direction:column}.nova-api-endpoint-row .btn{width:100%}}
+    body[data-theme="dark"] .nova-connection-card{background:#161b22;border-color:#30363d;color:#e7ebf2}
+    body[data-theme="dark"] .nova-connection-card-head h3,body[data-theme="dark"] .nova-settings-field>span{color:#e7ebf2}
+    body[data-theme="dark"] .nova-connection-card-head p,body[data-theme="dark"] .nova-settings-field>span small,body[data-theme="dark"] .nova-api-slot-note{color:#9ca3af}
+    body[data-theme="dark"] .nova-api-slot{background:#0d1117;border-color:#30363d;color:#e7ebf2}
+    body[data-theme="dark"] .nova-connection-help{background:#202a3b;border-color:#334155;color:#cbd5e1}
+    body[data-theme="dark"] .nova-connection-help b{color:#dbeafe}
+    body[data-theme="dark"] .nova-connection-help code{background:#0d1117;color:#93c5fd}
+
 
 </style>
 </head>
