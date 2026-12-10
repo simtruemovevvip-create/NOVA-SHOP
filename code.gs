@@ -2269,20 +2269,21 @@ function tenantSnapshotRows_(master,type,tenantId) {
     pick('ChatQuickReplies',x=>String(x.shop_id)===String(tenantId));
     return tables;
   }
-  const user=findBy_(master,'Users','user_id',tenantId);
-  if(!user||user.role!=='customer')throw new Error('ไม่พบบัญชีลูกค้า');
-  tables.CustomerProfile=[tenantProfileRecord_(user,null,'customer')];
-  pick('CartItems',x=>String(x.user_id)===String(tenantId));
-  pick('Wishlists',x=>String(x.user_id)===String(tenantId));
-  pick('AccountPreferences',x=>String(x.user_id)===String(tenantId)&&String(x.role)==='customer');
-  const orders=records_(master,'Orders').filter(x=>String(x.customer_id)===String(tenantId));tables.Orders=orders;
+  if(String(tenantId)!=='CUSTOMER')throw new Error('Customer tenant ID ไม่ถูกต้อง');
+  const customers=records_(master,'Users').filter(x=>x.role==='customer');
+  const customerIds=new Set(customers.map(x=>String(x.user_id)));
+  tables.CustomerProfile=customers.map(user=>tenantProfileRecord_(user,null,'customer'));
+  pick('CartItems',x=>customerIds.has(String(x.user_id)));
+  pick('Wishlists',x=>customerIds.has(String(x.user_id)));
+  pick('AccountPreferences',x=>customerIds.has(String(x.user_id))&&String(x.role)==='customer');
+  const orders=records_(master,'Orders').filter(x=>customerIds.has(String(x.customer_id)));tables.Orders=orders;
   const ids=new Set(orders.map(x=>String(x.order_id)));
   tables.OrderItems=records_(master,'OrderItems').filter(x=>ids.has(String(x.order_id)));
   tables.Payments=records_(master,'Payments').filter(x=>ids.has(String(x.order_id)));
-  pick('ReturnRequests',x=>String(x.customer_id)===String(tenantId));
-  pick('Reviews',x=>String(x.customer_id)===String(tenantId));
-  pick('ChatMessages',x=>String(x.customer_id)===String(tenantId));
-  pick('ChatCRM',x=>String(x.customer_id)===String(tenantId)&&String(x.owner_role)==='customer');
+  pick('ReturnRequests',x=>customerIds.has(String(x.customer_id)));
+  pick('Reviews',x=>customerIds.has(String(x.customer_id)));
+  pick('ChatMessages',x=>customerIds.has(String(x.customer_id)));
+  pick('ChatCRM',x=>customerIds.has(String(x.customer_id))&&String(x.owner_role)==='customer');
   return tables;
 }
 function seedTenantStorage_(master,tenant,type,tenantId) {
