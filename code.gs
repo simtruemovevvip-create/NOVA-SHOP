@@ -81,8 +81,24 @@ const DEFAULT_SETTINGS = {
   maintenance_mode: 'false'
 };
 
-function doGet() {
-  return HtmlService.createHtmlOutputFromFile('index')
+/**
+ * Serve the large client runtime as a separate JavaScript asset.
+ * This keeps HtmlService's HTML payload below the size that can trigger
+ * userCodeAppPanel document.write/SyntaxError regressions.
+ */
+function doGet(e) {
+  const asset = String(e && e.parameter && e.parameter.asset || '').trim().toLowerCase();
+  if (asset === 'client') {
+    const source = HtmlService.createTemplateFromFile('client').getRawContent();
+    return ContentService.createTextOutput(source).setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+
+  const serviceUrl = String(ScriptApp.getService().getUrl() || configuredWebAppUrl_() || '').trim();
+  if (!serviceUrl) throw new Error('ยังไม่พบ Web App URL กรุณา Deploy เป็น Web App ก่อนเปิดใช้งาน');
+  const template = HtmlService.createTemplateFromFile('index');
+  template.clientScriptUrl = serviceUrl + '?asset=client';
+
+  return template.evaluate()
     .setTitle(APP_CONFIG.NAME + ' | Marketplace')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1');
 }
