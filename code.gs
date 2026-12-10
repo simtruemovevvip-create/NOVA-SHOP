@@ -20,8 +20,8 @@ const FOLDER_ID = '';
 
 const APP_CONFIG = {
   NAME: 'NOVA SHOP',
-  APP_VERSION: '1.4.1',
-  VERSION: '1.4.1', // Optimistic UI, instant cart/chat state synchronization and top-right toast feedback.
+  APP_VERSION: '1.4.2',
+  VERSION: '1.4.2', // Optimistic UI, instant cart/chat state synchronization and top-right toast feedback.
   SESSION_HOURS: 24,
   MAX_IMAGE_BYTES: 3 * 1024 * 1024,
   DEFAULT_COMMISSION: 5,
@@ -58,7 +58,8 @@ const TABLES = {
   Backups: ['backup_id','file_id','file_name','size_bytes','created_at','created_by','status'],
   AccountPreferences: ['preference_id','user_id','role','display_name','phone','avatar_url','position_label','chat_available','sound_notifications','primary_address','bank_name','bank_account_name','bank_account_number','updated_at'],
   WebhookEvents: ['event_id','event_name','payload_json','received_at','source'],
-  TenantConnections: ['connection_id','tenant_type','tenant_id','shop_id','spreadsheet_id','api_key_hash','api_key_last4','status','created_at','updated_at']
+  TenantConnections: ['connection_id','tenant_type','tenant_id','shop_id','spreadsheet_id','api_key_hash','api_key_last4','status','created_at','updated_at'],
+  ConnectionProfiles: ['profile_id','scope_type','scope_id','connection_name','spreadsheet_id','folder_id','web_app_url','use_for_uploads','status','created_at','updated_at']
 };
 
 const DEFAULT_CATEGORIES = [
@@ -890,7 +891,7 @@ function uploadProductImage(token, dataUrl, fileName) {
     const bytes=Utilities.base64Decode(match[2]);if(bytes.length>APP_CONFIG.MAX_IMAGE_BYTES)throw new Error('รูปภาพมีขนาดเกิน 3 MB');
     const ext=match[1].split('/')[1].replace('jpeg','jpg');
     const blob=Utilities.newBlob(bytes,match[1],clean_(fileName||('product.'+ext),100));
-    const folder=driveFolder_();
+    const folder=driveFolderForUser_(user);
     const file=folder.createFile(blob).setName('NOVA-'+id_('IMG')+'.'+ext);
     try{file.setSharing(DriveApp.Access.ANYONE_WITH_LINK,DriveApp.Permission.VIEW);}catch(shareErr){file.setTrashed(true);throw new Error('ไม่สามารถเปิดสิทธิ์ดูรูปภาพผ่านลิงก์ได้ โปรดตรวจสอบนโยบาย Google Drive ของบัญชี');}
     return ok_({url:'https://drive.google.com/uc?export=view&id='+file.getId(),fileId:file.getId()});
@@ -907,7 +908,7 @@ function uploadPublicImage(token, dataUrl, fileName) {
     const ext=match[1].split('/')[1].replace('jpeg','jpg');
     const safeName=clean_(fileName||('image.'+ext),100).replace(/[^a-zA-Z0-9._-]/g,'_');
     const blob=Utilities.newBlob(bytes,match[1],safeName||('image.'+ext));
-    const folder=driveFolder_();
+    const folder=driveFolderForUser_(user);
     const file=folder.createFile(blob).setName('NOVA-'+id_('IMG')+'.'+ext);
     try{file.setSharing(DriveApp.Access.ANYONE_WITH_LINK,DriveApp.Permission.VIEW);}
     catch(shareErr){file.setTrashed(true);throw new Error('ไม่สามารถเปิดสิทธิ์ดูรูปภาพผ่านลิงก์ได้ โปรดตรวจสอบนโยบาย Google Drive ของบัญชี');}
@@ -926,7 +927,7 @@ function uploadPaymentProof(token, orderId, dataUrl, fileName) {
     const bytes=Utilities.base64Decode(match[2]);if(bytes.length>APP_CONFIG.MAX_IMAGE_BYTES)throw new Error('ไฟล์ต้องมีขนาดไม่เกิน 3 MB');
     const ext=match[1].split('/')[1].replace('jpeg','jpg');
     const blob=Utilities.newBlob(bytes,match[1],clean_(fileName||('slip.'+ext),100));
-    const folder=driveFolder_();
+    const folder=driveFolderForUser_(user);
     const file=folder.createFile(blob).setName('NOVA-PAYMENT-'+id_('SLIP')+'.'+ext);
     // Payment slips contain banking data; keep the Drive file private to the script owner.
     const payment=findBy_(ss,'Payments','order_id',order.order_id);if(!payment)throw new Error('ไม่พบรายการชำระเงิน');
@@ -2008,7 +2009,7 @@ function uploadChatAttachment(token,dataUrl,fileName){
     if(isVideo&&bytes.length>10*1024*1024)throw new Error('วิดีโอต้องมีขนาดไม่เกิน 10 MB');
     if(!isVideo&&bytes.length>APP_CONFIG.MAX_IMAGE_BYTES)throw new Error('รูปภาพต้องมีขนาดไม่เกิน 3 MB');
     const ext=mime==='image/jpeg'?'jpg':mime==='video/quicktime'?'mov':mime.split('/')[1];
-    const file=driveFolder_().createFile(Utilities.newBlob(bytes,mime,clean_(fileName||('chat.'+ext),100))).setName('NOVA-CHAT-'+id_(isVideo?'VID':'IMG')+'.'+ext);
+    const file=driveFolderForUser_(user).createFile(Utilities.newBlob(bytes,mime,clean_(fileName||('chat.'+ext),100))).setName('NOVA-CHAT-'+id_(isVideo?'VID':'IMG')+'.'+ext);
     try{file.setSharing(DriveApp.Access.ANYONE_WITH_LINK,DriveApp.Permission.VIEW);}catch(err){file.setTrashed(true);throw new Error('ไม่สามารถเปิดสิทธิ์ดูไฟล์แนบผ่านลิงก์ได้ โปรดตรวจสอบนโยบาย Google Drive');}
     const url=isVideo?'https://drive.google.com/file/d/'+file.getId()+'/preview?kind=video':'https://drive.google.com/uc?export=view&id='+file.getId();
     return ok_({url,fileId:file.getId(),kind:isVideo?'video':'image'});
@@ -2389,6 +2390,171 @@ function testTenantStorage(token,type,tenantId) {
   }catch(err){return fail_(err);}
 }
 
+function connectionProfilesObject_(ss) {
+  return records_(ss,'ConnectionProfiles')
+    .filter(row=>String(row.status||'active')==='active')
+    .sort((a,b)=>String(b.updated_at||b.created_at||'').localeCompare(String(a.updated_at||a.created_at||'')))
+    .map(row=>({
+      profileId:String(row.profile_id||''),
+      scopeType:String(row.scope_type||''),
+      scopeId:String(row.scope_id||''),
+      connectionName:String(row.connection_name||''),
+      spreadsheetId:String(row.spreadsheet_id||''),
+      folderId:String(row.folder_id||''),
+      webAppUrl:String(row.web_app_url||''),
+      useForUploads:String(row.use_for_uploads)==='true',
+      status:String(row.status||'active'),
+      createdAt:String(row.created_at||''),
+      updatedAt:String(row.updated_at||'')
+    }));
+}
+
+function connectionProfileScope_(ss,scopeType,scopeId) {
+  const type=String(scopeType||'').toLowerCase();
+  const id=String(scopeId||'').trim();
+  if(!['admin','customer','vendor'].includes(type))throw new Error('ประเภทการเชื่อมต่อไม่ถูกต้อง');
+  if(type==='admin'&&id!=='ADMIN')throw new Error('ADMIN scope ID ไม่ถูกต้อง');
+  if(type==='customer'&&id!=='CUSTOMER')throw new Error('CUSTOMER scope ID ไม่ถูกต้อง');
+  if(type==='vendor'&&!findBy_(ss,'Shops','shop_id',id))throw new Error('ไม่พบร้านค้าที่ต้องการเชื่อมต่อ');
+  return {type,id};
+}
+
+function connectionProfileValues_(ss,input,existing) {
+  const scope=connectionProfileScope_(ss,input.scopeType||existing?.scope_type,input.scopeId||existing?.scope_id);
+  const name=clean_(input.connectionName||input.connection_name||existing?.connection_name||'',100);
+  if(!name)throw new Error('กรุณาตั้งชื่อการเชื่อมต่อ');
+  const rawSheet=String(input.spreadsheetId||input.sheetId||'').trim();
+  const rawFolder=String(input.folderId||'').trim();
+  const rawUrl=String(input.webAppUrl||input.WEB_APP_URL||'').trim();
+  if(!rawSheet&&!rawFolder&&!rawUrl)throw new Error('กรุณาระบุ SHEET ID, FOLDER ID หรือ WEB APP URL อย่างน้อย 1 รายการ');
+
+  let spreadsheetId='',folderId='',webAppUrl='';
+  if(rawSheet){
+    spreadsheetId=normalizeGoogleId_(rawSheet,'SHEET ID');
+    const target=SpreadsheetApp.openById(spreadsheetId);
+    if(spreadsheetId===configuredSpreadsheetId_()&&scope.type!=='admin')throw new Error('SHEET ID นี้เป็นฐานข้อมูลหลักของ ADMIN แล้ว');
+    if(scope.type==='admin'&&spreadsheetId===configuredSpreadsheetId_())throw new Error('การเชื่อมต่อเพิ่มเติมต้องใช้ SHEET ID ที่ต่างจากฐานข้อมูลหลัก');
+    if(!target)throw new Error('ไม่สามารถเปิด Google Sheets ได้');
+  }
+  if(rawFolder){
+    folderId=normalizeGoogleId_(rawFolder,'FOLDER ID');
+    DriveApp.getFolderById(folderId);
+  }
+  if(rawUrl){
+    webAppUrl=rawUrl.replace(/\/+$/,'');
+    if(!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec(?:[?#].*)?$/.test(webAppUrl)){
+      throw new Error('WEB APP URL ต้องเป็น Google Apps Script Web App URL ที่ลงท้ายด้วย /exec');
+    }
+  }
+  const useForUploads=String(input.useForUploads||input.use_for_uploads||'')==='true';
+  if(useForUploads&&!folderId&&!existing?.folder_id)throw new Error('กรุณาระบุ FOLDER ID ก่อนเลือกใช้จัดเก็บไฟล์');
+  return {
+    scope_type:scope.type,
+    scope_id:scope.id,
+    connection_name:name,
+    spreadsheet_id:spreadsheetId||String(existing?.spreadsheet_id||''),
+    folder_id:folderId||String(existing?.folder_id||''),
+    web_app_url:webAppUrl||String(existing?.web_app_url||''),
+    use_for_uploads:useForUploads?'true':String(existing?.use_for_uploads||'false')
+  };
+}
+
+function saveConnectionProfile(token,values) {
+  const lock=LockService.getScriptLock();
+  try{
+    lock.waitLock(12000);
+    const ss=db_(),user=auth_(token);requireRole_(user,['admin']);
+    const input=values||{},profileId=String(input.profileId||'').trim();
+    const existing=profileId?findBy_(ss,'ConnectionProfiles','profile_id',profileId):null;
+    if(profileId&&!existing)throw new Error('ไม่พบการเชื่อมต่อที่ต้องการแก้ไข');
+    if(existing){
+      if(String(input.scopeType||existing.scope_type)!==String(existing.scope_type)||String(input.scopeId||existing.scope_id)!==String(existing.scope_id)){
+        throw new Error('ไม่สามารถย้ายการเชื่อมต่อไปยังบทบาทอื่นได้ กรุณาสร้างรายการใหม่');
+      }
+    }
+    const patch=connectionProfileValues_(ss,input,existing);
+    const duplicate=records_(ss,'ConnectionProfiles').find(row=>
+      row.profile_id!==profileId&&row.status==='active'&&
+      row.scope_type===patch.scope_type&&row.scope_id===patch.scope_id&&
+      row.spreadsheet_id===patch.spreadsheet_id&&row.folder_id===patch.folder_id&&row.web_app_url===patch.web_app_url
+    );
+    if(duplicate)throw new Error('มีชุดการเชื่อมต่อนี้อยู่แล้ว');
+    const now=now_();
+    if(patch.use_for_uploads==='true'){
+      records_(ss,'ConnectionProfiles').filter(row=>
+        row.scope_type===patch.scope_type&&row.scope_id===patch.scope_id&&row.status==='active'&&row.profile_id!==profileId&&row.use_for_uploads==='true'
+      ).forEach(row=>updateById_(ss,'ConnectionProfiles','profile_id',row.profile_id,{use_for_uploads:'false',updated_at:now}));
+    }
+    let savedId=profileId;
+    if(existing){
+      updateById_(ss,'ConnectionProfiles','profile_id',profileId,Object.assign({},patch,{updated_at:now}));
+    }else{
+      savedId=id_('CONN');
+      append_(ss,'ConnectionProfiles',Object.assign({profile_id:savedId,status:'active',created_at:now,updated_at:now},patch));
+    }
+    logActivity_(ss,user.user_id,user.role,existing?'UPDATE_CONNECTION_PROFILE':'CREATE_CONNECTION_PROFILE',{
+      profileId:savedId,scopeType:patch.scope_type,scopeId:patch.scope_id,
+      hasSheet:!!patch.spreadsheet_id,hasFolder:!!patch.folder_id,hasWebApp:!!patch.web_app_url,
+      useForUploads:patch.use_for_uploads==='true'
+    });
+    const saved=connectionProfilesObject_(ss).find(row=>row.profileId===savedId)||null;
+    return ok_({profile:saved,connectionProfiles:connectionProfilesObject_(ss),message:existing?'อัปเดตการเชื่อมต่อแล้ว':'เพิ่มการเชื่อมต่อแล้ว'});
+  }catch(err){return fail_(err);}
+  finally{try{lock.releaseLock();}catch(ignore){}}
+}
+
+function deleteConnectionProfile(token,profileId) {
+  try{
+    const ss=db_(),user=auth_(token);requireRole_(user,['admin']);
+    const id=String(profileId||'').trim(),row=findBy_(ss,'ConnectionProfiles','profile_id',id);
+    if(!row||row.status!=='active')throw new Error('ไม่พบการเชื่อมต่อที่ต้องการลบ');
+    updateById_(ss,'ConnectionProfiles','profile_id',id,{status:'inactive',use_for_uploads:'false',updated_at:now_()});
+    logActivity_(ss,user.user_id,user.role,'DELETE_CONNECTION_PROFILE',{profileId:id,scopeType:row.scope_type,scopeId:row.scope_id});
+    return ok_({deleted:true,connectionProfiles:connectionProfilesObject_(ss),message:'ลบรายการเชื่อมต่อแล้ว'});
+  }catch(err){return fail_(err);}
+}
+
+function testConnectionProfile(token,profileId) {
+  try{
+    const ss=db_(),user=auth_(token);requireRole_(user,['admin']);
+    const row=findBy_(ss,'ConnectionProfiles','profile_id',String(profileId||''));
+    if(!row||row.status!=='active')throw new Error('ไม่พบการเชื่อมต่อที่ต้องการทดสอบ');
+    const result={profileId:row.profile_id,connectionName:row.connection_name,spreadsheetName:'',folderName:'',webAppStatus:'ไม่ได้กำหนด'};
+    if(row.spreadsheet_id)result.spreadsheetName=SpreadsheetApp.openById(normalizeGoogleId_(row.spreadsheet_id,'SHEET ID')).getName();
+    if(row.folder_id)result.folderName=DriveApp.getFolderById(normalizeGoogleId_(row.folder_id,'FOLDER ID')).getName();
+    if(row.web_app_url){
+      const response=UrlFetchApp.fetch(String(row.web_app_url),{method:'get',followRedirects:true,muteHttpExceptions:true});
+      const status=response.getResponseCode();
+      if(status<200||status>=400)throw new Error('ทดสอบ WEB APP URL ไม่สำเร็จ (HTTP '+status+')');
+      result.webAppStatus='เข้าถึงได้ (HTTP '+status+')';
+    }
+    logActivity_(ss,user.user_id,user.role,'TEST_CONNECTION_PROFILE',{profileId:row.profile_id,spreadsheetName:result.spreadsheetName,folderName:result.folderName,webAppStatus:result.webAppStatus});
+    return ok_({result,message:'ทดสอบการเชื่อมต่อสำเร็จ'});
+  }catch(err){return fail_(err);}
+}
+
+function driveFolderForUser_(user) {
+  try{
+    if(user&&['admin','customer','vendor'].includes(String(user.role||''))){
+      const ss=db_();
+      let scopeId='ADMIN';
+      if(user.role==='customer')scopeId='CUSTOMER';
+      if(user.role==='vendor'){
+        const shop=findBy_(ss,'Shops','owner_user_id',user.user_id);
+        scopeId=shop?String(shop.shop_id):'';
+      }
+      if(scopeId){
+        const profile=records_(ss,'ConnectionProfiles').filter(row=>
+          row.status==='active'&&row.scope_type===String(user.role)&&row.scope_id===scopeId&&
+          row.use_for_uploads==='true'&&row.folder_id
+        ).sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||'')))[0];
+        if(profile)return DriveApp.getFolderById(normalizeGoogleId_(profile.folder_id,'FOLDER ID'));
+      }
+    }
+  }catch(err){console.warn('Could not resolve role-specific Drive folder:',err);}
+  return driveFolder_();
+}
+
 function connectionSettingsObject_(ss) {
   const props = PropertiesService.getScriptProperties();
   const result = {};
@@ -2405,7 +2571,9 @@ function connectionSettingsObject_(ss) {
     const last4 = props.getProperty('NOVA_API_KEY_' + letter + '_LAST4') || (letter === 'A' ? props.getProperty('NOVA_API_KEY_LAST4') : '');
     result.apiSlots[letter] = {configured:!!hash,last4:last4 || ''};
   });
-  result.tenantConnections = tenantConnectionsObject_(ss || db_());
+  const database = ss || db_();
+  result.tenantConnections = tenantConnectionsObject_(database);
+  result.connectionProfiles = connectionProfilesObject_(database);
   result.tenantSyncError = props.getProperty('NOVA_TENANT_SYNC_LAST_ERROR') || '';
   return result;
 }
