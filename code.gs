@@ -10,9 +10,8 @@
 // SHEET_ID: ใช้ Spreadsheet ID (ไม่ใช่ชื่อไฟล์)
 // WEB_APP_URL: ใช้ URL ที่ Deploy แล้วและลงท้ายด้วย /exec
 // FOLDER_ID: ใช้ Google Drive Folder ID สำหรับเก็บรูปสินค้า/ไฟล์สำรอง
-// ADMIN_PASSWORD: เว้นว่างเพื่อให้ระบบสุ่มรหัสผ่านเจ้าของระบบครั้งแรก
-// (ระบบจะแสดงรหัสผ่านครั้งเดียวใน Execution log ของ setupSystem)
-// หากกำหนดเอง ให้ใช้รหัสผ่านชั่วคราวที่คาดเดายากและเปลี่ยนทันทีหลังเข้าสู่ระบบ
+// ADMIN_PASSWORD is changed in the admin Settings page and is never stored in source code.
+// setupSystem() generates a one-time random initial password and writes it to the Execution log.
 // -----------------------------------------------------------------------------
 // Runtime configuration is stored in Script Properties and managed from the admin UI.
 const SHEET_ID = '';
@@ -215,9 +214,8 @@ function setupSystem() {
 }
 
 /**
- * Manually set/reset the existing admin account password to ADMIN_PASSWORD.
- * Run ONLY from the Apps Script Editor as the project owner. Change the constant
- * immediately after the first login and do not leave a weak password in source.
+ * Deprecated compatibility stub. Change the admin password in the Settings UI.
+ * Passwords are salted and hashed in the Users sheet; plaintext source settings are disabled.
  */
 function setAdminPasswordFromConfig() {
   throw new Error('การตั้งรหัสผ่านผ่านค่าคงที่ถูกปิดใช้งานแล้ว กรุณาเปลี่ยนรหัสผ่านจากเมนู ตั้งค่าร้านค้า > ความปลอดภัย');
