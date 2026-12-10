@@ -462,7 +462,7 @@ function resetPasswordWithCode(identifier, code, newPassword) {
     const key = clean_(identifier,160).toLowerCase();
     const otp = String(code || '').trim();
     const next = String(newPassword || '');
-    if (next.length < 10) throw new Error('รหัสผ่านใหม่ต้องมีอย่างน้อย 10 ตัวอักษร');
+    if (next.length < 8) throw new Error('รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร');
     if (!/^\d{6}$/.test(otp)) throw new Error('กรุณากรอกรหัสยืนยัน 6 หลัก');
     const user = records_(ss,'Users').find(u => String(u.username || '').toLowerCase() === key || String(u.email || '').toLowerCase() === key);
     if (!user) throw new Error('รหัสยืนยันไม่ถูกต้องหรือหมดอายุ');
@@ -1064,7 +1064,7 @@ function changePassword(token, currentPassword, newPassword) {
     const ss=db_(),user=auth_(token);
     const next=String(newPassword||'');
     if(passwordHash_(String(currentPassword||''),user.salt)!==user.password_hash)throw new Error('รหัสผ่านปัจจุบันไม่ถูกต้อง');
-    if(next.length<10)throw new Error('รหัสผ่านใหม่ต้องมีอย่างน้อย 10 ตัวอักษร');
+    if(next.length<8)throw new Error('รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร');
     const salt=randomToken_();
     updateById_(ss,'Users','user_id',user.user_id,{salt,password_hash:passwordHash_(next,salt),updated_at:now_()});
     // Revoke other sessions; keep the session used for this change active.
@@ -2074,7 +2074,7 @@ function tenantConnectionsObject_(ss) {
   const customer=rows.find(x=>x.tenant_type==='customer'&&x.tenant_id==='CUSTOMER'&&x.status==='active')||null;
   return {
     customer:customer?{configured:true,spreadsheetId:customer.spreadsheet_id,last4:customer.api_key_last4||'',apiConfigured:!!customer.api_key_hash,status:customer.status}: {configured:false,spreadsheetId:'',last4:'',apiConfigured:false,status:'not-configured'},
-    vendors:rows.filter(x=>x.tenant_type==='vendor').map(x=>{
+    vendors:rows.filter(x=>x.tenant_type==='vendor'&&x.status==='active').map(x=>{
       const shop=shops.find(s=>String(s.shop_id)===String(x.shop_id))||{};
       return {shopId:String(x.shop_id||x.tenant_id),shopName:String(shop.shop_name||'ร้านค้า'),spreadsheetId:String(x.spreadsheet_id||''),last4:String(x.api_key_last4||''),apiConfigured:!!x.api_key_hash,status:String(x.status||'inactive')};
     })
@@ -2309,6 +2309,57 @@ function createTenantStorage(token,type,tenantId,spreadsheetInput) {
     return ok_({tenantType:kind,tenantId:id,spreadsheetId:targetId,spreadsheetName:target.getName(),spreadsheetUrl:target.getUrl(),apiKey:raw,last4:raw.slice(-4),copiedRecords:copied,webhookUrl:configuredWebAppUrl_()});
   }catch(err){return fail_(err);}finally{try{lock.releaseLock();}catch(ignore){}}
 }
+function updateTenantStorage(token,type,tenantId,spreadsheetInput) {
+  const lock=LockService.getScriptLock();
+  try{
+    lock.waitLock(15000);
+    const master=db_(),user=auth_(token);requireRole_(user,['admin']);
+    const kind=String(type||'').toLowerCase(),id=String(tenantId||'').trim();
+    if(!['customer','vendor'].includes(kind))throw new Error('ประเภทฐานข้อมูลไม่ถูกต้อง');
+    if(kind==='customer'&&id!=='CUSTOMER')throw new Error('Customer tenant ID ไม่ถูกต้อง');
+    if(kind==='vendor'&&!findBy_(master,'Shops','shop_id',id))throw new Error('ไม่พบร้านค้า');
+    const connection=tenantConnection_(master,kind,id);
+    if(!connection)throw new Error('ยังไม่มีการเชื่อมต่อฐานข้อมูลนี้ กรุณาสร้างใหม่ก่อน');
+    const input=String(spreadsheetInput||'').trim();
+    const newId=normalizeGoogleId_(input,'SHEET ID');
+    if(newId===configuredSpreadsheetId_())throw new Error('ห้ามใช้ SHEET ID เดียวกับฐานข้อมูลเจ้าของระบบ');
+    const duplicate=records_(master,'TenantConnections').find(x=>x.status==='active'&&x.connection_id!==connection.connection_id&&String(x.spreadsheet_id)===newId);
+    if(duplicate)throw new Error('SHEET ID นี้ถูกผูกกับฐานข้อมูลอื่นแล้ว');
+    const target=SpreadsheetApp.openById(newId);
+    ensureTenantSchema_(target,kind);
+    const copied=seedTenantStorage_(master,target,kind,id);
+    const changed=newId!==String(connection.spreadsheet_id);
+    const raw=changed?'nova_'+kind+'_live_'+randomToken_()+randomToken_():'';
+    const patch={spreadsheet_id:newId,updated_at:now_()};
+    if(changed){patch.api_key_hash=tokenHash_(raw);patch.api_key_last4=raw.slice(-4);}
+    updateById_(master,'TenantConnections','connection_id',connection.connection_id,patch);
+    logActivity_(master,user.user_id,user.role,'UPDATE_TENANT_STORAGE',{tenantType:kind,tenantId:id,spreadsheetId:newId,changed,copiedRecords:copied});
+    return ok_({tenantType:kind,tenantId:id,spreadsheetId:newId,spreadsheetName:target.getName(),spreadsheetUrl:target.getUrl(),apiKey:raw,last4:changed?raw.slice(-4):connection.api_key_last4||'',apiRotated:changed,copiedRecords:copied,webhookUrl:configuredWebAppUrl_(),message:'บันทึกการตั้งค่าฐานข้อมูลแล้ว'});
+  }catch(err){return fail_(err);}finally{try{lock.releaseLock();}catch(ignore){}}
+}
+function deleteTenantStorage(token,type,tenantId) {
+  try{
+    const master=db_(),user=auth_(token);requireRole_(user,['admin']);
+    const kind=String(type||'').toLowerCase(),id=String(tenantId||'').trim();
+    if(!['customer','vendor'].includes(kind))throw new Error('ประเภทฐานข้อมูลไม่ถูกต้อง');
+    if(kind==='customer'&&id!=='CUSTOMER')throw new Error('Customer tenant ID ไม่ถูกต้อง');
+    const connection=tenantConnection_(master,kind,id);
+    if(!connection)throw new Error('ไม่พบการเชื่อมต่อฐานข้อมูลที่ต้องการลบ');
+    updateById_(master,'TenantConnections','connection_id',connection.connection_id,{status:'inactive',api_key_hash:'',api_key_last4:'',updated_at:now_()});
+    logActivity_(master,user.user_id,user.role,'DELETE_TENANT_STORAGE',{tenantType:kind,tenantId:id,spreadsheetId:connection.spreadsheet_id});
+    return ok_({tenantType:kind,tenantId:id,disconnected:true,message:'ยกเลิกการเชื่อมต่อแล้ว ไฟล์ Google Sheets เดิมไม่ได้ถูกลบ'});
+  }catch(err){return fail_(err);}
+}
+function revokeSystemAdminApiKey(token) {
+  try{
+    const ss=db_(),user=auth_(token);requireRole_(user,['admin']);
+    const props=PropertiesService.getScriptProperties();
+    props.deleteProperty('NOVA_API_KEY_HASH');props.deleteProperty('NOVA_API_KEY_LAST4');
+    props.deleteProperty('NOVA_API_KEY_A_HASH');props.deleteProperty('NOVA_API_KEY_A_LAST4');
+    logActivity_(ss,user.user_id,user.role,'REVOKE_ADMIN_API_KEY',{});
+    return ok_({revoked:true,message:'ยกเลิก ADMIN API ID แล้ว'});
+  }catch(err){return fail_(err);}
+}
 function rotateTenantApiKey(token,type,tenantId) {
   try{
     const master=db_(),user=auth_(token);requireRole_(user,['admin']);
@@ -2411,9 +2462,14 @@ function saveConnectionSettings(token, values) {
     const props = PropertiesService.getScriptProperties();
     props.setProperty('NOVA_SPREADSHEET_ID_A', targetId);
     props.setProperty('NOVA_SPREADSHEET_ID', targetId);
+    // Preserve existing legacy API Slot B-D connections when the settings UI
+    // only submits the new ADMIN / CUSTOMER / per-shop configuration.
     ['B','C','D'].forEach(letter => {
-      if (ids[letter]) props.setProperty('NOVA_SPREADSHEET_ID_' + letter, ids[letter]);
-      else props.deleteProperty('NOVA_SPREADSHEET_ID_' + letter);
+      if (Object.prototype.hasOwnProperty.call(input,'idsheet' + letter)) {
+        const raw=String(input['idsheet' + letter]||'').trim();
+        if(raw)props.setProperty('NOVA_SPREADSHEET_ID_' + letter,normalizeGoogleId_(raw,'idsheet' + letter));
+        else props.deleteProperty('NOVA_SPREADSHEET_ID_' + letter);
+      }
     });
     props.setProperty('NOVA_DRIVE_FOLDER_ID', folder.getId());
     if (webUrl) props.setProperty('NOVA_WEB_APP_URL', webUrl);
