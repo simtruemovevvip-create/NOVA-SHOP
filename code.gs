@@ -20,8 +20,8 @@ const FOLDER_ID = '';
 
 const APP_CONFIG = {
   NAME: 'NOVA SHOP',
-  APP_VERSION: '1.4.2',
-  VERSION: '1.4.2', // Optimistic UI, instant cart/chat state synchronization and top-right toast feedback.
+  APP_VERSION: '1.4.3',
+  VERSION: '1.4.3', // Optimistic UI, instant cart/chat state synchronization and top-right toast feedback.
   SESSION_HOURS: 24,
   MAX_IMAGE_BYTES: 3 * 1024 * 1024,
   DEFAULT_COMMISSION: 5,
@@ -2069,16 +2069,26 @@ function tenantConnection_(ss,type,tenantId) {
     String(row.status)==='active'
   ) || null;
 }
+function roleConnectionProfile_(ss,scopeType,scopeId) {
+  return records_(ss,'ConnectionProfiles').filter(row=>row.status==='active'&&row.scope_type===String(scopeType)&&String(row.scope_id)===String(scopeId)).sort((a,b)=>String(b.updated_at||b.created_at||'').localeCompare(String(a.updated_at||a.created_at||'')))[0]||null;
+}
+function saveRoleConnectionProfile_(ss,scopeType,scopeId,values) {
+  const input=values||{},type=String(scopeType||''),id=String(scopeId||'');
+  const sheetId=String(input.spreadsheetId||input.spreadsheet_id||''),folderId=String(input.folderId||input.folder_id||''),webAppUrl=String(input.webAppUrl||input.web_app_url||''),now=now_();
+  const rows=records_(ss,'ConnectionProfiles').filter(row=>row.status==='active'&&row.scope_type===type&&String(row.scope_id)===id).sort((a,b)=>String(b.updated_at||b.created_at||'').localeCompare(String(a.updated_at||a.created_at||'')));
+  const main=rows[0]||null,patch={scope_type:type,scope_id:id,connection_name:type==='admin'?'เจ้าของระบบ (ADMIN)':type==='customer'?'ลูกค้า (CUSTOMER)':'ฐานข้อมูลร้านค้า',spreadsheet_id:sheetId,folder_id:folderId,web_app_url:webAppUrl,use_for_uploads:folderId?'true':'false',status:'active',updated_at:now};
+  let profileId='';
+  if(main){profileId=String(main.profile_id);updateById_(ss,'ConnectionProfiles','profile_id',profileId,patch);}
+  else {profileId=id_('CONN');append_(ss,'ConnectionProfiles',Object.assign({profile_id:profileId,created_at:now},patch));}
+  rows.slice(1).forEach(row=>updateById_(ss,'ConnectionProfiles','profile_id',row.profile_id,{status:'inactive',use_for_uploads:'false',updated_at:now}));
+  return profileId;
+}
 function tenantConnectionsObject_(ss) {
-  const rows=records_(ss,'TenantConnections');
-  const shops=records_(ss,'Shops');
-  const customer=rows.find(x=>x.tenant_type==='customer'&&x.tenant_id==='CUSTOMER'&&x.status==='active')||null;
+  const rows=records_(ss,'TenantConnections'),shops=records_(ss,'Shops'),customer=rows.find(x=>x.tenant_type==='customer'&&x.tenant_id==='CUSTOMER'&&x.status==='active')||null,customerProfile=roleConnectionProfile_(ss,'customer','CUSTOMER');
+  const customerBase={folderId:customerProfile?.folder_id||'',webAppUrl:customerProfile?.web_app_url||'',profileId:customerProfile?.profile_id||''};
   return {
-    customer:customer?{configured:true,spreadsheetId:customer.spreadsheet_id,last4:customer.api_key_last4||'',apiConfigured:!!customer.api_key_hash,status:customer.status}: {configured:false,spreadsheetId:'',last4:'',apiConfigured:false,status:'not-configured'},
-    vendors:rows.filter(x=>x.tenant_type==='vendor'&&x.status==='active').map(x=>{
-      const shop=shops.find(s=>String(s.shop_id)===String(x.shop_id))||{};
-      return {shopId:String(x.shop_id||x.tenant_id),shopName:String(shop.shop_name||'ร้านค้า'),spreadsheetId:String(x.spreadsheet_id||''),last4:String(x.api_key_last4||''),apiConfigured:!!x.api_key_hash,status:String(x.status||'inactive')};
-    })
+    customer:Object.assign(customer?{configured:true,spreadsheetId:customer.spreadsheet_id,last4:customer.api_key_last4||'',apiConfigured:!!customer.api_key_hash,status:customer.status}:{configured:false,spreadsheetId:'',last4:'',apiConfigured:false,status:'not-configured'},customerBase),
+    vendors:rows.filter(x=>x.tenant_type==='vendor'&&x.status==='active').map(x=>{const shop=shops.find(s=>String(s.shop_id)===String(x.shop_id))||{},profile=roleConnectionProfile_(ss,'vendor',String(x.shop_id||x.tenant_id));return {shopId:String(x.shop_id||x.tenant_id),shopName:String(shop.shop_name||'ร้านค้า'),spreadsheetId:String(x.spreadsheet_id||''),last4:String(x.api_key_last4||''),apiConfigured:!!x.api_key_hash,status:String(x.status||'inactive'),folderId:profile?.folder_id||'',webAppUrl:profile?.web_app_url||'',profileId:profile?.profile_id||''};})
   };
 }
 function tenantHeaders_(type,table) {
@@ -2339,6 +2349,99 @@ function updateTenantStorage(token,type,tenantId,spreadsheetInput) {
     return ok_({tenantType:kind,tenantId:id,spreadsheetId:newId,spreadsheetName:target.getName(),spreadsheetUrl:target.getUrl(),apiKey:raw,last4:changed?raw.slice(-4):connection.api_key_last4||'',apiRotated:changed,copiedRecords:copied,webhookUrl:configuredWebAppUrl_(),message:'บันทึกการตั้งค่าฐานข้อมูลแล้ว'});
   }catch(err){return fail_(err);}finally{try{lock.releaseLock();}catch(ignore){}}
 }
+function saveTenantConnectionSettings(token,type,tenantId,values) {
+  const lock=LockService.getScriptLock();
+  try {
+    lock.waitLock(15000);
+    const master=db_(), user=auth_(token);
+    requireRole_(user,['admin']);
+    const kind=String(type||'').toLowerCase();
+    const id=String(tenantId||'').trim();
+    const input=values||{};
+    if(!['customer','vendor'].includes(kind)) throw new Error('ประเภทฐานข้อมูลไม่ถูกต้อง');
+    if(kind==='customer'&&id!=='CUSTOMER') throw new Error('Customer tenant ID ไม่ถูกต้อง');
+    const shop=kind==='vendor'?findBy_(master,'Shops','shop_id',id):null;
+    if(kind==='vendor'&&!shop) throw new Error('ไม่พบร้านค้า');
+
+    const existing=tenantConnection_(master,kind,id);
+    const sheetInput=String(input.spreadsheetId||input.sheetId||'').trim();
+    let target=null, targetId='', rawApiKey='', copied=0, changed=false;
+    if(existing) {
+      targetId=sheetInput?normalizeGoogleId_(sheetInput,'SHEET ID'):String(existing.spreadsheet_id||'');
+      if(!targetId) throw new Error('กรุณาระบุ SHEET ID');
+      if(targetId===configuredSpreadsheetId_()) throw new Error('ห้ามใช้ SHEET ID เดียวกับฐานข้อมูลเจ้าของระบบ');
+      const duplicate=records_(master,'TenantConnections').find(row=>
+        row.connection_id!==existing.connection_id&&row.status==='active'&&String(row.spreadsheet_id)===targetId
+      );
+      if(duplicate) throw new Error('SHEET ID นี้ถูกผูกกับฐานข้อมูลอื่นแล้ว');
+      target=SpreadsheetApp.openById(targetId);
+      changed=targetId!==String(existing.spreadsheet_id);
+      ensureTenantSchema_(target,kind);
+      if(changed) {
+        copied=seedTenantStorage_(master,target,kind,id);
+        rawApiKey='nova_'+kind+'_live_'+randomToken_()+randomToken_();
+        updateById_(master,'TenantConnections','connection_id',existing.connection_id,{
+          spreadsheet_id:targetId,api_key_hash:tokenHash_(rawApiKey),api_key_last4:rawApiKey.slice(-4),updated_at:now_()
+        });
+      }
+    } else {
+      if(sheetInput) {
+        targetId=normalizeGoogleId_(sheetInput,'SHEET ID');
+        if(targetId===configuredSpreadsheetId_()) throw new Error('ห้ามใช้ SHEET ID เดียวกับฐานข้อมูลเจ้าของระบบ');
+        const duplicate=records_(master,'TenantConnections').find(row=>row.status==='active'&&String(row.spreadsheet_id)===targetId);
+        if(duplicate) throw new Error('SHEET ID นี้ถูกผูกกับฐานข้อมูลอื่นแล้ว');
+        target=SpreadsheetApp.openById(targetId);
+      } else {
+        target=SpreadsheetApp.create(kind==='customer'?'NOVA SHOP - Customer Database':'NOVA SHOP - Vendor - '+(shop.shop_name||id));
+        targetId=target.getId();
+      }
+      ensureTenantSchema_(target,kind);
+      copied=seedTenantStorage_(master,target,kind,id);
+      rawApiKey='nova_'+kind+'_live_'+randomToken_()+randomToken_();
+      const now=now_();
+      append_(master,'TenantConnections',{
+        connection_id:id_('CONN'),tenant_type:kind,tenant_id:id,shop_id:kind==='vendor'?id:'',
+        spreadsheet_id:targetId,api_key_hash:tokenHash_(rawApiKey),api_key_last4:rawApiKey.slice(-4),
+        status:'active',created_at:now,updated_at:now
+      });
+      changed=true;
+    }
+
+    const folderInput=String(input.folderId||'').trim();
+    let folderId='';
+    if(folderInput) {
+      folderId=normalizeGoogleId_(folderInput,'FOLDER ID');
+      DriveApp.getFolderById(folderId);
+    }
+    const urlInput=String(input.webAppUrl||'').trim();
+    let webAppUrl='';
+    if(urlInput) {
+      webAppUrl=urlInput.replace(/\/+$/,'');
+      if(!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec(?:[?#].*)?$/.test(webAppUrl)) {
+        throw new Error('WEB APP URL ต้องเป็น Google Apps Script Web App URL ที่ลงท้ายด้วย /exec');
+      }
+    }
+    const profileId=saveRoleConnectionProfile_(master,kind,id,{spreadsheetId:targetId,folderId:folderId,webAppUrl:webAppUrl});
+    logActivity_(master,user.user_id,user.role,'SAVE_TENANT_CONNECTION_SETTINGS',{
+      tenantType:kind,tenantId:id,spreadsheetId:targetId,folderConfigured:!!folderId,
+      webAppUrlConfigured:!!webAppUrl,changed:changed,copiedRecords:copied
+    });
+    return ok_({
+      tenantType:kind,tenantId:id,spreadsheetId:targetId,
+      spreadsheetName:target.getName(),spreadsheetUrl:target.getUrl(),
+      folderId:folderId,webAppUrl:webAppUrl,profileId:profileId,apiKey:rawApiKey,
+      last4:rawApiKey?rawApiKey.slice(-4):(existing?existing.api_key_last4||'':''),
+      apiRotated:!!rawApiKey,copiedRecords:copied,
+      webhookUrl:webAppUrl||configuredWebAppUrl_(),
+      message:changed?'บันทึกการเชื่อมต่อและอัปเดต API ID แล้ว':'บันทึกการเชื่อมต่อแล้ว'
+    });
+  } catch(err) {
+    return fail_(err);
+  } finally {
+    try { lock.releaseLock(); } catch(ignore) {}
+  }
+}
+
 function deleteTenantStorage(token,type,tenantId) {
   try{
     const master=db_(),user=auth_(token);requireRole_(user,['admin']);
@@ -2588,6 +2691,8 @@ function connectionSettingsObject_(ss) {
   const database = ss || db_();
   result.tenantConnections = tenantConnectionsObject_(database);
   result.connectionProfiles = connectionProfilesObject_(database);
+  const adminProfile=roleConnectionProfile_(database,'admin','ADMIN');
+  result.adminConnection={profileId:adminProfile?.profile_id||'',spreadsheetId:result.idsheetA,folderId:result.folderId,webAppUrl:result.webAppUrl};
   result.tenantSyncError = props.getProperty('NOVA_TENANT_SYNC_LAST_ERROR') || '';
   return result;
 }
@@ -2659,6 +2764,7 @@ function saveConnectionSettings(token, values) {
     props.setProperty('NOVA_DRIVE_FOLDER_ID', folder.getId());
     if (webUrl) props.setProperty('NOVA_WEB_APP_URL', webUrl);
     else props.deleteProperty('NOVA_WEB_APP_URL');
+    saveRoleConnectionProfile_(targetPrimary,'admin','ADMIN',{spreadsheetId:targetId,folderId:folder.getId(),webAppUrl:webUrl});
 
     ensureSchema_(targetPrimary);
     migrateUsernames_(targetPrimary);
