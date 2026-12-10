@@ -2390,6 +2390,17 @@ function testTenantStorage(token,type,tenantId) {
   }catch(err){return fail_(err);}
 }
 
+function authorizeConnectionProfileServices() {
+  ownerOnly_();
+  // Run once from the Apps Script editor to grant Drive and external-request scopes
+  // used by role-specific FOLDER ID uploads and WEB APP URL connectivity tests.
+  const driveRootId=DriveApp.getRootFolder().getId();
+  const response=UrlFetchApp.fetch('https://www.google.com/generate_204',{method:'get',muteHttpExceptions:true});
+  const result={driveAuthorized:!!driveRootId,externalRequestAuthorized:true,httpStatus:response.getResponseCode()};
+  Logger.log(JSON.stringify(result));
+  return result;
+}
+
 function connectionProfilesObject_(ss) {
   return records_(ss,'ConnectionProfiles')
     .filter(row=>String(row.status||'active')==='active')
