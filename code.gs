@@ -2423,17 +2423,21 @@ function connectionProfileValues_(ss,input,existing) {
   const scope=connectionProfileScope_(ss,input.scopeType||existing?.scope_type,input.scopeId||existing?.scope_id);
   const name=clean_(input.connectionName||input.connection_name||existing?.connection_name||'',100);
   if(!name)throw new Error('กรุณาตั้งชื่อการเชื่อมต่อ');
+  const hasSheet=Object.prototype.hasOwnProperty.call(input,'spreadsheetId')||Object.prototype.hasOwnProperty.call(input,'sheetId');
+  const hasFolder=Object.prototype.hasOwnProperty.call(input,'folderId');
+  const hasUrl=Object.prototype.hasOwnProperty.call(input,'webAppUrl')||Object.prototype.hasOwnProperty.call(input,'WEB_APP_URL');
   const rawSheet=String(input.spreadsheetId||input.sheetId||'').trim();
   const rawFolder=String(input.folderId||'').trim();
   const rawUrl=String(input.webAppUrl||input.WEB_APP_URL||'').trim();
-  if(!rawSheet&&!rawFolder&&!rawUrl)throw new Error('กรุณาระบุ SHEET ID, FOLDER ID หรือ WEB APP URL อย่างน้อย 1 รายการ');
+  if(!rawSheet&&!rawFolder&&!rawUrl&&!existing)throw new Error('กรุณาระบุ SHEET ID, FOLDER ID หรือ WEB APP URL อย่างน้อย 1 รายการ');
 
-  let spreadsheetId='',folderId='',webAppUrl='';
+  let spreadsheetId=hasSheet?'':String(existing?.spreadsheet_id||'');
+  let folderId=hasFolder?'':String(existing?.folder_id||'');
+  let webAppUrl=hasUrl?'':String(existing?.web_app_url||'');
   if(rawSheet){
     spreadsheetId=normalizeGoogleId_(rawSheet,'SHEET ID');
     const target=SpreadsheetApp.openById(spreadsheetId);
-    if(spreadsheetId===configuredSpreadsheetId_()&&scope.type!=='admin')throw new Error('SHEET ID นี้เป็นฐานข้อมูลหลักของ ADMIN แล้ว');
-    if(scope.type==='admin'&&spreadsheetId===configuredSpreadsheetId_())throw new Error('การเชื่อมต่อเพิ่มเติมต้องใช้ SHEET ID ที่ต่างจากฐานข้อมูลหลัก');
+    if(spreadsheetId===configuredSpreadsheetId_())throw new Error('การเชื่อมต่อเพิ่มเติมต้องใช้ SHEET ID ที่ต่างจากฐานข้อมูลหลัก');
     if(!target)throw new Error('ไม่สามารถเปิด Google Sheets ได้');
   }
   if(rawFolder){
@@ -2447,15 +2451,16 @@ function connectionProfileValues_(ss,input,existing) {
     }
   }
   const useForUploads=String(input.useForUploads||input.use_for_uploads||'')==='true';
-  if(useForUploads&&!folderId&&!existing?.folder_id)throw new Error('กรุณาระบุ FOLDER ID ก่อนเลือกใช้จัดเก็บไฟล์');
+  if(useForUploads&&!folderId)throw new Error('กรุณาระบุ FOLDER ID ก่อนเลือกใช้จัดเก็บไฟล์');
+  if(!spreadsheetId&&!folderId&&!webAppUrl)throw new Error('ชุดการเชื่อมต่อต้องมี SHEET ID, FOLDER ID หรือ WEB APP URL อย่างน้อย 1 รายการ');
   return {
     scope_type:scope.type,
     scope_id:scope.id,
     connection_name:name,
-    spreadsheet_id:spreadsheetId||String(existing?.spreadsheet_id||''),
-    folder_id:folderId||String(existing?.folder_id||''),
-    web_app_url:webAppUrl||String(existing?.web_app_url||''),
-    use_for_uploads:useForUploads?'true':String(existing?.use_for_uploads||'false')
+    spreadsheet_id:spreadsheetId,
+    folder_id:folderId,
+    web_app_url:webAppUrl,
+    use_for_uploads:useForUploads?'true':'false'
   };
 }
 
@@ -2534,24 +2539,22 @@ function testConnectionProfile(token,profileId) {
 }
 
 function driveFolderForUser_(user) {
-  try{
-    if(user&&['admin','customer','vendor'].includes(String(user.role||''))){
-      const ss=db_();
-      let scopeId='ADMIN';
-      if(user.role==='customer')scopeId='CUSTOMER';
-      if(user.role==='vendor'){
-        const shop=findBy_(ss,'Shops','owner_user_id',user.user_id);
-        scopeId=shop?String(shop.shop_id):'';
-      }
-      if(scopeId){
-        const profile=records_(ss,'ConnectionProfiles').filter(row=>
-          row.status==='active'&&row.scope_type===String(user.role)&&row.scope_id===scopeId&&
-          row.use_for_uploads==='true'&&row.folder_id
-        ).sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||'')))[0];
-        if(profile)return DriveApp.getFolderById(normalizeGoogleId_(profile.folder_id,'FOLDER ID'));
-      }
+  if(user&&['admin','customer','vendor'].includes(String(user.role||''))){
+    const ss=db_();
+    let scopeId='ADMIN';
+    if(user.role==='customer')scopeId='CUSTOMER';
+    if(user.role==='vendor'){
+      const shop=findBy_(ss,'Shops','owner_user_id',user.user_id);
+      scopeId=shop?String(shop.shop_id):'';
     }
-  }catch(err){console.warn('Could not resolve role-specific Drive folder:',err);}
+    if(scopeId){
+      const profile=records_(ss,'ConnectionProfiles').filter(row=>
+        row.status==='active'&&row.scope_type===String(user.role)&&row.scope_id===scopeId&&
+        row.use_for_uploads==='true'&&row.folder_id
+      ).sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||'')))[0];
+      if(profile)return DriveApp.getFolderById(normalizeGoogleId_(profile.folder_id,'FOLDER ID'));
+    }
+  }
   return driveFolder_();
 }
 
