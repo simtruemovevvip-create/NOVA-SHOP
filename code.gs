@@ -2176,6 +2176,7 @@ function tenantRecordTargets_(ss,table,record) {
     if(c)add('vendor',shopId,table,record);
   }
   let customerId=String(record.customer_id||'');
+  if(table==='ChatMessages'&&String(record.conversation_type||'')==='vendor_admin')customerId='';
   if(!customerId&&['CartItems','Wishlists','AccountPreferences','CustomerProfile'].indexOf(table)>=0)customerId=String(record.user_id||'');
   if(!customerId&&table==='OrderItems'){const order=orderFor(record.order_id);customerId=String(order&&order.customer_id||'');}
   if(!customerId&&table==='Payments'){const order=orderFor(record.order_id);customerId=String(order&&order.customer_id||'');}
