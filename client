@@ -2499,6 +2499,8 @@
         b.disabled=true;
         try{
           if(a==='delete-tenant-storage'){
+            const accepted=await showConfirmDialog({title:'ลบการเชื่อมต่อฐานข้อมูล',description:'ยกเลิก SHEET ID และ API ID ของ '+(kind==='vendor'?'ร้านค้านี้':'ฐานข้อมูลลูกค้า')+' ใช่หรือไม่? ไฟล์ Google Sheets เดิมจะไม่ถูกลบออกจาก Drive',confirmLabel:'ลบการเชื่อมต่อ',danger:true});
+            if(!accepted)return;
             const r=await run('deleteTenantStorage',state.token,kind,tenantId);
             await loadAdminModule('store-settings',true);replaceWorkspaceModuleOnly();
             toast('ลบการเชื่อมต่อ '+(kind==='vendor'?'ร้านค้า':'ลูกค้า')+' แล้ว · ไฟล์ Google Sheets เดิมยังคงอยู่','success');
@@ -2536,6 +2538,7 @@
         return;
       }
       if(a==='revoke-admin-api-id'){
+        if(!await showConfirmDialog({title:'ลบ ADMIN API ID',description:'API ID หลักจะถูกเพิกถอนและระบบภายนอกที่ใช้คีย์นี้จะเรียก Webhook ไม่ได้จนกว่าจะสร้างคีย์ใหม่ ต้องการดำเนินการต่อหรือไม่?',confirmLabel:'ลบ ADMIN API ID',danger:true}))return;
         b.disabled=true;
         try{
           await run('revokeSystemAdminApiKey',state.token);
