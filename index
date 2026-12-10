@@ -2493,7 +2493,7 @@ body[data-theme="dark"] .chat-composer-area .btn.primary{background:#2563eb!impo
     if(!app || !app.querySelector('.loading')) return;
     app.innerHTML='<div style="max-width:760px;margin:55px auto;padding:0 18px;font-family:Arial,sans-serif"><div style="background:#fff;border:1px solid #eee;border-radius:14px;padding:24px;box-shadow:0 5px 25px #0000000b"><div style="font-size:30px">⚠️</div><h2 style="margin:10px 0;color:#333">เริ่มต้น NOVA SHOP ไม่สำเร็จ</h2><p style="color:#666;line-height:1.7">'+String(message||'การเริ่มต้นระบบใช้เวลานานเกินกำหนด')+'</p><p style="font-size:12px;color:#888;line-height:1.8">ตรวจสอบว่าเปิดผ่าน URL ของ Apps Script Web App ที่ลงท้ายด้วย <b>/exec</b> และได้ Deploy เป็นเวอร์ชันล่าสุดแล้ว</p><button onclick="window.novaRetryInit&&window.novaRetryInit()" style="border:0;background:#2563eb;color:#fff;padding:11px 18px;border-radius:9px;font-weight:bold;cursor:pointer">ลองเชื่อมต่ออีกครั้ง</button></div></div>';
   }
-  window.addEventListener('error',function(e){showBootError('เกิดข้อผิดพลาดระหว่างเริ่มต้นหน้าเว็บ: '+(e.message||'JavaScript error'));});
+  window.addEventListener('error',function(e){var message=String(e&&e.message||'');if(message.indexOf("Failed to execute 'write' on 'Document'")!==-1)return;showBootError('เกิดข้อผิดพลาดระหว่างเริ่มต้นหน้าเว็บ: '+(message||'JavaScript error'));});
   window.addEventListener('unhandledrejection',function(e){var r=e.reason;showBootError('คำขอเริ่มต้นระบบผิดพลาด: '+(r&&r.message?r.message:String(r||'Unknown error')));});
   window.setTimeout(function(){showBootError('ไม่ได้รับคำตอบจาก Google Apps Script ภายในเวลาที่กำหนด กรุณาตรวจสอบการ Deploy และสิทธิ์การเข้าถึง Google Sheets');},45000);
 })();
@@ -2612,17 +2612,53 @@ body[data-theme="dark"] .chat-composer-area .btn.primary{background:#2563eb!impo
   }
   const statusText={new:'รอดำเนินการ',confirmed:'ยืนยันแล้ว',packing:'กำลังเตรียมสินค้า',shipped:'จัดส่งแล้ว',completed:'สำเร็จ',cancelled:'ยกเลิก',pending:'รออนุมัติ',approved:'อนุมัติแล้ว',rejected:'ไม่อนุมัติ',suspended:'ระงับ',active:'ใช้งาน',inactive:'ปิดใช้งาน',paid:'ชำระแล้ว',unpaid:'ยังไม่ชำระ',success:'สำเร็จ',failed:'ไม่สำเร็จ',processing:'กำลังดำเนินการ',delivered:'จัดส่งสำเร็จ',refunded:'คืนเงินแล้ว',refunding:'กำลังคืนเงิน',open:'เปิดใช้งาน',closed:'ปิดใช้งาน',draft:'แบบร่าง',published:'เผยแพร่',hidden:'ซ่อน',verified:'ตรวจสอบแล้ว',unverified:'ยังไม่ตรวจสอบ',low:'ใกล้หมด',normal:'ปกติ',out_of_stock:'สินค้าหมด',waiting:'รอดำเนินการ',approved_pending:'รออนุมัติ',requested:'ส่งคำขอแล้ว',received:'รับสินค้าแล้ว',reviewing:'กำลังตรวจสอบ',awaiting_payment:'รอชำระเงิน',payment_pending:'รอตรวจสอบการชำระเงิน',returned:'ส่งคืนแล้ว',expired:'หมดอายุ',scheduled:'ตั้งเวลาไว้',ended:'สิ้นสุดแล้ว',paused:'หยุดชั่วคราว',available:'พร้อมใช้งาน',unavailable:'ไม่พร้อมใช้งาน',enabled:'เปิดใช้งาน',disabled:'ปิดใช้งาน',hidden:'ซ่อน',published:'เผยแพร่',unpublished:'ไม่เผยแพร่',awaiting_approval:'รออนุมัติ',return_requested:'ขอคืนสินค้าแล้ว',refund_pending:'รอคืนเงิน'};
   const API_TIMEOUT_MS = 35000;
+  const GAS_DOCUMENT_WRITE_ERROR = "Failed to execute 'write' on 'Document'";
   const call=(name,...args)=>new Promise((resolve,reject)=>{
     const isRead=/^(get|list|search|find|preview|check|validate|load|export)/i.test(String(name||''));
     if(!isRead){state.syncPending=Number(state.syncPending||0)+1;updateSyncIndicator();}
-    let settled=false;
-    const finish=(handler,value)=>{if(settled)return;settled=true;clearTimeout(timer);if(!isRead){state.syncPending=Math.max(0,Number(state.syncPending||0)-1);updateSyncIndicator();}handler(value)};
-    const timer=setTimeout(()=>finish(reject,new Error('หมดเวลารอคำตอบจาก Apps Script ('+name+') เกิน 35 วินาที กรุณาตรวจสอบการ Deploy และการเชื่อมต่อฐานข้อมูล แล้วลองใหม่')),API_TIMEOUT_MS);
-    if(typeof google==='undefined'||!google.script||!google.script.run){finish(reject,new Error('ไม่พบการเชื่อมต่อ Google Apps Script กรุณาเปิดผ่าน URL Web App ที่ลงท้ายด้วย /exec'));return;}
-    try {
-      const runner=google.script.run.withSuccessHandler(value=>finish(resolve,value)).withFailureHandler(err=>finish(reject,new Error(err?.message||String(err))));
-      runner[name](...args);
-    } catch(err) { finish(reject,err instanceof Error?err:new Error(String(err))); }
+    let settled=false,attempts=0,timer=null,bridgeErrorHandler=null;
+    const removeBridgeListener=()=>{
+      if(bridgeErrorHandler){window.removeEventListener('error',bridgeErrorHandler);bridgeErrorHandler=null;}
+    };
+    const finish=(handler,value)=>{
+      if(settled)return;
+      settled=true;
+      if(timer)clearTimeout(timer);
+      removeBridgeListener();
+      if(!isRead){state.syncPending=Math.max(0,Number(state.syncPending||0)-1);updateSyncIndicator();}
+      handler(value);
+    };
+    const failureMessage='หมดเวลารอคำตอบจาก Apps Script ('+name+') เกิน 35 วินาที กรุณาตรวจสอบการ Deploy และการเชื่อมต่อฐานข้อมูล แล้วลองใหม่';
+    const invoke=()=>{
+      if(settled)return;
+      attempts++;
+      if(timer)clearTimeout(timer);
+      timer=setTimeout(()=>finish(reject,new Error(failureMessage)),API_TIMEOUT_MS);
+      if(typeof google==='undefined'||!google.script||!google.script.run){
+        finish(reject,new Error('ไม่พบการเชื่อมต่อ Google Apps Script กรุณาเปิดผ่าน URL Web App ที่ลงท้ายด้วย /exec'));
+        return;
+      }
+      bridgeErrorHandler=e=>{
+        const message=String(e&&e.message||'');
+        if(!message.includes(GAS_DOCUMENT_WRITE_ERROR))return;
+        // The Apps Script callback bridge can occasionally fail while injecting its response.
+        // Retry read-only calls only; never replay a write or payment action.
+        if(isRead&&attempts<3){
+          if(e&&typeof e.preventDefault==='function')e.preventDefault();
+          removeBridgeListener();
+          if(timer)clearTimeout(timer);
+          timer=setTimeout(invoke,600*attempts);
+        }else{
+          finish(reject,new Error('การรับคำตอบจาก Google Apps Script ขัดข้อง (Document.write) กรุณาลองใหม่'));
+        }
+      };
+      window.addEventListener('error',bridgeErrorHandler);
+      try {
+        const runner=google.script.run.withSuccessHandler(value=>finish(resolve,value)).withFailureHandler(err=>finish(reject,new Error(err?.message||String(err))));
+        runner[name](...args);
+      }catch(err){finish(reject,err instanceof Error?err:new Error(String(err)));}
+    };
+    invoke();
   });
   function exportCsv(filename,headers,rows){const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const csv=[headers.map(quote).join(','),...rows.map(r=>headers.map(h=>quote(r[h])).join(','))].join('\r\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url)}
   function toast(message,type='success'){
