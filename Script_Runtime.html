@@ -430,7 +430,7 @@
   };
   const CACHE_NEUTRAL_ACTIONS=new Set([
     'addCartItem','removeCartItem','removeSelectedCartItems','updateCartItem',
-    'applyForShop','addReview','createOrder','createReturnRequest',
+    'applyForShop','createOrder','createReturnRequest',
     'beginTwoFactorSetup','confirmTwoFactorSetup','disableTwoFactor','changePassword',
     'completeRequiredPasswordChange','getPaymentProofData','previewCartCoupon',
     'loginUser','registerUser','logoutUser','requestPasswordReset','resetPasswordWithCode',
@@ -570,8 +570,10 @@
       (Date.now()-state.accountLoadedAt)<MODULE_CACHE_TTL_MS;
     if(!force&&cacheFresh)return state.account;
     if(state.accountRequest)return state.accountRequest;
+    const requestToken=state.token;
     const request=(async()=>{
-      const result=await run('getAccountData',state.token);
+      const result=await run('getAccountData',requestToken);
+      if(state.token!==requestToken)return result;
       state.account=result;
       state.accountLoadedAt=Date.now();
       state.accountStale=false;
@@ -579,7 +581,7 @@
       state.wishlist=result.wishlist||state.wishlist;
       syncGlobalState();
       return result;
-    })().finally(()=>{state.accountRequest=null;});
+    })().finally(()=>{if(state.accountRequest===request)state.accountRequest=null;});
     state.accountRequest=request;
     return request;
   }
@@ -629,7 +631,7 @@
               (role==='customer'&&state.view==='account')
             );
             if(canResume&&roleCanOpen(role)){
-              state.data=emptyAppData();state.account=null;state.adminData=null;
+              state.data=emptyAppData();state.account=null;state.accountLoadedAt=0;state.accountStale=false;state.accountRequest=null;state.adminData=null;
               if(role==='admin'&&state.view==='admin'){
                 await loadAdminModule(state.adminTab||'dashboard',true);
               }else if(state.view==='account'){
@@ -690,7 +692,7 @@
         }
         if(state.user.role==='admin'&&!['admin','account'].includes(state.view))state.view='admin';
         if(state.user.role==='vendor'&&!['vendor','account'].includes(state.view))state.view='vendor';
-        state.account=null;state.adminData=null;
+        state.account=null;state.accountLoadedAt=0;state.accountStale=false;state.accountRequest=null;state.adminData=null;
 
         if(state.user.role==='admin'){
           if(state.view==='account'){
@@ -739,7 +741,7 @@
           }
           if(state.user.role==='admin'&&!['admin','account','store'].includes(state.view))state.view='admin';
           if(state.user.role==='vendor'&&!['vendor','account','store'].includes(state.view))state.view='vendor';
-          state.data=emptyAppData();state.account=null;state.adminData=null;
+          state.data=emptyAppData();state.account=null;state.accountLoadedAt=0;state.accountStale=false;state.accountRequest=null;state.adminData=null;
           if(state.view==='store'){
             const publicData=await call('getAppData',state.token);
             if(!publicData||!publicData.ok)throw new Error(publicData?.message||'ไม่สามารถโหลดหน้าร้านค้าได้');
