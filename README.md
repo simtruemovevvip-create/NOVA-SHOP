@@ -24,12 +24,14 @@
 Google Apps Script multi-vendor marketplace.
 
 ## Apps Script source files
-- `Index.html` — main document structure and includes for shared/page templates.
-- `Style.html` — complete CSS, including responsive layouts and skeleton states.
-- `Script.html` — complete client-side JavaScript runtime, served as a separate asset.
-- `Page_*.html` — per-menu shell and loading templates (Dashboard, Products, Chat, Orders, Settings, vendor pages, Account and Store).
-- `Code.gs` — Google Apps Script backend, `include(filename)`, workspace bootstrap and page-specific data endpoints.
-- Legacy `index` and `client` files are retained for reference; the active Web App entry point uses `Index.html` and `Script.html`.
+- `Code.gs` — Google Apps Script backend, doGet(e), include(filename), authentication and existing Sheets APIs.
+- `App_Customer.html` — customer Marketplace entry page.
+- `App_Shop.html` — vendor/shop workspace entry page.
+- `App_Owner.html` — admin/owner workspace entry page.
+- `Style.html` — shared CSS for all three role entry pages.
+- `Script.html` — shared JavaScript loader.
+- `Script_Runtime.html` — existing Marketplace SPA runtime served separately as a JavaScript asset.
+- The extensionless `index`, `code` and `client` files are legacy snapshots and are not the active v1.8.0 Apps Script source files.
 
 ## Storefront update
 - Shopee-inspired light storefront with navy shop identity panel and six store statistics.
@@ -94,11 +96,11 @@ If a CUSTOMER database is not connected yet, the backend temporarily reads/write
 
 When an existing CUSTOMER spreadsheet is upgraded, the schema migration moves former per-product wishlist rows into `Wishlists` + `WishlistItems`, attaches old cart rows to `Carts`, and carries forward customer preferences/profile details. When replacing the CUSTOMER SHEET ID, the migration copies customer-owned records from the previous CUSTOMER sheet and legacy customer-owned records from ADMIN, but does not copy orders/payments/returns/reviews out of ADMIN.
 
-The primary database keeps one active ConnectionProfiles row per role, used to store the role-specific folder and Web App URL. The tenant schema migrates automatically per connected spreadsheet version; no need to run setupSystem() again. After updating `code.gs`, run `authorizeConnectionProfileServices()` once in the Apps Script editor if Google requests Drive/external-request scopes. New image uploads and files use the role's FOLDER ID; ADMIN backups use the ADMIN folder. If no role-specific folder is configured, the global FOLDER_ID remains the fallback.
+The primary database keeps one active ConnectionProfiles row per role, used to store the role-specific folder and Web App URL. The tenant schema migrates automatically per connected spreadsheet version; no need to run setupSystem() again. After updating `Code.gs`, run `authorizeConnectionProfileServices()` once in the Apps Script editor if Google requests Drive/external-request scopes. New image uploads and files use the role's FOLDER ID; ADMIN backups use the ADMIN folder. If no role-specific folder is configured, the global FOLDER_ID remains the fallback.
 
 ## Loading large client-side code
 
-The frontend JavaScript is deliberately kept in a separate Apps Script HTML file named `client`. The web app's `doGet(e)` returns this file as JavaScript through ContentService when requested with `?asset=client`. This keeps the main HtmlService document substantially smaller and avoids known Google Apps Script `userCodeAppPanel` syntax errors reported with large HTML payloads. Do not paste the client code back into the large inline script block in `index`.
+The frontend JavaScript is deliberately kept in the separate Apps Script HTML file `Script_Runtime.html`. The web app's `doGet(e)` returns this file as JavaScript through ContentService when requested with `?asset=runtime` (the former `?asset=client` endpoint is retained as an alias). This keeps the main HtmlService document smaller. Do not paste the runtime back into a large inline script block in the role templates.
 
 
 **Legacy data note:** If older CUSTOMER/VENDOR spreadsheets already contain `Orders`, `OrderItems`, `Payments`, `ReturnRequests` or `Reviews` tabs from the previous mirror design, version 1.5.0 leaves those tabs untouched to avoid deleting historical data. They are no longer authoritative or updated by the new flow. After taking a backup and confirming ADMIN contains the full transaction history, an administrator may archive those old tabs manually.
