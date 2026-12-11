@@ -1,4 +1,11 @@
-# NOVA SHOP v1.8.3 — Responsive Button Feedback
+# NOVA SHOP v1.8.4 — Unified Loading States
+
+## v1.8.4 — Unified Loading States
+- Skeleton shimmer covers the customer product catalogue, admin tables/dashboard panels, and initial shop/admin/customer chat loads.
+- Skeleton colors follow the active page theme: Light `#E2E8F0` with `#F8FAFC` shimmer; Dark `#161B22` with `#21262D` shimmer.
+- A fixed, non-blocking 3px top progress indicator (`#2563EB`) appears during page/tab navigation and local filter/table updates.
+- Async action buttons retain the inline spinner and duplicate-click guard. Optimistic actions update immediately without a spinner/pending toast and roll back if the save fails.
+- Loading feedback is presentation only; it does not change Apps Script / Google Sheets processing time. Existing database sheets and schema remain unchanged.
 
 ## v1.8.3 — แยกทางเข้า เร่งการโหลด และแสดงผลการกดปุ่มทันที
 - Code.gs route ผ่าน doGet(e) ตาม URL Parameter: ?role=customer, ?role=shop และ ?role=admin
