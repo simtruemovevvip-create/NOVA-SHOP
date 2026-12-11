@@ -382,23 +382,20 @@
               state.data=emptyAppData();state.account=null;state.adminData=null;
               if(role==='admin'&&state.view==='admin'){
                 await loadAdminModule(state.adminTab||'dashboard',true);
-              }else{
-                render();
-                if(state.view==='account'){
-                  const account=await call('getAccountData',state.token);
-                  if(!account||!account.ok)throw new Error(account?.message||'โหลดข้อมูลบัญชีไม่สำเร็จ');
-                  state.account=account;state.user=account.user||state.user;
-                  state.wishlist=account.wishlist||state.wishlist;render();
-                }else if(role==='vendor'){
-                  await loadVendorModuleData(state.vendorTab||'overview');
-                  if(!roleCanOpen(state.user?.role)){showRoleAccessDenied(state.user?.role);return;}
-                  if(state.user?.role!=='vendor'){
-                    state.view='store';await refreshPublic();render();
-                  }else{
-                    render();
-                    if(state.vendorTab==='chats'){
-                      state.chatData=null;fetchChatWorkspace({paint:true,initial:true});
-                    }
+              }else if(state.view==='account'){
+                const account=await call('getAccountData',state.token);
+                if(!account||!account.ok)throw new Error(account?.message||'โหลดข้อมูลบัญชีไม่สำเร็จ');
+                state.account=account;state.user=account.user||state.user;
+                state.wishlist=account.wishlist||state.wishlist;render();
+              }else if(role==='vendor'){
+                await loadVendorModuleData(state.vendorTab||'overview');
+                if(!roleCanOpen(state.user?.role)){showRoleAccessDenied(state.user?.role);return;}
+                if(state.user?.role!=='vendor'){
+                  state.view='store';await refreshPublic();render();
+                }else{
+                  render();
+                  if(state.vendorTab==='chats'){
+                    state.chatData=null;fetchChatWorkspace({paint:true,initial:true});
                   }
                 }
               }
@@ -443,7 +440,6 @@
         if(state.user.role==='admin'&&!['admin','account'].includes(state.view))state.view='admin';
         if(state.user.role==='vendor'&&!['vendor','account'].includes(state.view))state.view='vendor';
         state.account=null;state.adminData=null;
-        render();
 
         if(state.user.role==='admin'){
           if(state.view==='account'){
