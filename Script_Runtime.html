@@ -297,6 +297,7 @@
     template.innerHTML=state.view==='admin'?adminPage():state.view==='vendor'?vendorPage():'';
     const next=template.content.querySelector('[data-workspace-module-content]');
     if(!next){render();return;}
+    clearWorkspacePageHeadingActions();
     current.replaceWith(next);
     requestAnimationFrame(()=>enhanceWorkspaceTables());
   }
@@ -1183,6 +1184,7 @@
       render({preserveMainScroll:options.resetScroll===true?false:true});
       return;
     }
+    clearWorkspacePageHeadingActions();
     current.innerHTML=adminModuleContentMarkup();
     const layout=document.querySelector('.workspace-layout');
     if(layout){
@@ -2855,6 +2857,12 @@
     enhanceInlineFormsAsDrawers(root);
     enhanceWorkspacePageHeading(root);
   }
+  function clearWorkspacePageHeadingActions(root){
+    const workspace=root||document.querySelector('.workspace-content');
+    const actions=workspace?.querySelector(':scope > .content-heading .content-heading-actions');
+    if(!actions)return;
+    actions.querySelectorAll('[data-page-promoted-action="1"]').forEach(control=>control.remove());
+  }
   function enhanceWorkspacePageHeading(root){
     const heading=root.querySelector(':scope > .content-heading');
     if(!heading)return;
@@ -2869,6 +2877,7 @@
     launchers.forEach(button=>{
       const host=button.closest('.admin-form-panel');
       button.classList.add('page-heading-action');
+      button.dataset.pagePromotedAction='1';
       actions.appendChild(button);
       if(host){
         const hasUsefulContent=[...host.children].some(child=>{
@@ -2881,7 +2890,10 @@
     });
     // Promote standalone primary actions (for example backup/demo controls) to the page heading.
     [...root.querySelectorAll('.admin-form-panel > button[data-action], .admin-form-panel > .admin-action-row button[data-action]')].forEach(button=>{
-      if(!button.closest('.content-heading-actions'))actions.appendChild(button);
+      if(!button.closest('.content-heading-actions')){
+        button.dataset.pagePromotedAction='1';
+        actions.appendChild(button);
+      }
       button.classList.add('page-heading-action');
     });
     // A module's first data table is its own surface; its repeated title is the page heading.
@@ -2894,7 +2906,10 @@
         firstPanel.classList.add('nova-table-panel-flat');
         const top=firstPanel.querySelector(':scope > .table-top');
         if(top){
-          [...top.querySelectorAll('button, a.btn')].forEach((control)=>actions.appendChild(control));
+          [...top.querySelectorAll('button, a.btn')].forEach(control=>{
+            control.dataset.pagePromotedAction='1';
+            actions.appendChild(control);
+          });
           top.remove();
         }
       }
