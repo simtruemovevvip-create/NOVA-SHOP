@@ -10,6 +10,28 @@
   const tokenSet=value=>{try{sessionStorage.setItem('nova_token',String(value||''));}catch(e){}window.NOVA_PREAUTH_TOKEN=String(value||'');};
   const tokenRemove=()=>{try{sessionStorage.removeItem('nova_token');}catch(e){}window.NOVA_PREAUTH_TOKEN='';};
 
+  function setSubmitLoading(form,label){
+    const button=form&&form.querySelector('button[type="submit"]');
+    if(!button)return;
+    button.dataset.originalLabel=button.textContent||'เข้าสู่ระบบ';
+    button.disabled=true;
+    button.setAttribute('aria-busy','true');
+    const spinner=document.createElement('span');
+    spinner.className='nova-preauth-spinner';
+    spinner.setAttribute('aria-hidden','true');
+    const text=document.createElement('span');
+    text.textContent=label;
+    button.replaceChildren(spinner,text);
+  }
+  function resetSubmitLoading(form){
+    const button=form&&form.querySelector('button[type="submit"]');
+    if(!button)return;
+    button.disabled=false;
+    button.removeAttribute('aria-busy');
+    button.textContent=button.dataset.originalLabel||'เข้าสู่ระบบ';
+    delete button.dataset.originalLabel;
+  }
+
   function callServer(method,args,onSuccess){
     if(typeof google==='undefined'||!google.script||!google.script.run){
       setNotice('ไม่พบการเชื่อมต่อ Google Apps Script กรุณาเปิด URL Web App ที่ลงท้ายด้วย /exec','error');render();return;
@@ -63,7 +85,7 @@
       '<label>ชื่อผู้ใช้หรืออีเมล<input name="identifier" autocomplete="username" required placeholder="กรอกชื่อผู้ใช้หรืออีเมล"></label>'+
       '<label>รหัสผ่าน<input name="password" type="password" autocomplete="current-password" required placeholder="กรอกรหัสผ่าน"></label>'+
       (twoFactorRequired?'<label>รหัสยืนยัน 2FA<input name="twoFactorCode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required placeholder="รหัส 6 หลัก"></label>':'')+
-      '<div class="nova-preauth-actions"><button type="submit">เข้าสู่ระบบ</button></div>'+
+      '<div class="nova-preauth-actions"><button type="submit" class="nova-preauth-submit" aria-live="polite">เข้าสู่ระบบ</button></div>'+
       '<button class="nova-preauth-link" type="button" data-mode="forgot">ลืมรหัสผ่าน?</button>'+
     '</form>';
   }
@@ -101,7 +123,10 @@
         userAgent:navigator.userAgent||''
       };
       if(twoFactorRequired)payload.twoFactorCode=String(formData.get('twoFactorCode')||'');
+      const loginForm=event.currentTarget;
+      setSubmitLoading(loginForm,'กำลังตรวจสอบสิทธิ์...');
       callServer('loginUser',[payload],result=>{
+        resetSubmitLoading(loginForm);
         if(!result.ok){setNotice(result.message||'เข้าสู่ระบบไม่สำเร็จ','error');render();return;}
         if(result.requiresTwoFactor){
           twoFactorRequired=true;setNotice(result.message||'กรุณากรอกรหัสยืนยัน 2FA','info');render();return;
@@ -154,7 +179,10 @@
     '.nova-preauth-brand{font-size:23px;font-weight:900;letter-spacing:-1px}.nova-preauth-brand span{color:#ee4d2d}',
     '.nova-preauth-eyebrow{margin-top:22px;font-size:10px;font-weight:800;letter-spacing:2px;color:#777}.nova-preauth-card h1{font-size:22px;margin:7px 0}.nova-preauth-card p{font-size:12px;color:#737b8c;line-height:1.7;margin:0 0 20px}',
     '.nova-preauth-form{display:grid;gap:14px}.nova-preauth-form label{display:grid;gap:7px;font-size:12px;font-weight:700}.nova-preauth-form input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #dfe3eb;border-radius:9px;font:inherit;font-weight:400;outline:none}.nova-preauth-form input:focus{border-color:#8b84e8;box-shadow:0 0 0 3px #8b84e822}',
-    '.nova-preauth-actions button{width:100%;border:0;border-radius:9px;background:#ee4d2d;color:#fff;padding:13px;font-weight:800;cursor:pointer}.nova-preauth-link{border:0;background:transparent;color:#6359bd;padding:4px;font-size:12px;justify-self:center;cursor:pointer}',
+    '.nova-preauth-actions button{width:100%;border:0;border-radius:9px;background:#ee4d2d;color:#fff;padding:13px;font-weight:800;cursor:pointer}',
+    '.nova-preauth-actions .nova-preauth-submit{display:flex;align-items:center;justify-content:center;gap:9px;min-height:45px;transition:opacity .18s,background .18s}.nova-preauth-submit:disabled{opacity:.86;cursor:wait}',
+    '.nova-preauth-spinner{width:16px;height:16px;flex:0 0 16px;border:2px solid rgba(255,255,255,.38);border-top-color:#fff;border-radius:50%;animation:nova-preauth-spin .7s linear infinite}@keyframes nova-preauth-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.nova-preauth-spinner{animation:none}}',
+    '.nova-preauth-link{border:0;background:transparent;color:#6359bd;padding:4px;font-size:12px;justify-self:center;cursor:pointer}',
     '.nova-preauth-notice{margin:0 0 14px;padding:10px 12px;border-radius:9px;font-size:12px;line-height:1.6;background:#eff6ff;color:#24558a}.nova-preauth-notice.error{background:#fff1f1;color:#a12e2e}.nova-preauth-notice.success{background:#edf9f2;color:#237348}'
   ].join('');
   document.head.appendChild(style);
