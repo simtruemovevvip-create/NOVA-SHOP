@@ -65,7 +65,7 @@
   const prefSet = (key,value) => { try { window.localStorage.setItem(key,value); } catch(e) {} };
   let savedGroups={};try{savedGroups=JSON.parse(prefGet('nova_sidebar_groups')||'{}')||{};}catch(e){}
   const state = {token:storageGet('nova_token')||String(window.NOVA_PREAUTH_TOKEN||''),user:null,data:null,account:null,accountLoadedAt:0,accountStale:false,accountRequest:null,view:'store',authMode:'login',authTwoFactorRequired:false,authLoginDraft:null,resetIdentifier:'',category:'ทั้งหมด',query:'',sort:'popular',modal:null,cartOpen:false,wishlist:[],selectedProduct:null,editProduct:null,productImage:'',orders:[],adminTab:'dashboard',adminData:null,adminCache:{},adminCacheAt:{},adminRequests:{},memberDetail:null,memberReturnTab:'roles',passwordChangeRequired:false,chatThreadId:'',chatThreadMenuId:'',chatData:null,chatRailTab:'chat',chatFilter:'all',chatPartyFilter:'all',chatSupportMode:false,chatSearch:'',chatNoteDraft:null,chatPollTimer:null,chatPollScope:'',chatPollBusy:false,chatPollVersion:0,chatLastSignature:'',chatMarkedThreads:{},chatPendingEcho:[],chatCrmExpanded:prefGet('nova_chat_crm_expanded')!=='0',chatEmojiOpen:false,chatAttachmentDraft:null,forceShopId:'',shopId:'',shopCategory:'ทั้งหมด',shopReturnView:'store',vendorTab:'overview',vendorCache:{},vendorCacheAt:{},vendorRequests:{},vendorModuleError:'',busy:false,theme:prefGet('nova_theme')||'light',sidebarCollapsed:prefGet('nova_sidebar_collapsed')==='1',mobileSidebarOpen:false,sidebarGroups:savedGroups,workspacePopover:'',sidebarNotificationCounts:{},sidebarNotificationTimer:null,chatOptimisticCRM:{},chatOptimisticThreadPrefs:{},chatQuickAutocomplete:null,
-    customerChatOpen:false,customerChatExpanded:false,customerChatSelectedThreadId:'',customerChatData:null,customerChatTargetShopId:'',customerChatContextProductId:'',customerChatPinnedProduct:null,customerChatInquiryProduct:null,customerChatInquiryProducts:[],customerChatInquiryHidden:false,customerChatDraft:'',customerChatAttachment:null,customerChatAttachedOrder:'',customerChatEmojiOpen:false,customerChatProductPickerOpen:false,customerChatOrderPickerOpen:false,customerChatPinnedCollapsed:false,customerChatShowThreadList:true,customerChatSearch:'',customerChatFilter:'all',customerChatProductSearch:'',customerChatPickerSelectedId:'',customerChatPickerSelectedIds:[],customerChatHeaderPopoverOpen:false,customerChatProductSending:false,customerChatPollTimer:null,customerChatPollBusy:false,customerChatSignature:'',customerChatLastPoll:0,cartSelectedProductIds:null,cartCouponCode:'',cartCouponPreview:null,cartCouponBusy:false,bootBusy:false,workspaceInitialLoading:false,announcementDismissed:{},pendingWorkspaceViewport:null};
+    customerChatOpen:false,customerChatExpanded:false,customerChatSelectedThreadId:'',customerChatData:null,customerChatTargetShopId:'',customerChatContextProductId:'',customerChatPinnedProduct:null,customerChatInquiryProduct:null,customerChatInquiryProducts:[],customerChatInquiryHidden:false,customerChatDraft:'',customerChatAttachment:null,customerChatAttachedOrder:'',customerChatEmojiOpen:false,customerChatProductPickerOpen:false,customerChatOrderPickerOpen:false,customerChatPinnedCollapsed:false,customerChatShowThreadList:true,customerChatSearch:'',customerChatFilter:'all',customerChatProductSearch:'',customerChatPickerSelectedId:'',customerChatPickerSelectedIds:[],customerChatHeaderPopoverOpen:false,customerChatProductSending:false,customerChatPollTimer:null,customerChatPollBusy:false,customerChatSignature:'',customerChatLastPoll:0,chatHistoryLoading:false,vendorLoadingModule:'',cartSelectedProductIds:null,cartCouponCode:'',cartCouponPreview:null,cartCouponBusy:false,bootBusy:false,workspaceInitialLoading:false,announcementDismissed:{},pendingWorkspaceViewport:null};
   function readWorkspaceRoute(){
     try{const raw=storageGet('nova_workspace_route')||prefGet('nova_workspace_route')||'{}';return JSON.parse(raw)||{};}catch(e){return {};}
   }
@@ -607,6 +607,7 @@
       state.chatLoading=false;
     }
     state.vendorModuleError='';
+    state.vendorLoadingModule=state.vendorCache[mod]?'':mod;
     const cached=state.vendorCache[mod];
     const fresh=cached&&moduleCacheIsFresh(state.vendorCache,state.vendorCacheAt,mod);
     if(cached){
@@ -618,6 +619,7 @@
           if(state.view==='vendor'&&state.vendorTab===mod){
             applyVendorModuleData(data);
             state.vendorModuleError='';
+            state.vendorLoadingModule='';
             render();
           }
         }).catch(error=>console.warn('Vendor module background refresh failed:',error));
@@ -631,10 +633,12 @@
       if(state.view==='vendor'&&state.vendorTab===mod){
         applyVendorModuleData(data);
         state.vendorModuleError='';
+        state.vendorLoadingModule='';
         render();
       }
       return data;
     }catch(err){
+      state.vendorLoadingModule='';
       if(state.view==='vendor'&&state.vendorTab===mod){
         if(!cached)state.vendorModuleError=err?.message||String(err);
         else console.warn('Vendor module refresh failed; showing cached data:',err);
@@ -1253,8 +1257,23 @@
     if(state.adminData?.module==='__error__'){
       return '<div class="panel"><b>ไม่สามารถโหลดข้อมูลหน้านี้ได้</b><p class="panel-sub">'+esc(state.adminData.error||'เกิดข้อผิดพลาด')+'</p><button type="button" class="btn primary" data-action="refresh-admin">ลองอีกครั้ง</button></div>';
     }
+  function dataTableLoadingSkeletonMarkup(){
+    const rows=Array.from({length:5},()=>'<tr class="nova-data-skeleton-row"><td><div class="nova-data-skeleton-customer"><span class="nova-data-skeleton-avatar nova-data-skeleton-block"></span><span class="nova-data-skeleton-copy"><i class="nova-data-skeleton-block"></i><i class="nova-data-skeleton-block"></i></span></div></td><td><span class="nova-data-skeleton-block nova-data-skeleton-category"></span></td><td><span class="nova-data-skeleton-block nova-data-skeleton-amount"></span></td><td><span class="nova-data-skeleton-block nova-data-skeleton-pill"></span></td><td><div class="nova-data-skeleton-actions"><span class="nova-data-skeleton-block"></span><span class="nova-data-skeleton-block"></span></div></td></tr>').join('');
+    return '<section class="table-panel nova-data-table-skeleton" role="status" aria-live="polite" aria-busy="true" aria-label="กำลังเตรียมตารางข้อมูล">'+
+      '<div class="table-top"><div><b>รายการข้อมูล</b><div class="panel-sub">เตรียมรายการสำหรับแสดงผล</div></div></div>'+
+      '<div class="nova-table-toolbar"><div class="nova-table-toolbar-left"><select class="nova-table-rows" disabled aria-label="จำนวนแถวต่อหน้า"><option>10</option></select><label class="nova-table-search-wrap"><span class="nova-search-icon">⌕</span><input class="nova-table-search" type="search" disabled placeholder="ค้นหาในตาราง..." aria-label="ค้นหาในตาราง"></label></div><span class="nova-data-skeleton-block nova-data-skeleton-toolbar-action"></span></div>'+
+      '<div class="nova-table-wrap"><div class="table-scroll"><table class="nova-data-loading-table" data-nova-skip-enhance><thead><tr><th>ลูกค้า</th><th>หมวดหมู่</th><th class="nova-numeric-cell">ยอดชำระ</th><th>สถานะ</th><th class="nova-action-cell">จัดการ</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>'+
+      '<div class="nova-table-pagination"><span class="nova-table-count">แสดง 0–0 จาก 0 รายการ</span><div class="nova-page-buttons"><button type="button" disabled aria-label="หน้าก่อนหน้า">‹</button><div class="nova-page-numbers"><button type="button" class="active" disabled>1</button></div><button type="button" disabled aria-label="หน้าถัดไป">›</button></div></div>'+
+    '</section>';
+  }
+  function chatWorkspaceLoadingSkeletonMarkup(){
+    const threadRows=Array.from({length:5},()=>'<div class="chat-loading-thread"><span class="nova-data-skeleton-block chat-loading-avatar"></span><span class="chat-loading-thread-copy"><i class="nova-data-skeleton-block"></i><i class="nova-data-skeleton-block"></i></span><i class="nova-data-skeleton-block chat-loading-time"></i></div>').join('');
+    const bubbles=Array.from({length:4},(_,i)=>'<div class="chat-loading-bubble '+(i%2?'is-mine':'')+'"><i class="nova-data-skeleton-block"></i><i class="nova-data-skeleton-block"></i></div>').join('');
+    return '<div class="chat-inbox-shell chat-workspace-loading-skeleton" role="status" aria-busy="true" aria-label="กำลังเตรียมบทสนทา"><aside class="chat-inbox-panel"><nav class="chat-inbox-rail"><span class="nova-data-skeleton-block"></span><span class="nova-data-skeleton-block"></span><span class="nova-data-skeleton-block"></span></nav><div class="chat-inbox-main"><div class="chat-inbox-filter-row"><span class="nova-data-skeleton-block"></span></div><div class="chat-loading-search nova-data-skeleton-block"></div><div class="chat-thread-list-body">'+threadRows+'</div></div></aside><section class="chat-conversation-panel"><div class="chat-loading-conversation-head"><span class="nova-data-skeleton-block"></span><span><i class="nova-data-skeleton-block"></i><i class="nova-data-skeleton-block"></i></span></div><div class="chat-message-list chat-live-messages">'+bubbles+'</div><div class="chat-loading-composer nova-data-skeleton-block"></div></section></div>';
+  }
     if(state.adminLoadingModule===state.adminTab&&!state.adminCache[state.adminTab]){
-      return '<div class="panel" style="min-height:150px;display:grid;place-items:center"><div style="display:flex;align-items:center;gap:10px;color:var(--muted)"><span class="nova-inline-spinner" aria-hidden="true"></span><span>กำลังโหลดข้อมูล...</span></div></div>';
+      if(state.adminTab==='chats'||state.adminTab==='official-chats')return chatWorkspaceLoadingSkeletonMarkup();
+      return dataTableLoadingSkeletonMarkup();
     }
     return adminModuleBody();
   }
@@ -2207,14 +2226,14 @@
     const title=selected?(crm.displayName||selected.customerName||peerLabel):'ยังไม่ได้เลือกบทสนทนา';
     const subtitle=selected?(selected.conversationType==='vendor_admin'?(scope==='vendor'?'ฝ่ายดูแล NOVA SHOP':'ร้านค้า · '+selected.shopName):`${selected.shopName||'ร้านค้า'}${selected.orderId?' · คำสั่งซื้อ '+selected.orderId:''}`):'เลือกรายชื่อทางด้านซ้ายเพื่อเริ่มสนทนา';
     const statusButtons=selected?(isCustomerConversation?`<div class="chat-conversation-status"><button type="button" data-action="chat-set-status" data-status="pending" class="${status==='pending'?'active':''}">ต้องดำเนินการ</button><button type="button" data-action="chat-set-status" data-status="done" class="${status==='done'?'active':''}">ดำเนินการแล้ว</button></div><button type="button" class="chat-block-contact-btn ${crm.blocked?'is-blocked':''}" data-action="toggle-chat-contact-block" data-thread-id="${esc(selected.threadId)}" title="${crm.blocked?'ปลดบล็อกผู้ติดต่อ':'บล็อกไม่ให้ลูกค้าส่งข้อความเข้าร้าน'}">${lineIcon('ban',14)} ${crm.blocked?'ปลดบล็อก':'บล็อก'}</button>`:`<span class="chat-support-status">ฝ่ายสนับสนุน</span>`):'';
-    return `<div class="chat-inbox-shell" data-chat-scope="${esc(scope)}"><aside class="chat-inbox-panel">${inboxRail}<div class="chat-inbox-main"><div class="chat-inbox-filter-row">${partyOptions}<select id="chat-filter-select" class="chat-filter-select" aria-label="สถานะข้อความ"><option value="all" ${state.chatFilter==='all'?'selected':''}>ทั้งหมด</option><option value="unread" ${state.chatFilter==='unread'?'selected':''}>ยังไม่อ่าน (${unreadTotal})</option></select></div><label class="chat-search-wrap">${lineIcon('search',17)}<input id="chat-search-input" value="${esc(state.chatSearch)}" placeholder="ค้นหาชื่อหรือข้อความ..."></label>${scope==='vendor'?`<button type="button" class="chat-support-link" data-action="open-vendor-support"><span>${lineIcon('headset',16)} ติดต่อเจ้าของระบบ</span><span class="chat-support-link-trailing">${Number(support?.unreadCount||0)>0?`<span class="chat-support-unread-badge">${Number(support.unreadCount)>99?'99+':fmt(support.unreadCount)}</span>`:''}→</span></button>`:''}<div class="chat-thread-list-body" data-chat-thread-list>${chatThreadListMarkup(data)}</div></div></aside><section class="chat-conversation-panel">${selected?`<div class="chat-conversation-layout ${crmExpanded?'crm-expanded':'crm-collapsed'}"><div class="chat-conversation-main"><header class="chat-conversation-head">${chatAvatarMarkup(selected.customerName,selected.avatarUrl,42)}<div class="chat-conversation-title"><b>${esc(title)}</b><small>${esc(subtitle)}</small></div><div class="chat-header-actions">${statusButtons}<button type="button" class="chat-crm-edge-tab ${crmExpanded?'expanded':''}" data-action="toggle-chat-crm" aria-expanded="${crmExpanded?'true':'false'}" title="${crmExpanded?'ซ่อนข้อมูลลูกค้า':'แสดงข้อมูลลูกค้า'}" aria-label="${crmExpanded?'ซ่อนข้อมูลลูกค้า':'แสดงข้อมูลลูกค้า'}">${lineIcon('panelLeft',19)}</button></div></header><div class="chat-message-list chat-live-messages" data-chat-message-list>${messages.length?messages.map(m=>chatMessageMarkup(m,selected)).join(''):`<div class="chat-empty-conversation">ยังไม่มีข้อความในบทสนทนานี้</div>`}</div>${composer}</div>${crmExpanded?`<aside class="chat-customer-panel">${crmPanel}</aside>`:''}</div>`:`<div class="chat-no-selection"><span>${lineIcon('messageCircle',42)}</span><b>ยังไม่ได้เลือกบทสนทนา</b><small>${threads.length?'เลือกรายชื่อผู้ติดต่อทางด้านซ้ายเพื่อดูข้อความ':'เมื่อมีผู้ติดต่อเริ่มทักเข้ามา บทสนทนาจะแสดงที่นี่'}</small></div>`}</section></div>`;
+    return `<div class="chat-inbox-shell" data-chat-scope="${esc(scope)}"><aside class="chat-inbox-panel">${inboxRail}<div class="chat-inbox-main"><div class="chat-inbox-filter-row">${partyOptions}<select id="chat-filter-select" class="chat-filter-select" aria-label="สถานะข้อความ"><option value="all" ${state.chatFilter==='all'?'selected':''}>ทั้งหมด</option><option value="unread" ${state.chatFilter==='unread'?'selected':''}>ยังไม่อ่าน (${unreadTotal})</option></select></div><label class="chat-search-wrap">${lineIcon('search',17)}<input id="chat-search-input" value="${esc(state.chatSearch)}" placeholder="ค้นหาชื่อหรือข้อความ..."></label>${scope==='vendor'?`<button type="button" class="chat-support-link" data-action="open-vendor-support"><span>${lineIcon('headset',16)} ติดต่อเจ้าของระบบ</span><span class="chat-support-link-trailing">${Number(support?.unreadCount||0)>0?`<span class="chat-support-unread-badge">${Number(support.unreadCount)>99?'99+':fmt(support.unreadCount)}</span>`:''}→</span></button>`:''}<div class="chat-thread-list-body" data-chat-thread-list>${chatThreadListMarkup(data)}</div></div></aside><section class="chat-conversation-panel">${selected?`<div class="chat-conversation-layout ${crmExpanded?'crm-expanded':'crm-collapsed'}"><div class="chat-conversation-main"><header class="chat-conversation-head">${chatAvatarMarkup(selected.customerName,selected.avatarUrl,42)}<div class="chat-conversation-title"><b>${esc(title)}</b><small>${esc(subtitle)}</small></div><div class="chat-header-actions">${statusButtons}<button type="button" class="chat-crm-edge-tab ${crmExpanded?'expanded':''}" data-action="toggle-chat-crm" aria-expanded="${crmExpanded?'true':'false'}" title="${crmExpanded?'ซ่อนข้อมูลลูกค้า':'แสดงข้อมูลลูกค้า'}" aria-label="${crmExpanded?'ซ่อนข้อมูลลูกค้า':'แสดงข้อมูลลูกค้า'}">${lineIcon('panelLeft',19)}</button></div></header><div class="chat-message-list chat-live-messages" data-chat-message-list>${data?.hasMoreMessages?`<button type="button" class="chat-load-older-btn" data-action="chat-load-older" ${state.chatHistoryLoading?'disabled':''}>${state.chatHistoryLoading?'กำลังโหลดข้อความก่อนหน้า...':'↑ โหลดข้อความก่อนหน้า'}</button>`:''}${messages.length?messages.map(m=>chatMessageMarkup(m,selected)).join(''):`<div class="chat-empty-conversation">ยังไม่มีข้อความในบทสนทนานี้</div>`}</div>${composer}</div>${crmExpanded?`<aside class="chat-customer-panel">${crmPanel}</aside>`:''}</div>`:`<div class="chat-no-selection"><span>${lineIcon('messageCircle',42)}</span><b>ยังไม่ได้เลือกบทสนทนา</b><small>${threads.length?'เลือกรายชื่อผู้ติดต่อทางด้านซ้ายเพื่อดูข้อความ':'เมื่อมีผู้ติดต่อเริ่มทักเข้ามา บทสนทนาจะแสดงที่นี่'}</small></div>`}</section></div>`;
   }
   function renderChatWorkspace(options={}){
     const host=document.querySelector('[data-chat-workspace-host]');if(!host)return;
     const oldTextarea=host.querySelector('.chat-compose-input'),draft=oldTextarea?.value||'';
     const oldNote=host.querySelector('#chat-note-input'),noteDraft=oldNote?.value;
     const oldCRMName=host.querySelector('#chat-crm-display-name'),crmNameDraft=oldCRMName?.value;
-    const oldMessages=host.querySelector('[data-chat-message-list]'),oldScroll=oldMessages?.scrollTop||0;
+    const oldMessages=host.querySelector('[data-chat-message-list]'),oldScroll=oldMessages?.scrollTop||0,oldMessageHeight=oldMessages?.scrollHeight||0;
     const oldThreadList=host.querySelector('[data-chat-thread-list]'),oldThreadScroll=oldThreadList?.scrollTop||0;
     const wasAtBottom=oldMessages?oldMessages.scrollHeight-oldMessages.scrollTop-oldMessages.clientHeight<55:true;
     const activeElement=host.contains(document.activeElement)?document.activeElement:null;
@@ -2233,7 +2252,8 @@
         const forceBottom=()=>{if(String(state.chatThreadId||'')===targetThread&&nextMessages.isConnected)nextMessages.scrollTop=nextMessages.scrollHeight;};
         forceBottom();requestAnimationFrame(forceBottom);setTimeout(forceBottom,90);setTimeout(forceBottom,260);
         nextMessages.querySelectorAll('img').forEach(img=>img.addEventListener('load',forceBottom,{once:true}));
-      }else nextMessages.scrollTop=oldScroll;
+      }else if(options.preserveScrollAnchor){nextMessages.scrollTop=oldScroll+Math.max(0,nextMessages.scrollHeight-oldMessageHeight);}
+      else nextMessages.scrollTop=oldScroll;
     }
     const nextThreadList=host.querySelector('[data-chat-thread-list]');if(nextThreadList)nextThreadList.scrollTop=oldThreadScroll;
   }
@@ -2358,14 +2378,43 @@
   }
   function stopChatRealtime(){
     if(state.chatPollTimer){clearInterval(state.chatPollTimer);state.chatPollTimer=null;}
-    state.chatPollScope='';state.chatPollBusy=false;state.chatPollVersion=(state.chatPollVersion||0)+1;
+    state.chatPollScope='';state.chatPollBusy=false;state.chatHistoryLoading=false;state.chatPollVersion=(state.chatPollVersion||0)+1;
   }
-  function chatDataSignature(data){return JSON.stringify({threads:(data?.threads||[]).map(t=>[t.threadId,t.latestAt,t.latestText,t.unreadCount,t.messageCount]),supportThread:data?.supportThread?.latestAt||'',selected:(data?.selectedMessages||[]).map(m=>[m.messageId,m.createdAt,m.message,m.attachmentUrl,m.senderName,m.readByAdmin,m.readByVendor,m.readByCustomer]),selectedThreadId:data?.selectedThreadId,notes:(data?.notes||[]).map(n=>[n.noteId,n.updatedAt,n.note]),crm:(data?.threads||[]).map(t=>[t.threadId,t.crm?.displayName,t.crm?.status,t.crm?.assigneeId,t.crm?.blocked,t.crm?.pinned,t.crm?.hidden,t.crm?.rank,t.crm?.promotionStatus,(t.crm?.tags||[]).join('|')]),quickReplies:(data?.quickReplies||[]).map(q=>[q.quickReplyId,q.updatedAt,q.keyword,q.category,q.message])});}
+  function chatDataSignature(data){return JSON.stringify({threads:(data?.threads||[]).map(t=>[t.threadId,t.latestAt,t.latestText,t.unreadCount,t.messageCount]),supportThread:data?.supportThread?.latestAt||'',selected:(data?.selectedMessages||[]).map(m=>[m.messageId,m.createdAt,m.message,m.attachmentUrl,m.senderName,m.readByAdmin,m.readByVendor,m.readByCustomer]),selectedThreadId:data?.selectedThreadId,hasMoreMessages:!!data?.hasMoreMessages,notes:(data?.notes||[]).map(n=>[n.noteId,n.updatedAt,n.note]),crm:(data?.threads||[]).map(t=>[t.threadId,t.crm?.displayName,t.crm?.status,t.crm?.assigneeId,t.crm?.blocked,t.crm?.pinned,t.crm?.hidden,t.crm?.rank,t.crm?.promotionStatus,(t.crm?.tags||[]).join('|')]),quickReplies:(data?.quickReplies||[]).map(q=>[q.quickReplyId,q.updatedAt,q.keyword,q.category,q.message])});}
   function playChatNotificationSound(){
     try{const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return;const ctx=new Ctx(),osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';osc.frequency.value=880;gain.gain.setValueAtTime(.0001,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.045,ctx.currentTime+.025);gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+.22);osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+.23);osc.onended=()=>ctx.close();}catch(e){}
   }
+  async function loadOlderChatMessages(){
+    const data=state.chatData,threadId=String(state.chatThreadId||''),scope=activeChatScope();
+    if(!data||!data.hasMoreMessages||!threadId||!scope||state.chatHistoryLoading)return;
+    const currentMessages=Array.isArray(data.selectedMessages)?data.selectedMessages:[];
+    const oldest=currentMessages[0];
+    if(!oldest?.createdAt)return;
+    const requestToken=String(state.token||''),before=String(oldest.createdAt);
+    state.chatHistoryLoading=true;
+    const button=document.querySelector('[data-action="chat-load-older"]');
+    if(button){button.disabled=true;button.textContent='กำลังโหลดข้อความก่อนหน้า...';}
+    try{
+      const response=await call('getChatWorkspaceData',requestToken,scope,threadId,before,50);
+      if(requestToken!==state.token||threadId!==String(state.chatThreadId||'')||scope!==activeChatScope())return;
+      if(!response||!response.ok)throw new Error(response?.message||'ไม่สามารถโหลดข้อความก่อนหน้าได้');
+      const page=response.data||{},merged=new Map();
+      (page.selectedMessages||[]).forEach(message=>merged.set(String(message.messageId),message));
+      (state.chatData?.selectedMessages||[]).forEach(message=>merged.set(String(message.messageId),message));
+      state.chatData.selectedMessages=Array.from(merged.values()).sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||'')));
+      state.chatData.hasMoreMessages=!!page.hasMoreMessages;
+      state.chatLastSignature='';
+      renderChatWorkspace({preserveScrollAnchor:true});
+    }catch(error){
+      toast(error?.message||'โหลดข้อความก่อนหน้าไม่สำเร็จ','error');
+    }finally{
+      state.chatHistoryLoading=false;
+      const currentButton=document.querySelector('[data-action="chat-load-older"]');
+      if(currentButton){currentButton.disabled=false;currentButton.textContent='↑ โหลดข้อความก่อนหน้า';}
+    }
+  }
   async function fetchChatWorkspace(options={}){
-    const scope=activeChatScope();if(!scope||!state.token||state.chatPollBusy)return null;
+    const scope=activeChatScope();if(!scope||!state.token||state.chatPollBusy||state.chatHistoryLoading)return null;
     const pollVersion=state.chatPollVersion||0;const requestToken=state.token;
     const requestedThreadId=state.chatThreadId;
     const requestedSupportMode=!!state.chatSupportMode;
@@ -2380,10 +2429,16 @@
       if(state.user?.role==='vendor'&&state.account?.preferences?.soundNotifications!==false&&previousChatData){const before=new Map((previousChatData.threads||[]).map(t=>[String(t.threadId),Number(t.unreadCount||0)]));const newInbound=(data.threads||[]).some(t=>Number(t.unreadCount||0)>Number(before.get(String(t.threadId))||0)&&String(t.latestSenderRole||'')==='customer');if(newInbound)playChatNotificationSound();}
       if(data.selectedThreadId)state.chatThreadId=data.selectedThreadId;else if(state.chatThreadId&&!state.chatSupportMode)state.chatThreadId='';
       const serverMessages=Array.isArray(data.selectedMessages)?data.selectedMessages:[];
+      const previousMessages=(previousChatData&&String(previousChatData.selectedThreadId||'')===String(data.selectedThreadId||''))?(previousChatData.selectedMessages||[]):[];
+      const mergedMessages=new Map();
+      previousMessages.forEach(message=>mergedMessages.set(String(message.messageId),message));
+      serverMessages.forEach(message=>mergedMessages.set(String(message.messageId),message));
+      data.selectedMessages=Array.from(mergedMessages.values()).sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||'')));
+      if(previousMessages.length)data.hasMoreMessages=!!(data.hasMoreMessages||previousChatData.hasMoreMessages);
       const serverMessageIds=new Set(serverMessages.map(m=>String(m.messageId)));
       state.chatPendingEcho=(state.chatPendingEcho||[]).filter(m=>Date.now()-new Date(m.createdAt).getTime()<30000&&!serverMessageIds.has(String(m.messageId)));
       const pendingForThread=state.chatPendingEcho.filter(m=>String(m.threadId)===String(state.chatThreadId));
-      data.selectedMessages=serverMessages.concat(pendingForThread).sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||'')));
+      data.selectedMessages=data.selectedMessages.concat(pendingForThread).sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||'')));
       state.chatData=data;state.chatLoading=false;
       Object.keys(state.chatOptimisticThreadPrefs||{}).forEach(threadId=>{
         const pref=state.chatOptimisticThreadPrefs[threadId];if(!pref)return;
@@ -2493,9 +2548,10 @@
     if(tab==='overview'){let orders=a.orders||[],items=a.products||[],sales=orders.reduce((s,o)=>s+Number(o.total),0);body=statCards([{icon:'💰',label:'ยอดขายรวม',value:cash(sales),note:'ยอดจากคำสั่งซื้อของร้าน'},{icon:'📦',label:'คำสั่งซื้อ',value:fmt(orders.length),note:'รายการทั้งหมด'},{icon:'🛍️',label:'สินค้า',value:fmt(items.length),note:'รายการสินค้าในร้าน'},{icon:'💳',label:'ยอดเงินร้านค้า',value:cash(shop.balance||0),note:'ยอดสุทธิที่ผ่านเงื่อนไขรับเงินแล้ว'}])+`<div class="panel" style="margin-top:14px"><h3 class="panel-title">สถานะร้านค้า</h3><p class="panel-sub">${shop.status==='approved'?'ร้านค้าของคุณได้รับอนุมัติแล้ว สามารถลงขายสินค้าได้':'ร้านค้าของคุณกำลังรอเจ้าของระบบตรวจสอบและอนุมัติ ก่อนเพิ่มสินค้าเพื่อเปิดขาย'}</p><div style="margin-top:12px">${badge(shop.status||'pending')}</div></div>`;}
     if(tab==='products'){body=`<div class="table-panel"><div class="table-top"><div><b>รายการสินค้าของฉัน</b><div class="panel-sub">จัดการราคา รายละเอียด และสต็อกสินค้า</div></div><button class="btn primary" data-action="new-product" ${shop.status==='approved'?'':'disabled'}>＋ เพิ่มสินค้า</button></div>${table(['รูปภาพ','สินค้า','หมวดหมู่','ราคา','สต็อก','สถานะ','จัดการ'],(a.products||[]).map(p=>`<tr><td>${productImageMarkup(p,46)}</td><td class="nova-product-table-name"><button type="button" class="table-text-link" data-action="product-detail" data-id="${esc(p.productId)}">${esc(safeDisplayText(p.name,'ไม่ระบุชื่อสินค้า'))}</button><div class="small muted">${esc(safeDisplayText(p.sku,'ยังไม่มี SKU'))}</div></td><td>${esc(p.categoryName)}</td><td>${cash(p.price)}</td><td>${fmt(p.stock)}</td><td>${badge(p.status)}</td><td><button class="btn sm" data-action="product-detail" data-id="${esc(p.productId)}" title="ดูรายละเอียด">ดูรายละเอียด</button> <button class="btn sm" data-action="edit-product" data-id="${esc(p.productId)}">แก้ไข</button> <button class="btn sm danger" data-action="delete-product" data-id="${esc(p.productId)}">ปิดขาย</button></td></tr>`).join(''))}</div>`;}
     if(tab==='orders'){body=`<div class="table-panel"><div class="table-top"><div><b>คำสั่งซื้อจากลูกค้า</b><div class="panel-sub">จัดการและอัปเดตสถานะคำสั่งซื้อ</div></div></div>${orderTable(a.orders||[],true)}</div>`;}
-    if(tab==='chats'){body=`<div data-chat-workspace-host>${chatWorkspaceMarkup(state.chatData||{threads:[],selectedMessages:[],scope:'vendor'},'vendor')}</div>`;}
+    if(tab==='chats'){body=`<div data-chat-workspace-host>${state.chatLoading&&!state.chatData?chatWorkspaceLoadingSkeletonMarkup():chatWorkspaceMarkup(state.chatData||{threads:[],selectedMessages:[],scope:'vendor'},'vendor')}</div>`;}
     if(tab==='payouts'){const pending=(a.payouts||[]).filter(x=>x.status==='pending').reduce((sum,x)=>sum+Number(x.amount||0),0);body=`<div class="panel admin-form-panel"><b>ยอดเงินร้านค้า</b><div class="admin-inline-kpis"><span>ยอดคงเหลือ <b>${cash(shop.balance||0)}</b></span><span>คำขอรอดำเนินการ <b>${cash(pending)}</b></span><span>ถอนได้โดยประมาณ <b>${cash(Math.max(0,Number(shop.balance||0)-pending))}</b></span></div><form id="vendor-payout-form" class="admin-form-grid"><label>จำนวนเงินที่ต้องการถอน<input class="field" type="number" name="amount" min="1" step="0.01" required></label><label>ธนาคาร<input class="field" name="bankName" required></label><label>ชื่อบัญชี<input class="field" name="accountName" required></label><label>เลขบัญชี<input class="field" name="accountNumber" required></label><div class="span2"><button class="btn primary">ส่งคำขอถอนเงิน</button></div></form></div>`+adminPanel('ประวัติการถอนเงิน','สถานะคำขอจ่ายเงินจากเจ้าของระบบ',table(['เลขคำขอ','ยอดเงิน','ธนาคาร','สถานะ','วันเวลา'],(a.payouts||[]).map(x=>`<tr><td>${esc(x.payout_id)}</td><td><b>${cash(x.amount)}</b></td><td>${esc(x.bank_name)}</td><td>${badge(x.status)}</td><td>${adminDate(x.requested_at)}</td></tr>`).join('')));}
     if(tab==='shop'){body=`<div class="panel" style="max-width:650px"><h3 class="panel-title">ข้อมูลร้านค้า</h3><p class="panel-sub">รายละเอียดร้านค้าที่แสดงบน Marketplace</p><form id="shop-profile-form" style="margin-top:16px"><div class="form-group"><label class="field-label">ชื่อร้านค้า</label><input class="field" name="shopName" required value="${esc(shop.name||'')}"></div><div class="form-group"><label class="field-label">โลโก้ร้านค้า</label>${imageUploadField('logoUrl','โลโก้ร้านค้า',shop.logoUrl||'')}</div><div class="form-group"><label class="field-label">ภาพปกร้านค้า</label>${imageUploadField('coverUrl','ภาพปกร้านค้า',shop.coverUrl||'')}</div><div class="form-group"><label class="field-label">รายละเอียดร้านค้า</label><textarea class="field" name="description" rows="4">${esc(shop.description||'')}</textarea></div><div class="notice ${shop.status==='approved'?'':'warning'}">สถานะปัจจุบัน: ${esc(statusText[shop.status]||'รออนุมัติ')} · ชื่อร้านและรายละเอียดจะแสดงบนหน้าร้านเมื่อได้รับอนุมัติ</div><button type="submit" class="btn primary" style="margin-top:14px">บันทึกข้อมูล</button></form></div>`;}
+    if(state.vendorLoadingModule===tab&&!state.vendorCache[tab]&&tab!=='chats')body=dataTableLoadingSkeletonMarkup();
     if(state.vendorModuleError)body='<div class="panel"><b>ไม่สามารถโหลดข้อมูลหน้านี้ได้</b><p class="panel-sub">'+esc(state.vendorModuleError)+'</p><button type="button" class="btn primary" data-action="refresh-vendor">ลองอีกครั้ง</button></div>';
     return `<div class="workspace-page vendor-workspace"><div class="workspace-layout ${state.sidebarCollapsed?'is-collapsed':''} ${state.mobileSidebarOpen?'mobile-open':''}">${state.mobileSidebarOpen?'<button class="sidebar-backdrop" data-action="close-mobile-sidebar" aria-label="ปิดเมนู"></button>':''}${vendorSide()}<div class="workspace-main-area">${workspaceHeader('vendor')}${announcementSurfaceMarkup('vendor',tab)}<main class="dashboard-content workspace-content"><div class="content-heading"><div><h2>${sellerTabs.find(x=>x.id===tab).label}</h2><p>${esc(shop.name||'ร้านค้าของฉัน')} · ${badge(shop.status||'pending')}</p></div></div><div class="workspace-module-content" data-workspace-module-content>${body}</div></main></div></div></div>`;
   }
@@ -2961,7 +3017,9 @@
         topSummary.innerHTML=summaryCells();bottomSummary.innerHTML=summaryCells();
         tbody.insertBefore(topSummary,tbody.firstChild);tbody.appendChild(bottomSummary);
       }
-      wrapper._novaTable={table,tbody,rows:dataRows,headers,statusIndex,dateIndex,actionIndex,numericIndexes,moneyIndexes,page:1,pageSize:10,topSummary,bottomSummary};
+      const progressRow=document.createElement('tr');progressRow.className='nova-table-progress-row';progressRow.setAttribute('aria-hidden','true');progressRow.innerHTML='<td colspan="'+headers.length+'"><div class="nova-table-progress-track"><span></span></div></td>';
+      tbody.insertBefore(progressRow,topSummary?topSummary.nextSibling:tbody.firstChild);
+      wrapper._novaTable={table,tbody,rows:dataRows,headers,statusIndex,dateIndex,actionIndex,numericIndexes,moneyIndexes,page:1,pageSize:10,topSummary,bottomSummary,progressRow};
       // Right-align amounts/counts and keep action controls at the far right.
       headers.forEach((h,i)=>{
         if(numericIndexes.includes(i)){
@@ -3077,6 +3135,12 @@
     const source=document.querySelector(`#${id}`);if(!source)return;
     const clone=source.cloneNode(true);clone.hidden=false;clone.style.display='';clone.dataset.inlineDrawerReady='';clone.removeAttribute('hidden');
     openModal(`<div class="modal-head"><div><h2>${esc(title||'จัดการข้อมูล')}</h2><div class="small muted" style="margin-top:4px">${esc(description||'กรอกข้อมูลให้ครบถ้วนก่อนบันทึก')}</div></div></div><div class="modal-body">${clone.outerHTML}</div>`,true);
+  }
+  function flashNovaTableProgress(wrapper){
+    if(!wrapper)return;
+    wrapper.classList.add('is-filtering');
+    clearTimeout(wrapper._novaProgressTimer);
+    wrapper._novaProgressTimer=setTimeout(()=>wrapper.classList.remove('is-filtering'),320);
   }
   function updateNovaTable(wrapper){
     const cfg=wrapper?._novaTable;if(!cfg)return;
@@ -3561,12 +3625,12 @@
   });
   document.addEventListener('input',e=>{if(e.target?.id==='nova-cart-coupon-code'){state.cartCouponCode=e.target.value;state.cartCouponPreview=null;return;}});
   document.addEventListener('input',e=>{
-    if(e.target.matches('.nova-table-search')){const wrap=e.target.closest('.nova-table-wrap');if(wrap){wrap._novaTable.page=1;updateNovaTable(wrap)}}
+    if(e.target.matches('.nova-table-search')){const wrap=e.target.closest('.nova-table-wrap');if(wrap){wrap._novaTable.page=1;flashNovaTableProgress(wrap);clearTimeout(wrap._novaSearchTimer);wrap._novaSearchTimer=setTimeout(()=>updateNovaTable(wrap),90)}}
   });
   document.addEventListener('change',e=>{
     const wrap=e.target.closest('.nova-table-wrap');if(!wrap)return;
-    if(e.target.matches('.nova-table-rows')){wrap._novaTable.pageSize=Number(e.target.value)||10;wrap._novaTable.page=1;updateNovaTable(wrap)}
-    else if(e.target.matches('.nova-table-status,.nova-date-from,.nova-date-to')){wrap._novaTable.page=1;updateNovaTable(wrap)}
+    if(e.target.matches('.nova-table-rows')){wrap._novaTable.pageSize=Number(e.target.value)||10;wrap._novaTable.page=1;flashNovaTableProgress(wrap);requestAnimationFrame(()=>updateNovaTable(wrap))}
+    else if(e.target.matches('.nova-table-status,.nova-date-from,.nova-date-to')){wrap._novaTable.page=1;flashNovaTableProgress(wrap);requestAnimationFrame(()=>updateNovaTable(wrap))}
     else if(e.target.matches('.nova-column-option input'))applyNovaColumnVisibility(wrap,Number(e.target.dataset.colIndex),e.target.checked);
   });
   document.addEventListener('click',e=>{
@@ -3594,7 +3658,7 @@
     
     const wrap=button.closest('.nova-table-wrap');if(!wrap)return;
     const cfg=wrap._novaTable;if(button.classList.contains('nova-page-prev'))cfg.page=Math.max(1,cfg.page-1);else if(button.classList.contains('nova-page-next'))cfg.page=Math.min(Math.ceil(cfg.rows.length/cfg.pageSize)||1,cfg.page+1);else cfg.page=Number(button.dataset.page)||1;
-    updateNovaTable(wrap);
+    flashNovaTableProgress(wrap);requestAnimationFrame(()=>updateNovaTable(wrap));
   });
   document.addEventListener('keydown',e=>{
     if(e.target?.matches?.('.nova-customer-chat-input')&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();const form=e.target.form;if(form&&form.isConnected)form.requestSubmit();return;}
@@ -3855,6 +3919,7 @@
       if(a==='chat-thread-confirm-hide'){
         const tid=String(b.dataset.threadId||'');await updateChatThreadPreferenceOptimistic(tid,'hidden',true);closeModal();toast('ลบห้องสนทนาออกจากรายการของคุณแล้ว');return;
       }
+      if(a==='chat-load-older'){await loadOlderChatMessages();return;}
       if(a==='chat-broadcast-back-edit'){if(state.chatBroadcastState?.sending)return;openChatBroadcastManager(true);return;}
       if(a==='chat-broadcast-confirm-send'){await executeChatBroadcast();return;}
       if(a==='chat-delete-message'){
