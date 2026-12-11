@@ -1287,10 +1287,14 @@ function deletePromotion(token,id){try{const ss=db_(),u=auth_(token);requireRole
 function saveCoupon(token, form){try{const ss=db_(),u=auth_(token);requireRole_(u,['admin']);const code=clean_(form.code,40).toUpperCase().replace(/\s/g,'');const type=String(form.discountType||'percent'),value=Number(form.discountValue),minimum=Number(form.minOrder)||0,limit=Number(form.usageLimit)||0;const start=form.startAt?new Date(form.startAt):null,end=form.endAt?new Date(form.endAt):null;if(!/^[A-Z0-9_-]{3,40}$/.test(code))throw new Error('รหัสคูปองต้องมี 3–40 ตัว ใช้ A-Z, 0-9, _ หรือ -');if(!['percent','fixed'].includes(type)||!isFinite(value)||value<=0||(type==='percent'&&value>100)||!isFinite(minimum)||minimum<0||!Number.isInteger(limit)||limit<0)throw new Error('ส่วนลด ยอดขั้นต่ำ หรือจำนวนจำกัดไม่ถูกต้อง');if((start&&!isFinite(start.getTime()))||(end&&!isFinite(end.getTime()))||(start&&end&&start>=end))throw new Error('ช่วงเวลาคูปองไม่ถูกต้อง');const old=records_(ss,'Coupons').find(c=>c.code===code&&c.coupon_id!==String(form.couponId||''));if(old)throw new Error('รหัสคูปองนี้มีอยู่แล้ว');const obj={code,discount_type:type,discount_value:value,min_order:minimum,start_at:start?start.toISOString():'',end_at:end?end.toISOString():'',usage_limit:limit,status:form.status==='inactive'?'inactive':'active',updated_at:now_()};const id=String(form.couponId||'');if(id)updateById_(ss,'Coupons','coupon_id',id,obj);else append_(ss,'Coupons',Object.assign({coupon_id:id_('CPN'),used_count:0,created_at:now_()},obj));logActivity_(ss,u.user_id,u.role,'SAVE_COUPON',{code});return ok_({});}catch(e){return fail_(e);}}
 function deleteCoupon(token,id){try{const ss=db_(),u=auth_(token);requireRole_(u,['admin']);deleteById_(ss,'Coupons','coupon_id',String(id));return ok_({});}catch(e){return fail_(e);}}
 function setReviewStatus(token, reviewId, status){try{const ss=db_(),u=auth_(token);requireRole_(u,['admin']);if(!['approved','hidden','rejected'].includes(status))throw new Error('สถานะรีวิวไม่ถูกต้อง');updateById_(ss,'Reviews','review_id',String(reviewId),{status});logActivity_(ss,u.user_id,u.role,'REVIEW_STATUS',{reviewId,status});return ok_({});}catch(e){return fail_(e);}}
+function cleanAnnouncementMessage_(value) {
+  const raw=String(value==null?'':value).replace(/\r\n?/g,'\n').replace(/[<>\u0000-\u0009\u000B\u000C\u000E-\u001F\u007F]/g,' ').trim().slice(0,2000);
+  return /^\s*[=+\-@]/.test(raw)?"'"+raw:raw;
+}
 function saveAnnouncement(token, form) {
   try {
     const ss=db_(),user=auth_(token);requireRole_(user,['admin']);
-    const title=clean_(form.title,120),message=clean_(form.message,2000),type=String(form.type||'info'),status=String(form.status||'draft');
+    const title=clean_(form.title,120),message=cleanAnnouncementMessage_(form.message),type=String(form.type||'info'),status=String(form.status||'draft');
     const start=form.startAt?new Date(form.startAt):null,end=form.endAt?new Date(form.endAt):null;
     if(!title)throw new Error('กรุณาระบุหัวข้อประกาศ');
     if(!message)throw new Error('กรุณาระบุข้อความประกาศ');
