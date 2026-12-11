@@ -71,12 +71,12 @@ The frontend JavaScript is deliberately kept in a separate Apps Script HTML file
 
 
 **Legacy data note:** If older CUSTOMER/VENDOR spreadsheets already contain `Orders`, `OrderItems`, `Payments`, `ReturnRequests` or `Reviews` tabs from the previous mirror design, version 1.5.0 leaves those tabs untouched to avoid deleting historical data. They are no longer authoritative or updated by the new flow. After taking a backup and confirming ADMIN contains the full transaction history, an administrator may archive those old tabs manually.
-## Settings and platform announcements (v1.5.1)
+## General and system settings (v1.5.2)
 
 - The admin sidebar now groups **ตั้งค่าทั่วไป**, **ตั้งค่าประกาศ**, and **ตั้งค่าระบบ** under **การตั้งค่า**.
 - General settings contains platform identity, language/timezone, commerce rules, support contact, and registration settings.
 - System settings contains the ADMIN, shared CUSTOMER, and per-shop VENDOR database connection cards.
-- Announcements are stored in the ADMIN `Announcements` sheet. Admins can create, edit, activate/deactivate, schedule, and delete notices; active notices in their display window appear on the storefront.
+- System settings keep three role-based database cards: ADMIN, shared CUSTOMER, and per-shop VENDOR.
 
 ## Announcement manager and role targeting (v1.5.2)
 
