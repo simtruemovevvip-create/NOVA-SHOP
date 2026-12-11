@@ -20,7 +20,7 @@ const FOLDER_ID = '';
 
 const APP_CONFIG = {
   NAME: 'NOVA SHOP',
-  APP_VERSION: '1.5.8',
+  APP_VERSION: '1.5.9',
   VERSION: '1.5.8', // Table detail links and password messaging polish.
   SESSION_HOURS: 24,
   MAX_IMAGE_BYTES: 3 * 1024 * 1024,
