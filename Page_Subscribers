@@ -5,3 +5,7 @@
     <p>กำลังโหลดผู้รับข่าวสารจาก Google Sheets…</p>
   </section>
 </template>
+
+<template id="nova-page--subscribers-shell">
+  <div class="nova-page-shell" data-page-shell="-subscribers"><div data-page-content></div></div>
+</template>
