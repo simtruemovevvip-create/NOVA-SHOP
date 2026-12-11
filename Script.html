@@ -1,18 +1,19 @@
 <script>
 (function () {
   'use strict';
-  // Use the canonical /exec URL passed by Code.gs, not the HtmlService iframe URL.
+  var role = String(window.NOVA_APP_ROLE || 'auto').trim().toLowerCase();
+  var workspaceRole = role === 'shop' || role === 'admin';
   var baseUrl = String(window.NOVA_WEB_APP_URL || window.location.href);
-  var runtimeUrl = new URL(baseUrl);
-  runtimeUrl.searchParams.set('asset', 'runtime');
-  runtimeUrl.searchParams.set('role', String(window.NOVA_APP_ROLE || 'auto'));
+  var assetUrl = new URL(baseUrl);
+  assetUrl.searchParams.set('asset', workspaceRole ? 'preauth' : 'runtime');
+  assetUrl.searchParams.set('role', role);
 
   var script = document.createElement('script');
-  script.src = runtimeUrl.toString();
+  script.src = assetUrl.toString();
   script.async = false;
   script.onerror = function () {
     var app = document.getElementById('app');
-    if (app) app.innerHTML = '<main class="role-access-shell"><section class="role-access-card"><h1>โหลดระบบไม่สำเร็จ</h1><p>ไม่สามารถโหลด JavaScript ของ NOVA SHOP ได้ กรุณารีเฟรชและตรวจสอบการ Deploy</p></section></main>';
+    if (app) app.innerHTML = '<main class="role-access-shell"><section class="role-access-card"><h1>โหลดระบบไม่สำเร็จ</h1><p>ไม่สามารถโหลด NOVA SHOP ได้ กรุณารีเฟรชและตรวจสอบการ Deploy</p></section></main>';
   };
   document.head.appendChild(script);
 })();
