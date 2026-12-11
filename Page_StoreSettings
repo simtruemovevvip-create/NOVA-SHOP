@@ -5,3 +5,7 @@
     <p>กำลังโหลดตั้งค่าระบบจาก Google Sheets…</p>
   </section>
 </template>
+
+<template id="nova-page--store-settings-shell">
+  <div class="nova-page-shell" data-page-shell="-store-settings"><div data-page-content></div></div>
+</template>
