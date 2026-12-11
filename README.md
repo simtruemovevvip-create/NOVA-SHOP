@@ -1,4 +1,11 @@
-# NOVA SHOP v1.5.9
+# NOVA SHOP v1.6.0
+
+## v1.6.0
+- User roles are read-only; manual customer/vendor role changes are disabled in the UI and backend.
+- Existing customers can apply to open a shop from Account. Their role remains `customer` while pending or rejected.
+- Approving a shop automatically changes its owner role to `vendor`; the seller workspace is available after approval. Vendor sign-ups also remain customers until approval.
+- Rejected customer applications can be edited and resubmitted without creating a duplicate shop record.
+
 
 ## v1.5.9
 - The User & Permissions directory now labels the first column **ชื่อ** and shows only the saved member name as a clickable text link.
