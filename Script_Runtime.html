@@ -314,6 +314,15 @@
     return result;
   }
   async function refreshPublic(){const r=await run('getAppData',state.token);state.data=r;state.user=r.user||null;return r}
+  async function loadVendorModuleData(id=state.vendorTab){
+    const r=await call('getVendorModuleData',state.token,id);
+    if(!r||!r.ok)throw new Error(r?.message||'ไม่สามารถโหลดข้อมูลหน้าร้านค้าได้');
+    const data=r.data||r;
+    state.account=data;
+    state.user=data.user||state.user;
+    if(Array.isArray(data.wishlist))state.wishlist=data.wishlist;
+    return data;
+  }
   async function refreshAccount(){if(!state.token){state.account=null;syncGlobalState();return null}const r=await run('getAccountData',state.token);state.account=r;state.user=r.user||state.user;state.wishlist=r.wishlist||state.wishlist;syncGlobalState();return r}
   async function refreshSidebarNotificationCounts(){
     if(!state.token||!['admin','vendor'].includes(String(state.user?.role||'')))return;
@@ -336,6 +345,62 @@
   }
   async function init(){
     try {
+      // Resume a private page before requesting any public storefront/catalogue data.
+      if((APP_ROLE==='auto'||APP_ROLE==='customer')&&state.token){
+        const saved=readWorkspaceRoute();
+        const savedRole=String(saved.role||'');
+        const savedView=String(saved.view||'');
+        const privateResumeNeeded=
+          (savedRole==='admin'&&['admin','account'].includes(savedView))||
+          (savedRole==='vendor'&&['vendor','account'].includes(savedView))||
+          (savedRole==='customer'&&savedView==='account');
+        if(privateResumeNeeded&&saved.userId){
+          const identity=window.NOVA_PREAUTH_IDENTITY||await call('getSessionIdentity',state.token);
+          if(identity&&identity.ok&&identity.user){
+            state.user=identity.user;
+            if(identity.mustChangePassword){
+              state.passwordChangeRequired=true;state.data=emptyAppData();state.view='auth';render();
+              requiredPasswordChangeModal();return;
+            }
+            const routeRestored=restoreWorkspaceRoute();
+            const role=String(state.user.role||'');
+            const canResume=routeRestored&&(
+              (role==='admin'&&['admin','account'].includes(state.view))||
+              (role==='vendor'&&['vendor','account'].includes(state.view))||
+              (role==='customer'&&state.view==='account')
+            );
+            if(canResume&&roleCanOpen(role)){
+              state.data=emptyAppData();state.account=null;state.adminData=null;
+              if(role==='admin'&&state.view==='admin'){
+                await loadAdminModule(state.adminTab||'dashboard',true);
+              }else{
+                render();
+                if(state.view==='account'){
+                  const account=await call('getAccountData',state.token);
+                  if(!account||!account.ok)throw new Error(account?.message||'โหลดข้อมูลบัญชีไม่สำเร็จ');
+                  state.account=account;state.user=account.user||state.user;
+                  state.wishlist=account.wishlist||state.wishlist;render();
+                }else if(role==='vendor'){
+                  await loadVendorModuleData(state.vendorTab||'overview');
+                  if(!roleCanOpen(state.user?.role)){showRoleAccessDenied(state.user?.role);return;}
+                  if(state.user?.role!=='vendor'){
+                    state.view='store';await refreshPublic();render();
+                  }else{
+                    render();
+                    if(state.vendorTab==='chats'){
+                      state.chatData=null;fetchChatWorkspace({paint:true,initial:true});
+                    }
+                  }
+                }
+              }
+              startSidebarNotificationPolling();
+              if(state.user?.role==='customer')startCustomerChatRealtime();
+              restoreWorkspaceViewport();
+              return;
+            }
+          }
+        }
+      }
       // Shop/Owner roles verify only the session first; they do not download the public catalogue.
       if(APP_ROLE==='shop'||APP_ROLE==='admin'){
         state.data=emptyAppData();
@@ -379,12 +444,14 @@
           }else{
             await loadAdminModule(state.adminTab||'dashboard',true);
           }
-        }else{
+        }else if(state.view==='account'){
           const account=await call('getAccountData',state.token);
-          if(!account||!account.ok)throw new Error(account?.message||'โหลดข้อมูลร้านค้าไม่สำเร็จ');
+          if(!account||!account.ok)throw new Error(account?.message||'โหลดข้อมูลบัญชีร้านค้าไม่สำเร็จ');
           state.account=account;state.user=account.user||state.user;
-          if(!roleCanOpen(state.user.role)){showRoleAccessDenied(state.user.role);return;}
-          state.wishlist=account.wishlist||[];
+          state.wishlist=account.wishlist||[];render();
+        }else{
+          await loadVendorModuleData(state.vendorTab||'overview');
+          if(!roleCanOpen(state.user?.role)){showRoleAccessDenied(state.user?.role);return;}
           render();
           if(state.user?.role==='vendor'&&state.vendorTab==='chats'){
             state.chatData=null;fetchChatWorkspace({paint:true,initial:true});
