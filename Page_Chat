@@ -5,3 +5,7 @@
     <p>กำลังโหลดแชตกับร้านค้าจาก Google Sheets…</p>
   </section>
 </template>
+
+<template id="nova-page--chat-shell">
+  <div class="nova-page-shell" data-page-shell="-chat"><div data-page-content></div></div>
+</template>
