@@ -1,4 +1,4 @@
-# NOVA SHOP v1.5.7
+# NOVA SHOP v1.5.8
 
 Google Apps Script multi-vendor marketplace.
 
