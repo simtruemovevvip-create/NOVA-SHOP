@@ -313,11 +313,19 @@
           state.adminTab='dashboard';state.vendorTab='overview';
           state.chatThreadId='';state.chatSupportMode=false;
         }
+        if(state.user.role==='admin'&&!['admin','account'].includes(state.view))state.view='admin';
+        if(state.user.role==='vendor'&&!['vendor','account'].includes(state.view))state.view='vendor';
         state.account=null;state.adminData=null;
         render();
 
         if(state.user.role==='admin'){
-          await loadAdminModule(state.adminTab||'dashboard',true);
+          if(state.view==='account'){
+            const account=await call('getAccountData',state.token);
+            if(!account||!account.ok)throw new Error(account?.message||'โหลดข้อมูลบัญชีเจ้าของระบบไม่สำเร็จ');
+            state.account=account;state.user=account.user||state.user;render();
+          }else{
+            await loadAdminModule(state.adminTab||'dashboard',true);
+          }
         }else{
           const account=await call('getAccountData',state.token);
           if(!account||!account.ok)throw new Error(account?.message||'โหลดข้อมูลร้านค้าไม่สำเร็จ');
