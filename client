@@ -613,7 +613,7 @@
             '<div class="nova-tenant-vendor-list">'+(vendorCards||'<div class="empty small">ยังไม่มีร้านค้าในระบบ</div>')+'</div>'+
           '</article>';
         const tenantStorageCards=
-          '<section class="nova-tenant-storage-section"><div class="nova-settings-section-heading"><div><h3>ฐานข้อมูลแยกตามประเภทผู้ใช้งาน</h3><p>แก้ไข ID เดิมจากช่องกรอกในแต่ละการ์ดได้โดยตรง</p></div></div>'+
+          '<section class="nova-tenant-storage-section"><div class="nova-settings-section-heading"><div><h3>ADMIN SHEET ID</h3><p>ช่องตั้งค่าทั้งหมดของเจ้าของระบบ (ADMIN), ลูกค้า (CUSTOMER) และฐานข้อมูลร้านค้าแยกรายร้าน</p></div></div>'+
             '<div class="nova-tenant-storage-grid">'+adminCard+customerCard+vendorCard+'</div>'+
             (c.tenantSyncError?'<div class="notice warning" style="margin-top:12px">พบปัญหาซิงก์ฐานข้อมูลแยก: '+esc(c.tenantSyncError)+' กรุณาตรวจสอบสิทธิ์แก้ไข Google Sheets ของ Apps Script</div>':'')+
           '</section>';
