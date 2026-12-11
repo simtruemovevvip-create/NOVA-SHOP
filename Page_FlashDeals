@@ -5,3 +5,7 @@
     <p>กำลังโหลดแฟลชดีลจาก Google Sheets…</p>
   </section>
 </template>
+
+<template id="nova-page--flash-deals-shell">
+  <div class="nova-page-shell" data-page-shell="-flash-deals"><div data-page-content></div></div>
+</template>
