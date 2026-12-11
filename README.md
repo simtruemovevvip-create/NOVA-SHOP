@@ -8,6 +8,10 @@
 - หากเปิด /exec โดยไม่ระบุ role จะใช้โหมด auto เพื่อรักษาการเข้าใช้งานเดิม และเลือก workspace จาก role จริงหลังเข้าสู่ระบบ โดยไม่บังคับเปลี่ยน URL
 - การเปลี่ยนหน้าและการบันทึกแบบ Optimistic UI เดิมยังทำงานใน SPA; ข้อมูลบัญชีและโมดูลจะโหลดตาม role/หน้าที่เปิด
 - ไฟล์ code, index และ client ที่ไม่มีนามสกุลใน root เป็น Legacy snapshots สำหรับอ้างอิง ไม่ใช่ไฟล์หลักที่ต้องนำเข้า Apps Script เมื่อใช้โครงสร้าง v1.8.0
+- v1.8.1 performance: Shop/Owner entry pages show login without loading the public catalogue; existing Shop/Owner sessions are checked through the lightweight `getSessionIdentity()` endpoint.
+- Login reuses the trusted user returned by `loginUser()`; it no longer reloads the full public catalogue after authentication. Owner Dashboard loads without the full Account page payload.
+- `getAdminModuleData()` reads module-specific sheets lazily, and repeated table reads within one request are memoized. User/session lookups use targeted column searches; row updates preserve all unmodified cells.
+- Browser console logs `[NOVA PERF]` RPC durations (function name and elapsed milliseconds only) to help identify remaining slow endpoints.
 
 ## v1.6.0
 - User roles are read-only; manual customer/vendor role changes are disabled in the UI and backend.
