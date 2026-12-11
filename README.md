@@ -47,7 +47,7 @@ Google Apps Script multi-vendor marketplace.
 ## Deploy — Google Apps Script
 
 1. เปิด Apps Script project เดิมที่ผูกกับ Google Sheets หลักของ NOVA SHOP
-2. เพิ่ม Script file ชื่อ Code.gs แล้ววางเนื้อหาจาก repository
+2. เปิด Script file Code.gs เดิมแล้วแทนที่เนื้อหาด้วยไฟล์ Code.gs จาก repository (ถ้ายังไม่มีจึงค่อยสร้างใหม่ ห้ามเก็บ Code.gs เก่าสองชุดที่มีฟังก์ชันซ้ำกัน)
 3. เพิ่ม HTML files ให้ตรงชื่อ: App_Customer, App_Shop, App_Owner, Style, Script และ Script_Runtime (Apps Script จะแสดงนามสกุล .html ให้อัตโนมัติ)
 4. คง Script Properties, Spreadsheet ID, Drive Folder ID และข้อมูลชีตเดิมไว้ ไม่ต้องสร้างฐานข้อมูลใหม่
 5. Deploy → Manage deployments → Edit → New version → Deploy
