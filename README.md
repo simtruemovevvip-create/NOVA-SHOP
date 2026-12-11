@@ -3,7 +3,7 @@
 ## v1.8.0 — แยกทางเข้าตามบทบาทผู้ใช้งาน
 - Code.gs route ผ่าน doGet(e) ตาม URL Parameter: ?role=customer, ?role=shop และ ?role=admin
 - App_Customer.html, App_Shop.html และ App_Owner.html เป็นหน้าเริ่มต้นแยกตามบทบาท โดยใช้ include('Style') และ include('Script') ร่วมกัน
-- Style.html เก็บ CSS กลาง ส่วน Script.html เป็นตัวโหลด runtime กลาง; Script_Runtime.html เก็บ JavaScript Marketplace เดิมและให้ doGet ส่งเป็น asset แยก
+- Style.html เก็บ CSS กลาง โดยหน้า Shop/Owner จะโหลด CSS หลังตรวจ Session หรือ Login ผ่านแล้ว ส่วน Script.html เลือกตัวโหลด Pre-Auth หรือ runtime ตามบทบาท; Script_PreAuth.html เป็น Login/Session bundle ขนาดเล็ก และ Script_Runtime.html เป็น SPA หลัก
 - ค่า role เลือกหน้า UI เท่านั้น ไม่ได้ให้สิทธิ์เข้าถึงข้อมูล: APIs ฝั่ง Code.gs ยังคงตรวจสอบ Session และ role ด้วยระบบเดิม
 - หากเปิด /exec โดยไม่ระบุ role จะใช้โหมด auto เพื่อรักษาการเข้าใช้งานเดิม และเลือก workspace จาก role จริงหลังเข้าสู่ระบบ โดยไม่บังคับเปลี่ยน URL
 - การเปลี่ยนหน้าและการบันทึกแบบ Optimistic UI เดิมยังทำงานใน SPA; ข้อมูลบัญชีและโมดูลจะโหลดตาม role/หน้าที่เปิด
