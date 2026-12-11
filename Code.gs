@@ -370,24 +370,84 @@ function getAppData(token) {
     const reviewRows=records_(ss,'Reviews').filter(x=>!x.status||String(x.status)==='approved');
     const allOrders=records_(ss,'Orders');
     const validOrders=allOrders.filter(o=>String(o.status||'')!=='cancelled');
-    const orderItems=records_(ss,'OrderItems');
     const validOrderIds=new Set(validOrders.map(o=>String(o.order_id)));
-    const soldByProduct={};
-    orderItems.forEach(item=>{if(validOrderIds.has(String(item.order_id))){const key=String(item.product_id||'');soldByProduct[key]=(soldByProduct[key]||0)+(Number(item.quantity)||0);}});
-    const productReviews={};
-    reviewRows.forEach(review=>{const key=String(review.product_id||'');if(!productReviews[key])productReviews[key]=[];productReviews[key].push(Number(review.rating)||0);});
-    products=products.map(product=>{const ratings=productReviews[String(product.productId)]||[];return Object.assign({},product,{soldCount:Number(soldByProduct[String(product.productId)]||0),reviewCount:ratings.length,ratingAverage:ratings.length?Number((ratings.reduce((sum,n)=>sum+n,0)/ratings.length).toFixed(1)):0});});
-    const sessionRows=records_(ss,'Sessions');
-    const preferenceRows=records_(ss,'AccountPreferences');
+    const soldByProduct=Object.create(null);
+    records_(ss,'OrderItems').forEach(item=>{
+      if(validOrderIds.has(String(item.order_id))){
+        const key=String(item.product_id||'');
+        soldByProduct[key]=(soldByProduct[key]||0)+(Number(item.quantity)||0);
+      }
+    });
+
+    // Aggregate product/shop metrics in single passes instead of re-filtering the
+    // full products, reviews, follows, orders and sessions arrays for every shop.
+    const productReviews=Object.create(null),productToShop=Object.create(null);
+    const shopStats=Object.create(null),preferenceByUser=Object.create(null);
+    const followShopCounts=Object.create(null),followingByUser=Object.create(null);
+    const latestSessionByUser=Object.create(null),followingShopKeys=new Set();
+
+    products.forEach(product=>{
+      const productId=String(product.productId||''),shopId=String(product.shopId||'');
+      productToShop[productId]=shopId;
+      if(!shopStats[shopId])shopStats[shopId]={productCount:0,reviewCount:0,ratingTotal:0,salesCount:0};
+      shopStats[shopId].productCount++;
+    });
+    reviewRows.forEach(review=>{
+      const productId=String(review.product_id||''),rating=Number(review.rating)||0;
+      if(!productReviews[productId])productReviews[productId]=[];
+      productReviews[productId].push(rating);
+      const shopId=productToShop[productId];
+      if(shopId){
+        if(!shopStats[shopId])shopStats[shopId]={productCount:0,reviewCount:0,ratingTotal:0,salesCount:0};
+        shopStats[shopId].reviewCount++;
+        shopStats[shopId].ratingTotal+=rating;
+      }
+    });
+    followRows.forEach(row=>{
+      const shopId=String(row.shop_id||''),userId=String(row.user_id||'');
+      followShopCounts[shopId]=(followShopCounts[shopId]||0)+1;
+      followingByUser[userId]=(followingByUser[userId]||0)+1;
+      if(user)followingShopKeys.add(userId+'::'+shopId);
+    });
+    validOrders.forEach(order=>{
+      const shopId=String(order.shop_id||'');
+      if(!shopStats[shopId])shopStats[shopId]={productCount:0,reviewCount:0,ratingTotal:0,salesCount:0};
+      shopStats[shopId].salesCount++;
+    });
+    records_(ss,'AccountPreferences').forEach(pref=>{
+      preferenceByUser[String(pref.user_id||'')]=pref;
+    });
+    records_(ss,'Sessions').forEach(session=>{
+      const userId=String(session.user_id||''),stamp=String(session.last_seen_at||session.created_at||'');
+      if(!userId)return;
+      if(!latestSessionByUser[userId]||stamp>latestSessionByUser[userId])latestSessionByUser[userId]=stamp;
+    });
+
+    products=products.map(product=>{
+      const ratings=productReviews[String(product.productId)]||[];
+      return Object.assign({},product,{
+        soldCount:Number(soldByProduct[String(product.productId)]||0),
+        reviewCount:ratings.length,
+        ratingAverage:ratings.length?Number((ratings.reduce((sum,n)=>sum+n,0)/ratings.length).toFixed(1)):0
+      });
+    });
     const publicShops=shops.map(shop=>{
-      const shopProducts=products.filter(product=>String(product.shopId)===String(shop.shop_id));
-      const shopProductIds=new Set(shopProducts.map(product=>String(product.productId)));
-      const shopReviews=reviewRows.filter(review=>shopProductIds.has(String(review.product_id)));
-      const ownerSessions=sessionRows.filter(session=>String(session.user_id)===String(shop.owner_user_id)).sort((a,b)=>String(b.last_seen_at||b.created_at||'').localeCompare(String(a.last_seen_at||a.created_at||'')));
-      const ownerPreference=preferenceRows.find(pref=>String(pref.user_id)===String(shop.owner_user_id))||{};
-      const ownerRatings=shopReviews.map(review=>Number(review.rating)||0);
-      const isFollowing=!!user&&followRows.some(row=>String(row.user_id)===String(user.user_id)&&String(row.shop_id)===String(shop.shop_id));
-      return Object.assign(publicShop_(shop),{productCount:shopProducts.length,followerCount:followRows.filter(row=>String(row.shop_id)===String(shop.shop_id)).length,followingCount:followRows.filter(row=>String(row.user_id)===String(shop.owner_user_id)).length,reviewCount:ownerRatings.length,averageRating:ownerRatings.length?Number((ownerRatings.reduce((sum,n)=>sum+n,0)/ownerRatings.length).toFixed(1)):0,chatAvailable:String(ownerPreference.chat_available)!=='false',lastLoginAt:ownerSessions[0]?.last_seen_at||ownerSessions[0]?.created_at||'',joinedAt:shop.created_at||'',salesCount:validOrders.filter(order=>String(order.shop_id)===String(shop.shop_id)).length,isFollowing});
+      const shopId=String(shop.shop_id||''),ownerId=String(shop.owner_user_id||'');
+      const stats=shopStats[shopId]||{productCount:0,reviewCount:0,ratingTotal:0,salesCount:0};
+      const ownerPreference=preferenceByUser[ownerId]||{};
+      const ratingAverage=stats.reviewCount?Number((stats.ratingTotal/stats.reviewCount).toFixed(1)):0;
+      return Object.assign(publicShop_(shop),{
+        productCount:stats.productCount,
+        followerCount:followShopCounts[shopId]||0,
+        followingCount:followingByUser[ownerId]||0,
+        reviewCount:stats.reviewCount,
+        averageRating:ratingAverage,
+        chatAvailable:String(ownerPreference.chat_available)!=='false',
+        lastLoginAt:latestSessionByUser[ownerId]||'',
+        joinedAt:shop.created_at||'',
+        salesCount:stats.salesCount,
+        isFollowing:!!user&&followingShopKeys.has(String(user.userId)+'::'+shopId)
+      });
     });
     const now=Date.now();
     const banners=records_(ss,'Banners').filter(b=>b.status==='active'&&(!b.start_at||new Date(b.start_at).getTime()<=now)&&(!b.end_at||new Date(b.end_at).getTime()>=now)).sort((a,b)=>Number(a.sort_order)-Number(b.sort_order)).map(b=>({title:b.title,subtitle:b.subtitle,imageUrl:b.image_url,targetUrl:b.target_url}));
