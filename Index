@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ee4d2d">
+  <title>NOVA SHOP v1.7.0 | Marketplace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <?!= include('Style'); ?>
+</head>
+<body>
+  <div id="app"><div class="loading"><div class="loading-card"><div class="spinner"></div>กำลังเชื่อมต่อฐานข้อมูล NOVA SHOP...</div></div></div>
+  <div id="modal-root"></div>
+  <div id="toast-root" aria-live="polite" aria-atomic="false"></div>
+  <div id="nova-sync-indicator" aria-live="polite"><i></i><span>กำลังบันทึกข้อมูล…</span></div>
+<div id="nova-page-templates" hidden>
+  <?!= include('Page_Dashboard'); ?>
+  <?!= include('Page_Products'); ?>
+  <?!= include('Page_Categories'); ?>
+  <?!= include('Page_Inventory'); ?>
+  <?!= include('Page_Orders'); ?>
+  <?!= include('Page_Payments'); ?>
+  <?!= include('Page_Shipping'); ?>
+  <?!= include('Page_Customers'); ?>
+  <?!= include('Page_Sellers'); ?>
+  <?!= include('Page_Chat'); ?>
+  <?!= include('Page_OfficialStore'); ?>
+  <?!= include('Page_OfficialProducts'); ?>
+  <?!= include('Page_OfficialOrders'); ?>
+  <?!= include('Page_OfficialChat'); ?>
+  <?!= include('Page_FlashDeals'); ?>
+  <?!= include('Page_Returns'); ?>
+  <?!= include('Page_Payouts'); ?>
+  <?!= include('Page_Promotions'); ?>
+  <?!= include('Page_Coupons'); ?>
+  <?!= include('Page_Reviews'); ?>
+  <?!= include('Page_Banners'); ?>
+  <?!= include('Page_Reports'); ?>
+  <?!= include('Page_GeneralSettings'); ?>
+  <?!= include('Page_Announcements'); ?>
+  <?!= include('Page_StoreSettings'); ?>
+  <?!= include('Page_Roles'); ?>
+  <?!= include('Page_Activity'); ?>
+  <?!= include('Page_Subscribers'); ?>
+  <?!= include('Page_DemoData'); ?>
+  <?!= include('Page_Backups'); ?>
+  <?!= include('Page_VendorOverview'); ?>
+  <?!= include('Page_VendorProducts'); ?>
+  <?!= include('Page_VendorOrders'); ?>
+  <?!= include('Page_VendorChat'); ?>
+  <?!= include('Page_VendorPayouts'); ?>
+  <?!= include('Page_VendorShop'); ?>
+  <?!= include('Page_PublicStore'); ?>
+  <?!= include('Page_Account'); ?>
+</div>
+<script defer src="<?= scriptUrl ?>"></script>
+<!-- NOVA SHOP v1.7.0 — Modular HTML and lazy workspace modules. -->
+</body>
+</html>
