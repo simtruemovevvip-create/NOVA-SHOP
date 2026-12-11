@@ -36,7 +36,7 @@ const TABLES = {
   Shops: ['shop_id','owner_user_id','shop_name','slug','description','logo_url','cover_url','commission_rate','balance','status','is_official','is_demo','created_at','updated_at'],
   ShopFollows: ['follow_id','user_id','shop_id','status','created_at','updated_at'],
   Categories: ['category_id','name','slug','parent_id','status','sort_order','created_at'],
-  Products: ['product_id','shop_id','category_id','category_name','name','slug','description','price','compare_at_price','stock','sku','image_url','gallery_json','status','featured','is_demo','created_at','updated_at'],
+  Products: ['product_id','shop_id','category_id','category_name','name','slug','description','price','compare_at_price','stock','sku','image_url','video_url','gallery_json','status','featured','is_demo','created_at','updated_at'],
   CartItems: ['cart_item_id','user_id','product_id','quantity','updated_at'],
   Orders: ['order_id','checkout_group_id','customer_id','shop_id','subtotal','shipping_fee','discount_amount','total_amount','commission_amount','vendor_net_amount','shipping_name','shipping_phone','shipping_address','payment_method','payment_status','status','tracking_number','note','balance_credited','created_at','updated_at'],
   OrderItems: ['order_item_id','order_id','product_id','product_name','product_image','unit_price','quantity','line_total','created_at'],
@@ -938,7 +938,8 @@ function saveProduct(token, form) {
     let sku=clean_(form.sku,80).toUpperCase() || (old&&String(old.sku||'').trim().toUpperCase()) || generateProductSku_(ss);
     const duplicateSku=records_(ss,'Products').find(item=>String(item.sku||'').trim().toUpperCase()===sku&&item.product_id!==(old?old.product_id:''));
     if(duplicateSku)throw new Error('รหัส SKU นี้ถูกใช้งานแล้ว กรุณาใช้รหัสอื่น');
-    const now=now_(), values={shop_id:old?old.shop_id:shop.shop_id,category_id:cat.category_id,category_name:cat.name,name,slug:slug_(name)+'-'+(id||id_('PRD')).slice(-5),description:clean_(form.description,3000),price,compare_at_price:Math.max(0,Number(form.compareAtPrice)||0),stock,sku,image_url:clean_(form.imageUrl,1000),gallery_json:'[]',status,featured:old?old.featured:false,is_demo:old?old.is_demo:false,updated_at:now};
+    const videoUrl=clean_(form.videoUrl,1200);if(videoUrl&&!/^https:\/\/\S+$/i.test(videoUrl))throw new Error('ลิงก์วิดีโอต้องเป็น HTTPS URL ที่ถูกต้อง');
+    const now=now_(), values={shop_id:old?old.shop_id:shop.shop_id,category_id:cat.category_id,category_name:cat.name,name,slug:slug_(name)+'-'+(id||id_('PRD')).slice(-5),description:clean_(form.description,3000),price,compare_at_price:Math.max(0,Number(form.compareAtPrice)||0),stock,sku,image_url:clean_(form.imageUrl,1000),video_url:videoUrl,gallery_json:'[]',status,featured:old?old.featured:false,is_demo:old?old.is_demo:false,updated_at:now};
     if(old){
       updateById_(ss,'Products','product_id',id,values);
       const delta=stock-Number(old.stock||0);
@@ -3215,7 +3216,7 @@ function productImageGallery_(p){
   gallery.forEach(add);
   return images;
 }
-function publicProductBasic_(p){const images=productImageGallery_(p);return {productId:p.product_id,shopId:p.shop_id,categoryId:p.category_id,categoryName:p.category_name,name:p.name,description:p.description,price:Number(p.price)||0,compareAtPrice:Number(p.compare_at_price)||0,stock:Number(p.stock)||0,sku:p.sku,imageUrl:images[0]||'',imageGallery:images,status:p.status,featured:p.featured===true||String(p.featured)==='true',createdAt:p.created_at,updatedAt:p.updated_at||p.created_at};}
+function publicProductBasic_(p){const images=productImageGallery_(p);return {productId:p.product_id,shopId:p.shop_id,categoryId:p.category_id,categoryName:p.category_name,name:p.name,description:p.description,price:Number(p.price)||0,compareAtPrice:Number(p.compare_at_price)||0,stock:Number(p.stock)||0,sku:p.sku,imageUrl:images[0]||'',imageGallery:images,videoUrl:String(p.video_url||''),status:p.status,featured:p.featured===true||String(p.featured)==='true',createdAt:p.created_at,updatedAt:p.updated_at||p.created_at};}
 function cleanupCheckedOutCartItems_(master,cartDb,userId){
   try{
     const orders=records_(master,'Orders').filter(order=>String(order.customer_id)===String(userId));
