@@ -2435,7 +2435,7 @@
       previousMessages.forEach(message=>mergedMessages.set(String(message.messageId),message));
       serverMessages.forEach(message=>mergedMessages.set(String(message.messageId),message));
       data.selectedMessages=Array.from(mergedMessages.values()).sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||'')));
-      if(previousMessages.length)data.hasMoreMessages=!!(data.hasMoreMessages||previousChatData.hasMoreMessages);
+      if(previousMessages.length)data.hasMoreMessages=!!previousChatData.hasMoreMessages;
       const serverMessageIds=new Set(serverMessages.map(m=>String(m.messageId)));
       state.chatPendingEcho=(state.chatPendingEcho||[]).filter(m=>Date.now()-new Date(m.createdAt).getTime()<30000&&!serverMessageIds.has(String(m.messageId)));
       const pendingForThread=state.chatPendingEcho.filter(m=>String(m.threadId)===String(state.chatThreadId));
