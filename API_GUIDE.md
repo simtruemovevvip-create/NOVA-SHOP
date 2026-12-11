@@ -2,7 +2,7 @@
 
 คู่มือนี้อธิบายการเชื่อมต่อระบบภายนอกกับ NOVA SHOP ผ่าน Google Apps Script Web App และการแยกฐานข้อมูลสำหรับเจ้าของระบบ ลูกค้า และร้านค้า
 
-## 1. โครงสร้างฐานข้อมูลแยกตามบทบาท (v1.5.3)
+## 1. โครงสร้างฐานข้อมูลแยกตามบทบาท (v1.5.4)
 
 NOVA SHOP ใช้ฐานข้อมูล 3 ประเภท:
 
@@ -227,7 +227,7 @@ function sendEventToNovaShop() {
 
 ไฟล์ JavaScript ฝั่ง Browser อยู่ใน Apps Script HTML file ชื่อ `client` แยกจาก `index` และ Backend จะส่งเป็น `ContentService.MimeType.JAVASCRIPT` ผ่าน `/exec?asset=client`. ต้องคัดลอกไฟล์ `client` ไปใส่ใน Apps Script ด้วย ห้ามเอา JavaScript ทั้งก้อนไปวางกลับใน `index` เพราะจะทำให้ HTML payload กลับมามีขนาดใหญ่และอาจเกิดปัญหาจากตัวโหลด HtmlService ของ Google อีกครั้ง
 
-## 1.1 ประกาศแพลตฟอร์ม (v1.5.3)
+## 1.1 ประกาศแพลตฟอร์ม (v1.5.4)
 
 ระบบสร้างแท็บ `Announcements` ในฐานข้อมูล ADMIN โดยอัตโนมัติเมื่อเปิดระบบหลังอัปเดต `code.gs` มีคอลัมน์ `announcement_id`, `title`, `message`, `type`, `display_mode`, `image_url`, `target_url`, `audience`, `page_target`, `sort_order`, `start_at`, `end_at`, `status`, `created_at`, `updated_at`
 
@@ -240,4 +240,4 @@ function sendEventToNovaShop() {
 - CUSTOMER: `all`, `home`, `account`, `orders`.
 - VENDOR: `all`, `overview`, `products`, `orders`, `chats`, `payouts`, `shop`, `account`.
 
-ระบบเพิ่มคอลัมน์ `page_target` เข้าใน `Announcements` โดยไม่ลบแถวประกาศเดิม เมื่อเปิดระบบด้วย Backend v1.5.3.
+ระบบเพิ่มคอลัมน์ `page_target` เข้าใน `Announcements` โดยไม่ลบแถวประกาศเดิม เมื่อเปิดระบบด้วย Backend v1.5.4.
