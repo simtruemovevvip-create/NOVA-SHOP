@@ -5,3 +5,7 @@
     <p>กำลังโหลดคูปองจาก Google Sheets…</p>
   </section>
 </template>
+
+<template id="nova-page--coupons-shell">
+  <div class="nova-page-shell" data-page-shell="-coupons"><div data-page-content></div></div>
+</template>
