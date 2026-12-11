@@ -571,25 +571,31 @@
               '<label class="nova-settings-field"><span><b>ADMIN SHEET ID</b><small>ฐานข้อมูลหลักของ NOVA SHOP</small></span><input class="field" name="idsheetA" required value="'+esc(c.idsheetA||'')+'" placeholder="Google Spreadsheet ID หรือ URL"></label>'+
               '<label class="nova-settings-field"><span><b>FOLDER ID</b><small>โฟลเดอร์หลักของเจ้าของระบบ</small></span><input class="field" name="FOLDER_ID" required value="'+esc(c.folderId||'')+'" placeholder="Google Drive Folder ID หรือ URL"></label>'+
               '<label class="nova-settings-field"><span><b>WEB APP URL</b><small>URL ที่ใช้เรียก NOVA SHOP Web App</small></span><input class="field" name="WEB_APP_URL" value="'+esc(c.webAppUrl||'')+'" placeholder="https://script.google.com/macros/s/.../exec"></label>'+
-              '<div class="nova-tenant-actions nova-tenant-save-actions"><button class="btn primary" type="submit">บันทึก ADMIN</button>'+(adminConnection.profileId?'<button class="btn sm" type="button" data-action="test-connection-profile" data-profile-id="'+esc(adminConnection.profileId)+'">ทดสอบการเชื่อมต่อ</button>':'')+'</div>'+
             '</form>'+
-            '<div class="nova-tenant-api-summary"><div class="nova-tenant-meta"><span>ADMIN API ID</span><b>'+(adminApi.configured?'เชื่อมต่อแล้ว ····'+esc(adminApi.last4||''):'ยังไม่ได้สร้าง')+'</b></div>'+
-              '<div class="nova-tenant-actions"><button type="button" class="btn sm" data-action="generate-api-slot" data-slot="A">'+(adminApi.configured?'สร้าง API ID ใหม่':'สร้าง API ID')+'</button><button type="button" class="btn sm" data-action="test-api-slot" data-slot="A" '+(adminApi.configured?'':'disabled')+'>ทดสอบ API</button></div></div>'+
+            '<div class="nova-tenant-api-summary"><div class="nova-tenant-meta"><span>ADMIN API ID</span><b>'+(adminApi.configured?'เชื่อมต่อแล้ว ····'+esc(adminApi.last4||''):'ยังไม่ได้สร้าง')+'</b></div></div>'+
+            '<div class="nova-tenant-action-bar">'+
+              '<button class="btn primary" type="submit" form="connection-settings-form">บันทึก</button>'+
+              '<button type="button" class="btn" data-action="generate-api-slot" data-slot="A">'+(adminApi.configured?'สร้าง API ID ใหม่':'สร้าง API ID')+'</button>'+
+              (adminConnection.profileId?'<button type="button" class="btn" data-action="test-connection-profile" data-profile-id="'+esc(adminConnection.profileId)+'">ทดสอบการเชื่อมต่อ</button>':'<button type="button" class="btn" disabled>ทดสอบการเชื่อมต่อ</button>')+
+            '</div>'+
             adminPasswordCard+'</article>';
         const customerConnected=!!customerStorage.configured;
         const customerCard=
           '<article class="nova-tenant-role-card nova-customer-tenant-card">'+
             '<div class="nova-tenant-role-title"><span class="nova-connection-icon">♧</span><div><b>ลูกค้า (CUSTOMER)</b><small>แก้ไขข้อมูลเชื่อมต่อ CUSTOMER ชุดเดิมได้โดยตรง</small></div></div>'+
-            '<div class="nova-tenant-store-card">'+
+            '<div class="nova-customer-storage-content">'+
               '<div class="nova-tenant-store-head"><div><b>ฐานข้อมูล CUSTOMER</b><small>'+(customerConnected?'เชื่อมต่อแล้ว':'ยังไม่ได้เชื่อมต่อ')+'</small></div><span class="nova-api-state '+(customerConnected?'is-ready':'')+'">'+(customerConnected?'เชื่อมต่อแล้ว':'ยังไม่มีฐานข้อมูล')+'</span></div>'+
               '<div class="nova-tenant-storage-editor" data-tenant-connection-editor data-tenant-type="customer" data-tenant-id="CUSTOMER">'+
                 '<label class="nova-settings-field"><span><b>CUSTOMER SHEET ID</b><small>ใส่ ID ใหม่เพื่อแทนที่ฐานข้อมูลเดิม หรือเว้นว่างเพื่อใช้ค่าเดิม</small></span><input class="field" name="sheetId" value="'+esc(customerStorage.spreadsheetId||'')+'" placeholder="Google Spreadsheet ID หรือ URL"></label>'+
                 '<label class="nova-settings-field"><span><b>FOLDER ID</b><small>โฟลเดอร์เก็บรูปภาพและไฟล์ของลูกค้า</small></span><input class="field" name="folderId" value="'+esc(customerStorage.folderId||'')+'" placeholder="Google Drive Folder ID หรือ URL"></label>'+
                 '<label class="nova-settings-field"><span><b>WEB APP URL</b><small>URL สำหรับการเชื่อมต่อของ CUSTOMER</small></span><input class="field" name="webAppUrl" value="'+esc(customerStorage.webAppUrl||'')+'" placeholder="https://script.google.com/macros/s/.../exec"></label>'+
-                '<div class="nova-tenant-actions nova-tenant-save-actions"><button type="button" class="btn primary" data-action="save-tenant-connection-settings" data-tenant-type="customer" data-tenant-id="CUSTOMER">บันทึก CUSTOMER</button>'+(customerStorage.profileId?'<button type="button" class="btn sm" data-action="test-connection-profile" data-profile-id="'+esc(customerStorage.profileId)+'">ทดสอบการเชื่อมต่อ</button>':'')+'</div>'+
+                '<div class="nova-tenant-action-bar">'+
+                  '<button type="button" class="btn primary" data-action="save-tenant-connection-settings" data-tenant-type="customer" data-tenant-id="CUSTOMER">บันทึก</button>'+
+                  '<button type="button" class="btn" data-action="rotate-tenant-api-key" data-tenant-type="customer" data-tenant-id="CUSTOMER" '+(customerConnected?'':'disabled')+'>สร้าง API ID ใหม่</button>'+
+                  (customerStorage.profileId?'<button type="button" class="btn" data-action="test-connection-profile" data-profile-id="'+esc(customerStorage.profileId)+'">ทดสอบการเชื่อมต่อ</button>':'<button type="button" class="btn" disabled>ทดสอบการเชื่อมต่อ</button>')+
+                '</div>'+
               '</div>'+
               '<div class="nova-tenant-meta"><span>CUSTOMER API ID</span><b>'+(customerStorage.apiConfigured?'เชื่อมต่อแล้ว ····'+esc(customerStorage.last4||''):'ยังไม่มี API ID')+'</b></div>'+
-              '<div class="nova-tenant-actions"><button type="button" class="btn sm" data-action="rotate-tenant-api-key" data-tenant-type="customer" data-tenant-id="CUSTOMER" '+(customerConnected?'':'disabled')+'>สร้าง API ID ใหม่</button><button type="button" class="btn sm" data-action="test-tenant-storage" data-tenant-type="customer" data-tenant-id="CUSTOMER" '+(customerConnected?'':'disabled')+'>ทดสอบ SHEET</button></div>'+
             '</div>'+
           '</article>';
         const vendorCards=(d.shops||[]).map(shop=>{
@@ -601,10 +607,13 @@
               '<label class="nova-settings-field"><span><b>VENDOR SHEET ID</b><small>ใส่ ID ใหม่เพื่อแทนที่ฐานข้อมูลเดิม หรือเว้นว่างเพื่อสร้างใหม่</small></span><input class="field" name="sheetId" value="'+esc(saved.spreadsheetId||'')+'" placeholder="Google Spreadsheet ID หรือ URL"></label>'+
               '<label class="nova-settings-field"><span><b>FOLDER ID</b><small>โฟลเดอร์เก็บไฟล์ของร้านค้านี้</small></span><input class="field" name="folderId" value="'+esc(saved.folderId||'')+'" placeholder="Google Drive Folder ID หรือ URL"></label>'+
               '<label class="nova-settings-field"><span><b>WEB APP URL</b><small>URL สำหรับการเชื่อมต่อของร้านค้านี้</small></span><input class="field" name="webAppUrl" value="'+esc(saved.webAppUrl||'')+'" placeholder="https://script.google.com/macros/s/.../exec"></label>'+
-              '<div class="nova-tenant-actions nova-tenant-save-actions"><button type="button" class="btn primary sm" data-action="save-tenant-connection-settings" data-tenant-type="vendor" data-tenant-id="'+esc(shop.shopId)+'">บันทึก</button>'+(saved.profileId?'<button type="button" class="btn sm" data-action="test-connection-profile" data-profile-id="'+esc(saved.profileId)+'">ทดสอบการเชื่อมต่อ</button>':'')+'</div>'+
+              '<div class="nova-tenant-action-bar">'+
+                '<button type="button" class="btn primary" data-action="save-tenant-connection-settings" data-tenant-type="vendor" data-tenant-id="'+esc(shop.shopId)+'">บันทึก</button>'+
+                '<button type="button" class="btn" data-action="rotate-tenant-api-key" data-tenant-type="vendor" data-tenant-id="'+esc(shop.shopId)+'" '+(connected?'':'disabled')+'>สร้าง API ID ใหม่</button>'+
+                (saved.profileId?'<button type="button" class="btn" data-action="test-connection-profile" data-profile-id="'+esc(saved.profileId)+'">ทดสอบการเชื่อมต่อ</button>':'<button type="button" class="btn" disabled>ทดสอบการเชื่อมต่อ</button>')+
+              '</div>'+
             '</div>'+
             '<div class="nova-tenant-meta"><span>VENDOR API ID</span><b>'+(saved.apiConfigured?'เชื่อมต่อแล้ว ····'+esc(saved.last4||''):'ยังไม่มี API ID')+'</b></div>'+
-            '<div class="nova-tenant-actions"><button type="button" class="btn sm" data-action="rotate-tenant-api-key" data-tenant-type="vendor" data-tenant-id="'+esc(shop.shopId)+'" '+(connected?'':'disabled')+'>สร้าง API ID ใหม่</button><button type="button" class="btn sm" data-action="test-tenant-storage" data-tenant-type="vendor" data-tenant-id="'+esc(shop.shopId)+'" '+(connected?'':'disabled')+'>ทดสอบ SHEET</button></div>'+
           '</article>';
         }).join('');
         const vendorCard=
