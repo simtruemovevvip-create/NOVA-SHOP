@@ -5,3 +5,7 @@
     <p>กำลังโหลดลูกค้าจาก Google Sheets…</p>
   </section>
 </template>
+
+<template id="nova-page--customers-shell">
+  <div class="nova-page-shell" data-page-shell="-customers"><div data-page-content></div></div>
+</template>
