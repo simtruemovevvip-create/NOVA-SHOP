@@ -539,15 +539,19 @@ function authorizePasswordResetMail() {
 function getAccountData(token) {
   try {
     const ss = db_(), user = auth_(token);
-    // Safety migration: if an older customer account already owns an approved shop, promote it.
-    if(user.role==='customer'){
-      const approvedShop=records_(ss,'Shops').find(shop=>String(shop.owner_user_id)===String(user.user_id)&&!chatBool_(shop.is_official)&&String(shop.status)==='approved');
-      if(approvedShop){
-        updateById_(ss,'Users','user_id',user.user_id,{role:'vendor',updated_at:now_()});
-        user.role='vendor';
-        ensureVendorSupportThread_(ss,user,approvedShop);
-        logActivity_(ss,user.user_id,'vendor','SHOP_ROLE_AUTO_PROMOTED',{shopId:approvedShop.shop_id});
-      }
+    // Safety migration: legacy seller accounts with pending/rejected shops revert to customer;
+    // a customer with an already approved shop is promoted automatically.
+    const ownedShop=records_(ss,'Shops').find(shop=>String(shop.owner_user_id)===String(user.user_id)&&!chatBool_(shop.is_official))||null;
+    if(user.role==='vendor'&&(!ownedShop||['pending','rejected'].includes(String(ownedShop.status)))){
+      updateById_(ss,'Users','user_id',user.user_id,{role:'customer',updated_at:now_()});
+      user.role='customer';
+      logActivity_(ss,user.user_id,'customer','SHOP_ROLE_AUTO_REVERTED',{shopId:ownedShop?ownedShop.shop_id:''});
+    }
+    if(user.role==='customer'&&ownedShop&&String(ownedShop.status)==='approved'){
+      updateById_(ss,'Users','user_id',user.user_id,{role:'vendor',updated_at:now_()});
+      user.role='vendor';
+      ensureVendorSupportThread_(ss,user,ownedShop);
+      logActivity_(ss,user.user_id,'vendor','SHOP_ROLE_AUTO_PROMOTED',{shopId:ownedShop.shop_id});
     }
     const prefs = getAccountPreferences_(ss,user);
     const data = {user:publicUser_(user),orders:[],cart:[],wishlist:[],preferences:publicAccountPreferences_(prefs,user),sessions:accountSessions_(ss,user,token,user.role==='admin'),twoFactorEnabled:String(user.two_factor_enabled||'false')==='true'};
