@@ -3071,6 +3071,20 @@ body[data-theme="dark"] .nova-shop-more-item:hover{background:#172554}
 @media(max-width:1100px){.nova-shop-header{grid-template-columns:1fr}.nova-shop-identity-panel{min-height:160px}.nova-shop-product-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:760px){.nova-shop-category-nav{top:58px;padding:0 8px}.nova-shop-tab{padding:12px 9px 9px}.nova-shop-product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.nova-shop-product-info{padding:8px}.nova-shop-section>header h2{font-size:15px}.nova-shop-metrics{gap:7px}.nova-shop-metric{padding:8px}.nova-shop-identity-panel{padding:13px;grid-template-columns:52px minmax(0,1fr)}.nova-shop-identity-logo{width:50px;height:50px}.nova-shop-identity-copy h1{font-size:17px}}
 
+
+/* Remove separators between member detail card sections. */
+.member-profile-card-heading,.member-profile-tinted-heading{border-bottom:0!important}
+.member-profile-status-row,.member-info-row,.member-security-action{border:0!important;border-bottom:0!important}
+.member-info-row{padding:8px 0}
+.member-password-protected{font-size:10px;color:#64748b;font-weight:500}
+.member-default-password{display:inline-block;padding:3px 7px;border-radius:6px;background:#eff6ff;color:#1d4ed8;font-size:11px;font-weight:800}
+.table-text-link{border:0;background:transparent;color:var(--text);padding:0;text-align:left;font:inherit;font-weight:650;cursor:pointer}
+.table-text-link:hover{color:#2563eb;text-decoration:underline}
+body[data-theme="dark"] .member-default-password{background:#172554;color:#bfdbfe}
+body.nova-password-required .drawer-backdrop{pointer-events:none!important;opacity:.82}
+body.nova-password-required .form-drawer-actions .drawer-cancel-btn{display:none!important}
+body.nova-password-required .form-drawer{max-width:520px}
+
 </style>
 </head>
 <body>
