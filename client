@@ -354,7 +354,7 @@
   function shopProductCard(p){
     const oldPrice=Number(p.compareAtPrice||0),price=Number(p.price||0);
     const discount=oldPrice>price&&oldPrice>0?Math.round((1-price/oldPrice)*100):0;
-    const image=p.imageUrl?'<img src="'+esc(p.imageUrl)+'" alt="'+esc(p.name||'สินค้า')+'" loading="lazy" onerror="this.style.display=\\'none\\'">':'<span class="nova-shop-product-placeholder">📦</span>';
+    const image=p.imageUrl?'<img src="'+esc(p.imageUrl)+'" alt="'+esc(p.name||'สินค้า')+'" loading="lazy" onerror="this.remove()">':'<span class="nova-shop-product-placeholder">📦</span>';
     const shippingFree=Number(state.data?.settings?.shipping_flat||0)<=0;
     const ribbons=(p.flashDeal?'<span>⚡ แคมเปญ</span>':'')+(shippingFree?'<span>ส่งฟรี</span>':'');
     const rating=Number(p.ratingAverage||0),ratingText=rating>0?'★ '+rating.toFixed(1):'★ ยังไม่มีรีวิว';
@@ -393,7 +393,7 @@
     ];
     const isCustomer=state.user?.role==='customer',canFollow=['customer','vendor'].includes(String(state.user?.role||''));
     const followed=!!shop.isFollowing;
-    const shopLogo=shop.logoUrl?'<img src="'+esc(shop.logoUrl)+'" alt="โลโก้ร้านค้า" onerror="this.style.display=\\'none\\'">':'<span>🏪</span>';
+    const shopLogo=shop.logoUrl?'<img src="'+esc(shop.logoUrl)+'" alt="โลโก้ร้านค้า" onerror="this.remove()">':'<span>🏪</span>';
     const categoryTabs=['ทั้งหมด'].concat(categories.slice(0,5)).map(cat=>'<button type="button" class="nova-shop-tab '+(current===cat?'active':'')+'" data-action="shop-category" data-category="'+esc(cat)+'">'+esc(cat)+'</button>').join('');
     const moreTabs=categories.slice(5).map(cat=>'<button type="button" class="nova-shop-more-item" data-action="shop-category" data-category="'+esc(cat)+'">'+esc(cat)+'</button>').join('');
     return '<main class="wrap nova-shop-storefront"><div class="nova-shop-back-row"><button type="button" class="btn sm" data-action="shop-back">← กลับ</button></div>'+
