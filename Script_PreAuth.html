@@ -1,0 +1,140 @@
+(() => {
+  'use strict';
+  const role=String(window.NOVA_APP_ROLE||'').trim().toLowerCase();
+  const app=document.getElementById('app');
+  let mode='login',busy=false,twoFactorRequired=false,resetIdentifier='',notice='',noticeType='info';
+
+  const h=value=>String(value==null?'':value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const setNotice=(message,type='info')=>{notice=String(message||'');noticeType=type;};
+  const tokenGet=()=>{try{return sessionStorage.getItem('nova_token')||'';}catch(e){return '';}};
+  const tokenSet=value=>{try{sessionStorage.setItem('nova_token',String(value||''));}catch(e){}window.NOVA_PREAUTH_TOKEN=String(value||'');};
+  const tokenRemove=()=>{try{sessionStorage.removeItem('nova_token');}catch(e){}window.NOVA_PREAUTH_TOKEN='';};
+
+  function callServer(method,args,onSuccess){
+    if(typeof google==='undefined'||!google.script||!google.script.run){
+      setNotice('ไม่พบการเชื่อมต่อ Google Apps Script กรุณาเปิด URL Web App ที่ลงท้ายด้วย /exec','error');render();return;
+    }
+    busy=true;render();
+    const runner=google.script.run
+      .withSuccessHandler(result=>{busy=false;onSuccess(result||{});})
+      .withFailureHandler(error=>{busy=false;setNotice(error&&error.message?error.message:String(error||'เกิดข้อผิดพลาด'));render();});
+    try{runner[method].apply(runner,args||[]);}
+    catch(error){busy=false;setNotice(error&&error.message?error.message:String(error));render();}
+  }
+
+  function loadRuntime(identity){
+    if(window.NOVA_RUNTIME_LOADING)return;
+    window.NOVA_RUNTIME_LOADING=true;
+    if(identity)window.NOVA_PREAUTH_IDENTITY=identity;
+    const url=new URL(String(window.NOVA_WEB_APP_URL||window.location.href));
+    url.searchParams.set('asset','runtime');
+    url.searchParams.set('role',role);
+    const script=document.createElement('script');
+    script.src=url.toString();
+    script.async=false;
+    script.onerror=()=>{window.NOVA_RUNTIME_LOADING=false;setNotice('โหลดระบบหลักไม่สำเร็จ กรุณารีเฟรชหน้านี้','error');render();};
+    document.head.appendChild(script);
+  }
+
+  function loginMarkup(){
+    return '<form id="nova-preauth-form" class="nova-preauth-form">'+
+      '<label>ชื่อผู้ใช้หรืออีเมล<input name="identifier" autocomplete="username" required placeholder="กรอกชื่อผู้ใช้หรืออีเมล"></label>'+
+      '<label>รหัสผ่าน<input name="password" type="password" autocomplete="current-password" required placeholder="กรอกรหัสผ่าน"></label>'+
+      (twoFactorRequired?'<label>รหัสยืนยัน 2FA<input name="twoFactorCode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required placeholder="รหัส 6 หลัก"></label>':'')+
+      '<div class="nova-preauth-actions"><button type="submit" '+(busy?'disabled':'')+'>'+(busy?'กำลังตรวจสอบ...':'เข้าสู่ระบบ')+'</button></div>'+
+      '<button class="nova-preauth-link" type="button" data-mode="forgot">ลืมรหัสผ่าน?</button>'+
+    '</form>';
+  }
+  function forgotMarkup(){
+    return '<form id="nova-preauth-forgot" class="nova-preauth-form">'+
+      '<label>ชื่อผู้ใช้หรืออีเมล<input name="identifier" required autocomplete="username" placeholder="กรอกอีเมลหรือชื่อผู้ใช้" value="'+h(resetIdentifier)+'"></label>'+
+      '<div class="nova-preauth-actions"><button type="submit" '+(busy?'disabled':'')+'>'+(busy?'กำลังส่ง...':'ส่งรหัสยืนยัน')+'</button></div>'+
+      '<button type="button" class="nova-preauth-link" data-mode="login">กลับไปเข้าสู่ระบบ</button></form>';
+  }
+  function resetMarkup(){
+    return '<form id="nova-preauth-reset" class="nova-preauth-form">'+
+      '<label>ชื่อผู้ใช้หรืออีเมล<input value="'+h(resetIdentifier)+'" readonly></label>'+
+      '<label>รหัสยืนยัน 6 หลัก<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="000000"></label>'+
+      '<label>รหัสผ่านใหม่<input name="newPassword" type="password" minlength="8" required autocomplete="new-password" placeholder="อย่างน้อย 8 ตัวอักษร"></label>'+
+      '<div class="nova-preauth-actions"><button type="submit" '+(busy?'disabled':'')+'>'+(busy?'กำลังเปลี่ยนรหัสผ่าน...':'ยืนยันรหัสและเปลี่ยนรหัสผ่าน')+'</button></div>'+
+      '<button type="button" class="nova-preauth-link" data-mode="login">กลับไปเข้าสู่ระบบ</button></form>';
+  }
+  function render(){
+    if(!app)return;
+    const title=role==='admin'?'เจ้าของระบบ':'ศูนย์จัดการร้านค้า';
+    const form=mode==='forgot'?forgotMarkup():mode==='reset'?resetMarkup():loginMarkup();
+    app.innerHTML='<main class="nova-preauth-wrap"><section class="nova-preauth-card">'+
+      '<div class="nova-preauth-brand">NOVA<span>SHOP</span></div>'+
+      '<div class="nova-preauth-eyebrow">'+(role==='admin'?'OWNER CONSOLE':'SHOP CENTER')+'</div>'+
+      '<h1>เข้าสู่ระบบ'+title+'</h1><p>กรุณาใช้บัญชีที่ได้รับอนุญาตให้เข้าถึงพื้นที่นี้</p>'+
+      (notice?'<div class="nova-preauth-notice '+h(noticeType)+'" role="status"></div>':'')+
+      form+'</section></main>';
+    const message=app.querySelector('.nova-preauth-notice');if(message)message.textContent=notice;
+    app.querySelector('#nova-preauth-form')?.addEventListener('submit',event=>{
+      event.preventDefault();if(busy)return;
+      const formData=new FormData(event.currentTarget);
+      const payload={
+        identifier:String(formData.get('identifier')||''),
+        password:String(formData.get('password')||''),
+        userAgent:navigator.userAgent||''
+      };
+      if(twoFactorRequired)payload.twoFactorCode=String(formData.get('twoFactorCode')||'');
+      callServer('loginUser',[payload],result=>{
+        if(!result.ok){setNotice(result.message||'เข้าสู่ระบบไม่สำเร็จ','error');render();return;}
+        if(result.requiresTwoFactor){
+          twoFactorRequired=true;setNotice(result.message||'กรุณากรอกรหัสยืนยัน 2FA','info');render();return;
+        }
+        twoFactorRequired=false;tokenSet(result.token);
+        setNotice('เข้าสู่ระบบสำเร็จ กำลังเปิดพื้นที่ทำงาน...','success');
+        loadRuntime({ok:true,user:result.user,mustChangePassword:!!result.mustChangePassword});
+      });
+    });
+    app.querySelectorAll('[data-mode]').forEach(button=>button.addEventListener('click',()=>{
+      mode=button.dataset.mode||'login';setNotice('');render();
+    }));
+    app.querySelector('#nova-preauth-forgot')?.addEventListener('submit',event=>{
+      event.preventDefault();if(busy)return;
+      const formData=new FormData(event.currentTarget);resetIdentifier=String(formData.get('identifier')||'').trim();
+      callServer('requestPasswordReset',[resetIdentifier],result=>{
+        if(!result.ok){setNotice(result.message||'ส่งรหัสไม่สำเร็จ','error');render();return;}
+        mode='reset';setNotice(result.message||'ส่งรหัสยืนยันแล้ว กรุณาตรวจสอบอีเมล','success');render();
+      });
+    });
+    app.querySelector('#nova-preauth-reset')?.addEventListener('submit',event=>{
+      event.preventDefault();if(busy)return;
+      const formData=new FormData(event.currentTarget);
+      callServer('resetPasswordWithCode',[resetIdentifier,String(formData.get('code')||''),String(formData.get('newPassword')||'')],result=>{
+        if(!result.ok){setNotice(result.message||'เปลี่ยนรหัสผ่านไม่สำเร็จ','error');render();return;}
+        mode='login';twoFactorRequired=false;
+        setNotice(result.message||'เปลี่ยนรหัสผ่านแล้ว กรุณาเข้าสู่ระบบ','success');render();
+        const input=app.querySelector('[name="identifier"]');if(input)input.value=resetIdentifier;
+      });
+    });
+  }
+
+  function start(){
+    const token=tokenGet();
+    if(!token){render();return;}
+    callServer('getSessionIdentity',[token],identity=>{
+      if(identity.ok){
+        window.NOVA_PREAUTH_TOKEN=token;
+        loadRuntime(identity);
+      }else{
+        tokenRemove();setNotice(identity.message||'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่','info');render();
+      }
+    });
+  }
+
+  const style=document.createElement('style');
+  style.textContent=[
+    '.nova-preauth-wrap{min-height:100vh;display:grid;place-items:center;padding:24px;background:#f4f6fa;font-family:Inter,"Noto Sans Thai",Tahoma,Arial,sans-serif;color:#202638}',
+    '.nova-preauth-card{width:min(440px,100%);background:#fff;border:1px solid #e6e9f0;border-radius:18px;padding:30px;box-shadow:0 12px 36px rgba(24,35,60,.08)}',
+    '.nova-preauth-brand{font-size:23px;font-weight:900;letter-spacing:-1px}.nova-preauth-brand span{color:#ee4d2d}',
+    '.nova-preauth-eyebrow{margin-top:22px;font-size:10px;font-weight:800;letter-spacing:2px;color:#777}.nova-preauth-card h1{font-size:22px;margin:7px 0}.nova-preauth-card p{font-size:12px;color:#737b8c;line-height:1.7;margin:0 0 20px}',
+    '.nova-preauth-form{display:grid;gap:14px}.nova-preauth-form label{display:grid;gap:7px;font-size:12px;font-weight:700}.nova-preauth-form input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #dfe3eb;border-radius:9px;font:inherit;font-weight:400;outline:none}.nova-preauth-form input:focus{border-color:#8b84e8;box-shadow:0 0 0 3px #8b84e822}',
+    '.nova-preauth-actions button{width:100%;border:0;border-radius:9px;background:#ee4d2d;color:#fff;padding:13px;font-weight:800;cursor:pointer}.nova-preauth-actions button:disabled{opacity:.6;cursor:wait}.nova-preauth-link{border:0;background:transparent;color:#6359bd;padding:4px;font-size:12px;justify-self:center;cursor:pointer}',
+    '.nova-preauth-notice{margin:0 0 14px;padding:10px 12px;border-radius:9px;font-size:12px;line-height:1.6;background:#eff6ff;color:#24558a}.nova-preauth-notice.error{background:#fff1f1;color:#a12e2e}.nova-preauth-notice.success{background:#edf9f2;color:#237348}'
+  ].join('');
+  document.head.appendChild(style);
+  start();
+})();
