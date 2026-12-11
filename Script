@@ -212,7 +212,7 @@
   async function refreshPublic(){const r=await run('getAppData',state.token);state.data=r;state.user=r.user||null;return r}
   async function refreshAccount(forceFull=false){
     if(!state.token){state.account=null;state.accountFullLoaded=false;syncGlobalState();return null;}
-    const full=!!forceFull||state.user?.role!=='customer'||state.view==='account'||state.cartOpen||state.accountFullLoaded;
+    const full=!!forceFull||state.user?.role!=='customer'||state.view==='account'||state.cartOpen||state.customerChatOpen;
     const r=await run(full?'getAccountData':'getAccountSummary',state.token);
     state.account=r;state.accountFullLoaded=full;state.user=r.user||state.user;state.wishlist=r.wishlist||state.wishlist;
     syncGlobalState();return r;
@@ -2482,7 +2482,7 @@
     state.customerChatDraft='';state.customerChatAttachment=null;state.customerChatAttachedOrder='';
     state.customerChatSignature='';state.customerChatFilter='all';state.customerChatSearch='';
     state.customerChatShowThreadList=true;clearWorkspaceRoute();
-    state.token=token;state.adminCache={};state.adminRequests={};state.vendorCache={};state.vendorRequests={};
+    state.token=token;state.account=null;state.accountFullLoaded=false;state.accountRequest=null;state.adminCache={};state.adminRequests={};state.vendorCache={};state.vendorRequests={};
     state.adminData=null;state.vendorData=null;state.chatData=null;state.chatThreadId='';state.chatThreadMenuId='';
     state.chatOptimisticThreadPrefs={};state.chatFilter='all';state.chatPartyFilter='all';state.chatSupportMode=false;
     state.chatSearch='';state.chatNoteDraft=null;state.chatMarkedThreads={};state.chatPendingEcho=[];state.chatLastSignature='';
