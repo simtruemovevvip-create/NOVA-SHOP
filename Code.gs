@@ -18,6 +18,15 @@ const SHEET_ID = '';
 const WEB_APP_URL = '';
 const FOLDER_ID = '';
 
+// In-memory row cache reused inside one Apps Script request to avoid repeated full-sheet reads.
+var NOVA_REQUEST_RECORD_CACHE = Object.create(null);
+function resetRequestRecordCache_() {
+  NOVA_REQUEST_RECORD_CACHE = Object.create(null);
+}
+function invalidateRequestRecordCache_(ss, table) {
+  delete NOVA_REQUEST_RECORD_CACHE[String(ss.getId()) + '::' + String(table)];
+}
+
 const APP_CONFIG = {
   NAME: 'NOVA SHOP',
   APP_VERSION: '1.8.0',
@@ -325,7 +334,23 @@ function connectExistingStorage(spreadsheetId, driveFolderId) {
   return 'เชื่อมต่อฐานข้อมูลและโฟลเดอร์รูปภาพเรียบร้อย';
 }
 
+/**
+ * Lightweight session verification for Shop/Owner shells.
+ * Does not load the public catalogue, orders, products or account history.
+ */
+function getSessionIdentity(token) {
+  resetRequestRecordCache_();
+  try {
+    const ss = db_();
+    const user = auth_(token);
+    return ok_({user:publicUser_(user)});
+  } catch (err) {
+    return fail_(err);
+  }
+}
+
 function getAppData(token) {
+  resetRequestRecordCache_();
   try {
     const ss = db_();
     const settings = settingsObject_(ss);
@@ -461,13 +486,15 @@ function registerUser(form) {
 }
 
 function loginUser(form) {
+  resetRequestRecordCache_();
   try {
     const ss = db_();
     const identifier = clean_(form && (form.identifier || form.username || form.email),160).toLowerCase();
     const password = String((form && form.password) || '');
     if (!identifier || !password) throw new Error('กรุณากรอกชื่อผู้ใช้หรืออีเมล และรหัสผ่าน');
-    // Access role is read only from the trusted Users sheet; never trust a role sent by the login form.
-    const user = records_(ss,'Users').find(u => String(u.username || '').toLowerCase() === identifier || String(u.email || '').toLowerCase() === identifier);
+
+    // Search only the username/email columns instead of loading every Users row.
+    const user = findUserForLogin_(ss, identifier);
     if (!user || user.status !== 'active' || passwordHash_(password,user.salt) !== user.password_hash) {
       throw new Error('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง หรือบัญชีถูกระงับ');
     }
@@ -485,12 +512,12 @@ function loginUser(form) {
 }
 
 function logoutUser(token) {
+  resetRequestRecordCache_();
   try {
     const ss = db_();
     const hash = tokenHash_(token);
-    const sessions = records_(ss,'Sessions');
-    const row = sessions.find(s => s.token_hash === hash && s.status === 'active');
-    if (row) updateById_(ss,'Sessions','session_id',row.session_id,{status:'revoked',last_seen_at:now_()});
+    const row = findBy_(ss,'Sessions','token_hash',hash);
+    if (row && row.status === 'active') updateById_(ss,'Sessions','session_id',row.session_id,{status:'revoked',last_seen_at:now_()});
     return ok_({});
   } catch(err) { return fail_(err); }
 }
@@ -567,6 +594,7 @@ function authorizePasswordResetMail() {
 }
 
 function getAccountData(token) {
+  resetRequestRecordCache_();
   try {
     const ss = db_(), user = auth_(token);
     // Safety migration: legacy seller accounts with pending/rejected shops revert to customer;
@@ -1300,58 +1328,114 @@ function ensureOfficialStore_(ss) {
 }
 
 function getAdminModuleData(token, module) {
+  resetRequestRecordCache_();
   try {
-    const ss=db_(), user=auth_(token); requireRole_(user,['admin']);
+    const ss=db_(), user=auth_(token);
+    requireRole_(user,['admin']);
     const mod=String(module||'dashboard');
-    const users=records_(ss,'Users').sort(descDate_), shops=records_(ss,'Shops').sort(descDate_), products=records_(ss,'Products').sort(descDate_);
-    const orders=records_(ss,'Orders').sort(descDate_), items=records_(ss,'OrderItems'), payments=records_(ss,'Payments');
-    const official=shops.find(s=>String(s.is_official)==='true')||null;
-    const mapOrders=arr=>arr.map(o=>publicOrder_(o,ss,items,shops,payments));
-    const mapProducts=arr=>arr.slice().sort(descDate_).map(p=>Object.assign(publicProductBasic_(p),{shopName:(shops.find(s=>s.shop_id===p.shop_id)||{}).shop_name||''}));
+
+    // Load only the tables used by the currently selected module.
+    const cache={};
+    const table=name=>{
+      if(!Object.prototype.hasOwnProperty.call(cache,name))cache[name]=records_(ss,name);
+      return cache[name];
+    };
+    const users=()=>table('Users');
+    const shops=()=>table('Shops');
+    const products=()=>table('Products');
+    const orders=()=>table('Orders');
+    const items=()=>table('OrderItems');
+    const payments=()=>table('Payments');
+    const officialShop=()=>shops().find(s=>String(s.is_official)==='true')||null;
+    const mapOrders=arr=>arr.map(o=>publicOrder_(o,ss,items(),shops(),payments()));
+    const mapProducts=arr=>arr.slice().sort(descDate_).map(p=>Object.assign(
+      publicProductBasic_(p),
+      {shopName:(shops().find(s=>s.shop_id===p.shop_id)||{}).shop_name||''}
+    ));
     const data={module:mod};
+
     switch(mod){
       case 'dashboard': {
+        const orderRows=orders(), productRows=products(), shopRows=shops();
         const stats=adminStats_(ss);
-        const paid=orders.filter(o=>o.payment_status==='paid'&&o.status!=='cancelled').reduce((s,o)=>s+(Number(o.total_amount)||0),0);
-        data.stats=Object.assign({},stats,{paidSales:paid,returns:records_(ss,'ReturnRequests').filter(r=>['requested','approved','received'].includes(r.status)).length,pendingPayouts:records_(ss,'Payouts').filter(p=>p.status==='pending').length,lowStock:products.filter(p=>Number(p.stock)<=5&&p.status==='active').length});
-        data.recentOrders=mapOrders(orders.slice(0,12)); data.pendingShops=shops.filter(s=>s.status==='pending').map(adminShop_);
-        data.lowStock=mapProducts(products.filter(p=>Number(p.stock)<=5&&p.status==='active').slice(0,15));
-        data.recentActivity=records_(ss,'ActivityLogs').sort(descDate_).slice(0,12); break;
+        const paid=orderRows.filter(o=>o.payment_status==='paid'&&o.status!=='cancelled')
+          .reduce((sum,o)=>sum+(Number(o.total_amount)||0),0);
+        data.stats=Object.assign({},stats,{
+          paidSales:paid,
+          returns:table('ReturnRequests').filter(r=>['requested','approved','received'].includes(r.status)).length,
+          pendingPayouts:table('Payouts').filter(p=>p.status==='pending').length,
+          lowStock:productRows.filter(p=>Number(p.stock)<=5&&p.status==='active').length
+        });
+        data.recentOrders=mapOrders(orderRows.slice().sort(descDate_).slice(0,12));
+        data.pendingShops=shopRows.filter(s=>s.status==='pending').map(adminShop_);
+        data.lowStock=mapProducts(productRows.filter(p=>Number(p.stock)<=5&&p.status==='active').slice(0,15));
+        data.recentActivity=table('ActivityLogs').slice().sort(descDate_).slice(0,12);
+        break;
       }
-      case 'products': data.products=mapProducts(products);data.shops=shops.map(adminShop_);data.categories=records_(ss,'Categories');break;
-      case 'categories': data.categories=records_(ss,'Categories').sort((a,b)=>Number(a.sort_order)-Number(b.sort_order));data.productCounts=products.reduce((o,p)=>(o[p.category_id]=(o[p.category_id]||0)+1,o),{});break;
+      case 'products':
+        data.products=mapProducts(products());
+        data.shops=shops().map(adminShop_);
+        data.categories=table('Categories');
+        break;
+      case 'categories':
+        data.categories=table('Categories').slice().sort((a,b)=>Number(a.sort_order)-Number(b.sort_order));
+        data.productCounts=products().reduce((out,p)=>(out[p.category_id]=(out[p.category_id]||0)+1,out),{});
+        break;
       case 'inventory': {
-        data.products=mapProducts(products);
-        const productById={};products.forEach(p=>{productById[String(p.product_id)] = p;});
-        data.logs=records_(ss,'InventoryLogs').sort(descDate_).slice(0,250).map(log=>{
-          const p=productById[String(log.product_id)]||{};
-          const product=publicProductBasic_(p);
+        const productRows=products(), shopRows=shops(), byProduct={};
+        data.products=mapProducts(productRows);
+        productRows.forEach(p=>{byProduct[String(p.product_id)]=p;});
+        data.logs=table('InventoryLogs').slice().sort(descDate_).slice(0,250).map(log=>{
+          const p=byProduct[String(log.product_id)]||{}, product=publicProductBasic_(p);
           return Object.assign({},log,{
-            productName:p.name||'สินค้า',
-            sku:p.sku||'',
-            shopName:(shops.find(sh=>sh.shop_id===log.shop_id)||{}).shop_name||'',
-            imageUrl:product.imageUrl||'',
-            imageGallery:product.imageGallery||[]
+            productName:p.name||'สินค้า',sku:p.sku||'',
+            shopName:(shopRows.find(sh=>sh.shop_id===log.shop_id)||{}).shop_name||'',
+            imageUrl:product.imageUrl||'',imageGallery:product.imageGallery||[]
           });
         });
         break;
       }
-      case 'orders': data.orders=mapOrders(orders);break;
-      case 'payments': data.payments=payments.slice().sort(descDate_).map(p=>{const o=orders.find(x=>x.order_id===p.order_id)||{};return {payment_id:p.payment_id,order_id:p.order_id,orderId:p.order_id,method:p.method,amount:Number(p.amount)||0,status:p.status,hasProof:!!p.proof_url,created_at:p.created_at,updated_at:p.updated_at,customerName:o.shipping_name||'',customerPhone:o.shipping_phone||'',shopName:(shops.find(s=>s.shop_id===o.shop_id)||{}).shop_name||'',orderStatus:o.status||''};});break;
-      case 'shipping': data.orders=mapOrders(orders.filter(o=>!['completed','cancelled'].includes(o.status)));break;
-      case 'customers': data.users=users.filter(u=>u.role==='customer').sort(descDate_).map(publicUser_);data.orderCounts=orders.reduce((o,x)=>(o[x.customer_id]=(o[x.customer_id]||0)+1,o),{});break;
-      case 'sellers': data.shops=shops.filter(s=>String(s.is_official)!=='true').sort(descDate_).map(adminShop_);data.users=users.filter(u=>u.role==='vendor').map(publicUser_);data.productCounts=products.reduce((o,p)=>(o[p.shop_id]=(o[p.shop_id]||0)+1,o),{});break;
-      case 'chats':
-      case 'official-chats': {
-        // Chat messages are served only by getChatWorkspaceData(), which validates
-        // initiator, shop ownership, participant IDs and sender roles per thread.
-        data.scope=mod==='official-chats'?'official':'all';
-        data.threads=[];data.selectedMessages=[];data.shops=shops.map(adminShop_);
+      case 'orders':
+        data.orders=mapOrders(orders().slice().sort(descDate_));
+        break;
+      case 'payments': {
+        const orderRows=orders(), shopRows=shops();
+        data.payments=payments().slice().sort(descDate_).map(p=>{
+          const o=orderRows.find(x=>x.order_id===p.order_id)||{};
+          return {
+            payment_id:p.payment_id,order_id:p.order_id,orderId:p.order_id,
+            method:p.method,amount:Number(p.amount)||0,status:p.status,
+            hasProof:!!p.proof_url,created_at:p.created_at,updated_at:p.updated_at,
+            customerName:o.shipping_name||'',customerPhone:o.shipping_phone||'',
+            shopName:(shopRows.find(s=>s.shop_id===o.shop_id)||{}).shop_name||'',
+            orderStatus:o.status||''
+          };
+        });
         break;
       }
+      case 'shipping':
+        data.orders=mapOrders(orders().filter(o=>!['completed','cancelled'].includes(o.status)));
+        break;
+      case 'customers':
+        data.users=users().filter(u=>u.role==='customer').sort(descDate_).map(publicUser_);
+        data.orderCounts=orders().reduce((out,x)=>(out[x.customer_id]=(out[x.customer_id]||0)+1,out),{});
+        break;
+      case 'sellers': {
+        const shopRows=shops(), productRows=products();
+        data.shops=shopRows.filter(s=>String(s.is_official)!=='true').sort(descDate_).map(adminShop_);
+        data.users=users().filter(u=>u.role==='vendor').map(publicUser_);
+        data.productCounts=productRows.reduce((out,p)=>(out[p.shop_id]=(out[p.shop_id]||0)+1,out),{});
+        break;
+      }
+      case 'chats':
+      case 'official-chats':
+        data.scope=mod==='official-chats'?'official':'all';
+        data.threads=[];data.selectedMessages=[];data.shops=shops().map(adminShop_);
+        break;
       case 'official-store': {
-        const officialProducts=official?products.filter(p=>p.shop_id===official.shop_id):[];
-        const officialOrders=official?orders.filter(o=>o.shop_id===official.shop_id):[];
+        const official=officialShop(), productRows=products(), orderRows=orders();
+        const officialProducts=official?productRows.filter(p=>p.shop_id===official.shop_id):[];
+        const officialOrders=official?orderRows.filter(o=>o.shop_id===official.shop_id):[];
         const nonCancelled=officialOrders.filter(o=>o.status!=='cancelled');
         const paidOrders=nonCancelled.filter(o=>o.payment_status==='paid');
         data.shop=official?adminShop_(official):null;
@@ -1367,28 +1451,104 @@ function getAdminModuleData(token, module) {
         };
         break;
       }
-      case 'official-products': data.products=official?mapProducts(products.filter(p=>p.shop_id===official.shop_id)):[];data.shop=official?adminShop_(official):null;data.categories=records_(ss,'Categories');break;
-      case 'official-orders': data.orders=official?mapOrders(orders.filter(o=>o.shop_id===official.shop_id)):[];break;
-      case 'flash-deals': data.deals=records_(ss,'FlashDeals').sort(descDate_);data.products=mapProducts(products.filter(p=>p.status!=='deleted'));break;
-      case 'returns': data.returns=records_(ss,'ReturnRequests').sort(descDate_).map(r=>{const o=orders.find(x=>x.order_id===r.order_id)||{};return Object.assign({},r,{orderId:r.order_id,customerName:o.shipping_name||'',shopName:(shops.find(s=>s.shop_id===r.shop_id)||{}).shop_name||''});});break;
-      case 'payouts': data.payouts=records_(ss,'Payouts').sort(descDate_).map(p=>Object.assign({},p,{shopName:(shops.find(s=>s.shop_id===p.shop_id)||{}).shop_name||''}));break;
-      case 'promotions': data.promotions=records_(ss,'Promotions').sort(descDate_);break;
-      case 'coupons': data.coupons=records_(ss,'Coupons').sort(descDate_);break;
-      case 'reviews': data.reviews=records_(ss,'Reviews').sort(descDate_).map(r=>{const p=products.find(x=>x.product_id===r.product_id)||{};const u=users.find(x=>x.user_id===r.customer_id)||{};return Object.assign({},r,{productName:p.name||'',customerName:u.name||''});});break;
-      case 'banners': data.banners=records_(ss,'Banners').sort((a,b)=>Number(a.sort_order)-Number(b.sort_order));break;
-      case 'announcements': data.announcements=records_(ss,'Announcements').sort((a,b)=>Number(a.sort_order)-Number(b.sort_order)||descDate_(a,b));break;
-      case 'general-settings': data.settings=settingsObject_(ss);break;
-      case 'reports': data.reports=buildReports_(ss);break;
-      case 'store-settings': data.settings=settingsObject_(ss);data.shop=official?adminShop_(official):null;data.shops=shops.filter(s=>String(s.is_official)!=='true').map(adminShop_);data.connectionSettings=connectionSettingsObject_(ss);break;
-      case 'roles': data.users=users.slice().sort(descDate_).map(x=>Object.assign(publicUser_(x),{createdAt:x.created_at||'',updatedAt:x.updated_at||''}));break;
-      case 'activity': data.logs=records_(ss,'ActivityLogs').sort(descDate_).slice(0,500).map(x=>Object.assign({},x,{userName:(users.find(u=>u.user_id===x.user_id)||{}).name||'บัญชีที่ไม่พบ'}));break;
-      case 'subscribers': data.subscribers=records_(ss,'Subscribers').sort(descDate_);break;
-      case 'demo-data': data.products=products.filter(p=>String(p.is_demo)==='true').map(p=>Object.assign(publicProductBasic_(p),{shopName:(shops.find(s=>s.shop_id===p.shop_id)||{}).shop_name||''}));data.counts={products:data.products.length,shops:shops.filter(s=>String(s.is_demo)==='true').length};break;
-      case 'backups': data.backups=records_(ss,'Backups').sort(descDate_);break;
-      default: throw new Error('ไม่พบโมดูลผู้ดูแลระบบ');
+      case 'official-products': {
+        const official=officialShop();
+        data.products=official?mapProducts(products().filter(p=>p.shop_id===official.shop_id)):[];
+        data.shop=official?adminShop_(official):null;
+        data.categories=table('Categories');
+        break;
+      }
+      case 'official-orders': {
+        const official=officialShop();
+        data.orders=official?mapOrders(orders().filter(o=>o.shop_id===official.shop_id)):[];
+        break;
+      }
+      case 'flash-deals':
+        data.deals=table('FlashDeals').slice().sort(descDate_);
+        data.products=mapProducts(products().filter(p=>p.status!=='deleted'));
+        break;
+      case 'returns': {
+        const orderRows=orders(), shopRows=shops();
+        data.returns=table('ReturnRequests').slice().sort(descDate_).map(r=>{
+          const o=orderRows.find(x=>x.order_id===r.order_id)||{};
+          return Object.assign({},r,{
+            orderId:r.order_id,customerName:o.shipping_name||'',
+            shopName:(shopRows.find(s=>s.shop_id===r.shop_id)||{}).shop_name||''
+          });
+        });
+        break;
+      }
+      case 'payouts':
+        data.payouts=table('Payouts').slice().sort(descDate_).map(p=>Object.assign(
+          {},p,{shopName:(shops().find(s=>s.shop_id===p.shop_id)||{}).shop_name||''}
+        ));
+        break;
+      case 'promotions':
+        data.promotions=table('Promotions').slice().sort(descDate_);
+        break;
+      case 'coupons':
+        data.coupons=table('Coupons').slice().sort(descDate_);
+        break;
+      case 'reviews':
+        data.reviews=table('Reviews').slice().sort(descDate_).map(r=>{
+          const p=products().find(x=>x.product_id===r.product_id)||{};
+          const u=users().find(x=>x.user_id===r.customer_id)||{};
+          return Object.assign({},r,{productName:p.name||'',customerName:u.name||''});
+        });
+        break;
+      case 'banners':
+        data.banners=table('Banners').slice().sort((a,b)=>Number(a.sort_order)-Number(b.sort_order));
+        break;
+      case 'announcements':
+        data.announcements=table('Announcements').slice().sort(
+          (a,b)=>Number(a.sort_order)-Number(b.sort_order)||descDate_(a,b)
+        );
+        break;
+      case 'general-settings':
+        data.settings=settingsObject_(ss);
+        break;
+      case 'reports':
+        data.reports=buildReports_(ss);
+        break;
+      case 'store-settings': {
+        const official=officialShop();
+        data.settings=settingsObject_(ss);
+        data.shop=official?adminShop_(official):null;
+        data.shops=shops().filter(s=>String(s.is_official)!=='true').map(adminShop_);
+        data.connectionSettings=connectionSettingsObject_(ss);
+        break;
+      }
+      case 'roles':
+        data.users=users().slice().sort(descDate_).map(x=>Object.assign(
+          publicUser_(x),{createdAt:x.created_at||'',updatedAt:x.updated_at||''}
+        ));
+        break;
+      case 'activity':
+        data.logs=table('ActivityLogs').slice().sort(descDate_).slice(0,500).map(x=>Object.assign(
+          {},x,{userName:(users().find(u=>u.user_id===x.user_id)||{}).name||'บัญชีที่ไม่พบ'}
+        ));
+        break;
+      case 'subscribers':
+        data.subscribers=table('Subscribers').slice().sort(descDate_);
+        break;
+      case 'demo-data': {
+        const productRows=products(), shopRows=shops();
+        data.products=productRows.filter(p=>String(p.is_demo)==='true').map(p=>Object.assign(
+          publicProductBasic_(p),{shopName:(shopRows.find(s=>s.shop_id===p.shop_id)||{}).shop_name||''}
+        ));
+        data.counts={products:data.products.length,shops:shopRows.filter(s=>String(s.is_demo)==='true').length};
+        break;
+      }
+      case 'backups':
+        data.backups=table('Backups').slice().sort(descDate_);
+        break;
+      default:
+        throw new Error('ไม่พบโมดูลผู้ดูแลระบบ');
     }
     return ok_({data});
-  } catch(err) { return fail_(err); }
+  } catch(err) {
+    return fail_(err);
+  }
 }
 
 function buildReports_(ss) {
@@ -3257,52 +3417,108 @@ function seedDefaults_(ss) {
   DEFAULT_CATEGORIES.forEach((name,i)=>{if(!cats.some(c=>c.name===name))append_(ss,'Categories',{category_id:id_('CAT'),name,slug:slug_(name),parent_id:'',status:'active',sort_order:i+1,created_at:now_()});});
 }
 function records_(ss, table) {
-  const sh=ss.getSheetByName(table);if(!sh||sh.getLastRow()<2)return [];
-  const values=sh.getDataRange().getValues(),headers=values[0].map(String);
-  return values.slice(1).filter(row=>row.some(v=>v!==''&&v!==null)).map(row=>{
-    const o={};headers.forEach((h,i)=>{const value=row[i] instanceof Date?row[i].toISOString():row[i];o[h]=isPhoneColumn_(h)?normalizePhone_(value):value;});return o;
+  const cacheKey=String(ss.getId())+'::'+String(table);
+  if(Object.prototype.hasOwnProperty.call(NOVA_REQUEST_RECORD_CACHE,cacheKey))return NOVA_REQUEST_RECORD_CACHE[cacheKey];
+  const sh=ss.getSheetByName(table);
+  if(!sh||sh.getLastRow()<2){NOVA_REQUEST_RECORD_CACHE[cacheKey]=[];return NOVA_REQUEST_RECORD_CACHE[cacheKey];}
+  const lastRow=sh.getLastRow(),lastCol=sh.getLastColumn();
+  const values=sh.getRange(1,1,lastRow,lastCol).getValues(),headers=values[0].map(String);
+  const rows=values.slice(1).filter(row=>row.some(v=>v!==''&&v!==null)).map(row=>{
+    const o={};
+    headers.forEach((h,i)=>{
+      const value=row[i] instanceof Date?row[i].toISOString():row[i];
+      o[h]=isPhoneColumn_(h)?normalizePhone_(value):value;
+    });
+    return o;
   });
+  NOVA_REQUEST_RECORD_CACHE[cacheKey]=rows;
+  return rows;
 }
 function append_(ss,table,obj) {
   const sh=ss.getSheetByName(table);
-  const headers=sh.getRange(1,1,1,sh.getLastColumn()).getDisplayValues()[0].map(String);
+  const lastCol=sh.getLastColumn();
+  const headers=sh.getRange(1,1,1,lastCol).getDisplayValues()[0].map(String);
   const row=headers.map(h=>obj[h]===undefined?'':(isPhoneColumn_(h)?normalizePhone_(obj[h]):obj[h]));
   const rowIndex=sh.getLastRow()+1;
   headers.forEach((h,i)=>{if(isPhoneColumn_(h))sh.getRange(rowIndex,i+1).setNumberFormat('@');});
   sh.getRange(rowIndex,1,1,headers.length).setValues([row]);
+  invalidateRequestRecordCache_(ss,table);
   mirrorTenantRecord_(ss,table,obj);
 }
-function findBy_(ss,table,key,value){return records_(ss,table).find(o=>String(o[key])===String(value))||null;}
-function updateById_(ss,table,key,id,patch){
-  const sh=ss.getSheetByName(table),values=sh.getDataRange().getValues(),headers=values[0].map(String),idx=headers.indexOf(key);if(idx<0)return false;
-  for(let r=1;r<values.length;r++){
-    if(String(values[r][idx])===String(id)){
-      Object.keys(patch).forEach(k=>{const c=headers.indexOf(k);if(c>=0){const cell=sh.getRange(r+1,c+1);if(isPhoneColumn_(headers[c])){cell.setNumberFormat('@');cell.setValue(normalizePhone_(patch[k]));}else cell.setValue(patch[k]);}});
-      const updated=sh.getRange(r+1,1,1,headers.length).getValues()[0];
-      const record={};headers.forEach((h,i)=>record[h]=updated[i] instanceof Date?updated[i].toISOString():updated[i]);
-      mirrorTenantRecord_(ss,table,record);
-      return true;
-    }
+function findBy_(ss,table,key,value){
+  const cacheKey=String(ss.getId())+'::'+String(table);
+  if(Object.prototype.hasOwnProperty.call(NOVA_REQUEST_RECORD_CACHE,cacheKey)){
+    return NOVA_REQUEST_RECORD_CACHE[cacheKey].find(row=>String(row[key])===String(value))||null;
   }
-  return false;
+  const sh=ss.getSheetByName(table);
+  if(!sh||sh.getLastRow()<2)return null;
+  const lastCol=sh.getLastColumn(),headers=sh.getRange(1,1,1,lastCol).getDisplayValues()[0].map(String),keyIndex=headers.indexOf(key);
+  if(keyIndex<0)return null;
+  const match=sh.getRange(2,keyIndex+1,sh.getLastRow()-1,1)
+    .createTextFinder(String(value)).matchEntireCell(true).matchCase(false).findNext();
+  if(!match)return null;
+  const values=sh.getRange(match.getRow(),1,1,lastCol).getValues()[0],record={};
+  headers.forEach((h,i)=>{
+    const cell=values[i] instanceof Date?values[i].toISOString():values[i];
+    record[h]=isPhoneColumn_(h)?normalizePhone_(cell):cell;
+  });
+  return record;
+}
+
+function findUserForLogin_(ss,identifier){
+  return findBy_(ss,'Users','username',identifier)||findBy_(ss,'Users','email',identifier);
+}
+function updateById_(ss,table,key,id,patch){
+  const sh=ss.getSheetByName(table);
+  if(!sh||sh.getLastRow()<2)return false;
+  const lastCol=sh.getLastColumn(),headers=sh.getRange(1,1,1,lastCol).getDisplayValues()[0].map(String);
+  const keyIndex=headers.indexOf(key);
+  if(keyIndex<0)return false;
+  const match=sh.getRange(2,keyIndex+1,sh.getLastRow()-1,1)
+    .createTextFinder(String(id)).matchEntireCell(true).matchCase(false).findNext();
+  if(!match)return false;
+  const rowNumber=match.getRow(),range=sh.getRange(rowNumber,1,1,lastCol),updated=range.getValues()[0];
+  Object.keys(patch).forEach(k=>{
+    const col=headers.indexOf(k);
+    if(col>=0)updated[col]=isPhoneColumn_(headers[col])?normalizePhone_(patch[k]):patch[k];
+  });
+  range.setValues([updated]);
+  headers.forEach((h,i)=>{if(isPhoneColumn_(h))sh.getRange(rowNumber,i+1).setNumberFormat('@');});
+  const record={};
+  headers.forEach((h,i)=>record[h]=updated[i] instanceof Date?updated[i].toISOString():updated[i]);
+  invalidateRequestRecordCache_(ss,table);
+  mirrorTenantRecord_(ss,table,record);
+  return true;
 }
 function deleteById_(ss,table,key,id){
-  const sh=ss.getSheetByName(table),values=sh.getDataRange().getValues(),headers=values[0].map(String),idx=headers.indexOf(key);
-  for(let r=values.length-1;r>=1;r--)if(String(values[r][idx])===String(id)){
-    const record={};headers.forEach((h,i)=>record[h]=values[r][i] instanceof Date?values[r][i].toISOString():values[r][i]);
-    sh.deleteRow(r+1);mirrorTenantDelete_(ss,table,id,record);return true;
-  }return false;
+  const sh=ss.getSheetByName(table);
+  if(!sh||sh.getLastRow()<2)return false;
+  const lastCol=sh.getLastColumn(),headers=sh.getRange(1,1,1,lastCol).getDisplayValues()[0].map(String);
+  const keyIndex=headers.indexOf(key);
+  if(keyIndex<0)return false;
+  const match=sh.getRange(2,keyIndex+1,sh.getLastRow()-1,1)
+    .createTextFinder(String(id)).matchEntireCell(true).matchCase(false).findNext();
+  if(!match)return false;
+  const rowNumber=match.getRow(),values=sh.getRange(rowNumber,1,1,lastCol).getValues()[0],record={};
+  headers.forEach((h,i)=>record[h]=values[i] instanceof Date?values[i].toISOString():values[i]);
+  sh.deleteRow(rowNumber);
+  invalidateRequestRecordCache_(ss,table);
+  mirrorTenantDelete_(ss,table,id,record);
+  return true;
 }
 function settingsObject_(ss){const out={};records_(ss,'Settings').forEach(x=>out[x.key]=String(x.value));return out;}
 function setSetting_(ss,key,value){const r=findBy_(ss,'Settings','key',key);if(r)updateById_(ss,'Settings','key',key,{value,updated_at:now_()});else append_(ss,'Settings',{key,value,updated_at:now_()});}
 function auth_(token,allowRequiredPasswordChange){
   if(!token)throw new Error('กรุณาเข้าสู่ระบบ');
-  const ss=db_(),hash=tokenHash_(token),row=records_(ss,'Sessions').find(s=>s.token_hash===hash&&s.status==='active');
-  if(!row||new Date(row.expires_at).getTime()<Date.now())throw new Error('เซสชันหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง');
-  const user=findBy_(ss,'Users','user_id',row.user_id);if(!user||user.status!=='active')throw new Error('บัญชีนี้ไม่สามารถใช้งานได้');
+  const ss=db_(),hash=tokenHash_(token);
+  const row=findBy_(ss,'Sessions','token_hash',hash);
+  if(!row||row.status!=='active'||new Date(row.expires_at).getTime()<Date.now())throw new Error('เซสชันหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง');
+  const user=findBy_(ss,'Users','user_id',row.user_id);
+  if(!user||user.status!=='active')throw new Error('บัญชีนี้ไม่สามารถใช้งานได้');
   if(user.role!=='admin'&&String(settingsObject_(ss).maintenance_mode||'false')==='true')throw new Error('ระบบอยู่ระหว่างปรับปรุงชั่วคราว กรุณาลองใหม่ภายหลัง');
   if(String(user.must_change_password||'false')==='true'&&!allowRequiredPasswordChange)throw new Error('บัญชีนี้ต้องเปลี่ยนรหัสผ่านก่อนใช้งานต่อ');
-  if(Date.now()-new Date(row.last_seen_at||row.created_at).getTime()>300000)updateById_(ss,'Sessions','session_id',row.session_id,{last_seen_at:now_()});return user;
+  if(Date.now()-new Date(row.last_seen_at||row.created_at).getTime()>300000)updateById_(ss,'Sessions','session_id',row.session_id,{last_seen_at:now_()});
+  return user;
 }
 function createSession_(ss,userId,userAgent){
   const token=randomToken_()+randomToken_(),now=Date.now(),expires=new Date(now+APP_CONFIG.SESSION_HOURS*3600000).toISOString();
