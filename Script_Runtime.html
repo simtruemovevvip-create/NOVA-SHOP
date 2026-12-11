@@ -342,6 +342,83 @@
     toast(message);
   }
   const MODULE_CACHE_TTL_MS=2*60*1000;
+  const BACKGROUND_PRELOAD_MAX_CONCURRENT=2;
+  const BACKGROUND_PRELOAD_IDLE_TIMEOUT_MS=1200;
+  // Preload normal workspace pages after the first page is visible. Live chats and
+  // very large/history-heavy pages remain on-demand to avoid unnecessary Sheet reads.
+  const BACKGROUND_PRELOAD_ADMIN_MODULES=[
+    'dashboard','products','categories','inventory','orders','payments','shipping',
+    'customers','sellers','official-store','official-products','official-orders',
+    'flash-deals','returns','payouts','promotions','coupons','reviews','banners',
+    'announcements','general-settings','store-settings','roles','demo-data'
+  ];
+  const BACKGROUND_PRELOAD_VENDOR_MODULES=['overview','products','orders','payouts','shop'];
+  let backgroundPreloadGeneration=0;
+  function cancelBackgroundPreload(){
+    backgroundPreloadGeneration++;
+    return backgroundPreloadGeneration;
+  }
+  function backgroundPreloadIsCurrent(generation,token,role){
+    return generation===backgroundPreloadGeneration&&String(state.token||'')===token&&
+      String(state.user?.role||'')===role;
+  }
+  function waitForBackgroundIdle(generation){
+    return new Promise(resolve=>{
+      const resume=()=>resolve(generation===backgroundPreloadGeneration);
+      if(typeof window.requestIdleCallback==='function'){
+        window.requestIdleCallback(resume,{timeout:BACKGROUND_PRELOAD_IDLE_TIMEOUT_MS});
+      }else{
+        setTimeout(resume,220);
+      }
+    });
+  }
+  async function runBackgroundPreloadWorker(queue,generation,token,role){
+    while(queue.length&&backgroundPreloadIsCurrent(generation,token,role)){
+      const idle=await waitForBackgroundIdle(generation);
+      if(!idle||!backgroundPreloadIsCurrent(generation,token,role))return;
+      const task=queue.shift();
+      try{
+        if(task==='__account__'){
+          await refreshAccount(false);
+        }else if(role==='admin'){
+          await loadAdminModule(task,false);
+        }else{
+          await loadVendorModuleData(task,false);
+        }
+      }catch(error){
+        console.debug('[NOVA PRELOAD] '+task+' skipped:',error?.message||error);
+      }
+      if(!backgroundPreloadIsCurrent(generation,token,role))return;
+      await new Promise(resolve=>setTimeout(resolve,120));
+    }
+  }
+  function scheduleBackgroundPreload(){
+    cancelBackgroundPreload();
+    const role=String(state.user?.role||'');
+    const token=String(state.token||'');
+    if(!token||!['admin','vendor'].includes(role))return;
+    const source=role==='admin'?BACKGROUND_PRELOAD_ADMIN_MODULES:BACKGROUND_PRELOAD_VENDOR_MODULES;
+    const cache=role==='admin'?state.adminCache:state.vendorCache;
+    const timestamps=role==='admin'?state.adminCacheAt:state.vendorCacheAt;
+    const requests=role==='admin'?state.adminRequests:state.vendorRequests;
+    const activeModule=role==='admin'?String(state.adminTab||'dashboard'):String(state.vendorTab||'overview');
+    const queue=[];
+    const accountFresh=!!state.account&&state.accountLoadedAt>0&&!state.accountStale&&
+      (Date.now()-state.accountLoadedAt)<MODULE_CACHE_TTL_MS;
+    if(!accountFresh&&!state.accountRequest)queue.push('__account__');
+    source.forEach(id=>{
+      if(id===activeModule||requests[id]||moduleCacheIsFresh(cache,timestamps,id))return;
+      queue.push(id);
+    });
+    if(!queue.length)return;
+    const generation=backgroundPreloadGeneration;
+    console.debug('[NOVA PRELOAD] queued '+queue.length+' '+role+' tasks; concurrency='+BACKGROUND_PRELOAD_MAX_CONCURRENT);
+    const workers=Math.min(BACKGROUND_PRELOAD_MAX_CONCURRENT,queue.length);
+    for(let i=0;i<workers;i++){
+      runBackgroundPreloadWorker(queue,generation,token,role).catch(error=>
+        console.warn('[NOVA PRELOAD] worker stopped:',error));
+    }
+  }
   function moduleCacheIsFresh(cache,timestamps,id){
     const stamp=Number(timestamps&&timestamps[id]||0);
     return !!(cache&&cache[id])&&stamp>0&&(Date.now()-stamp)<MODULE_CACHE_TTL_MS;
@@ -481,14 +558,16 @@
     const cached=state.vendorCache[mod];
     if(!force&&cached&&moduleCacheIsFresh(state.vendorCache,state.vendorCacheAt,mod))return cached;
     if(state.vendorRequests[mod])return state.vendorRequests[mod];
+    const requestToken=String(state.token||'');
     const request=(async()=>{
-      const r=await call('getVendorModuleData',state.token,mod);
+      const r=await call('getVendorModuleData',requestToken,mod);
+      if(state.token!==requestToken||state.user?.role!=='vendor')return null;
       if(!r||!r.ok)throw new Error(r?.message||'ไม่สามารถโหลดข้อมูลหน้าร้านค้าได้');
       const data=r.data||r;
       state.vendorCache[mod]=data;
       state.vendorCacheAt[mod]=Date.now();
       return data;
-    })().finally(()=>{delete state.vendorRequests[mod];});
+    })().finally(()=>{if(state.vendorRequests[mod]===request)delete state.vendorRequests[mod];});
     state.vendorRequests[mod]=request;
     return request;
   }
@@ -655,6 +734,7 @@
               startSidebarNotificationPolling();
               if(state.user?.role==='customer')startCustomerChatRealtime();
               restoreWorkspaceViewport();
+              scheduleBackgroundPreload();
               return;
             }
           }
@@ -718,6 +798,7 @@
         }
         startSidebarNotificationPolling();
         restoreWorkspaceViewport();
+        scheduleBackgroundPreload();
         return;
       }
 
@@ -746,7 +827,7 @@
             const publicData=await call('getAppData',state.token);
             if(!publicData||!publicData.ok)throw new Error(publicData?.message||'ไม่สามารถโหลดหน้าร้านค้าได้');
             state.data=publicData;state.user=publicData.user||state.user;render();
-            startSidebarNotificationPolling();restoreWorkspaceViewport();return;
+            startSidebarNotificationPolling();restoreWorkspaceViewport();scheduleBackgroundPreload();return;
           }
           if(state.user.role==='admin'&&state.view==='account'){
             const account=await call('getAccountData',state.token);
@@ -766,6 +847,7 @@
           startSidebarNotificationPolling();
           if(state.user?.role==='customer')startCustomerChatRealtime();
           restoreWorkspaceViewport();
+          scheduleBackgroundPreload();
           return;
         }
       }
@@ -804,6 +886,7 @@
       startSidebarNotificationPolling();
       if(state.user?.role==='customer')startCustomerChatRealtime();
       restoreWorkspaceViewport();
+      scheduleBackgroundPreload();
     }catch(err){
       $('#app').innerHTML=`<div class="wrap" style="padding:60px 0"><div class="panel"><div style="font-size:30px">⚠️</div><h2>ยังเชื่อมต่อฐานข้อมูลไม่ได้</h2><p class="muted">${esc(err.message||'เกิดข้อผิดพลาดระหว่างเชื่อมต่อ')}</p><p class="small">ตรวจสอบการเชื่อมต่อฐานข้อมูลและการ Deploy แล้วลองใหม่อีกครั้ง</p><button class="btn primary" style="margin-top:14px" type="button" onclick="window.novaRetryInit&&window.novaRetryInit()">ลองเชื่อมต่ออีกครั้ง</button></div></div>`;
     }
@@ -1147,11 +1230,13 @@
       }
       renderAdminModuleOnly();
     }
+    const requestToken=String(state.token||'');
     const request=(async()=>{
       const isChatModule=id==='chats'||id==='official-chats';
       const r=isChatModule
-        ?await call('getChatWorkspaceData',state.token,id==='official-chats'?'official':'all',state.chatThreadId)
-        :await call('getAdminModuleData',state.token,id);
+        ?await call('getChatWorkspaceData',requestToken,id==='official-chats'?'official':'all',state.chatThreadId)
+        :await call('getAdminModuleData',requestToken,id);
+      if(state.token!==requestToken||state.user?.role!=='admin')return null;
       if(!r||!r.ok)throw new Error(r?.message||'ไม่สามารถโหลดข้อมูลโมดูลได้');
       const data=isChatModule?Object.assign({module:id},r.data||{}):(r.data||{module:id});
       state.adminCache[id]=data;
@@ -1164,6 +1249,7 @@
       }
       return data;
     })().catch(err=>{
+      if(state.token!==requestToken||state.user?.role!=='admin')return null;
       if(state.adminLoadingModule===id)state.adminLoadingModule='';
       if(state.view==='admin'&&state.adminTab===id){
         if(!cached){
@@ -1175,7 +1261,7 @@
         }
       }
       throw err;
-    }).finally(()=>{delete state.adminRequests[id];});
+    }).finally(()=>{if(state.adminRequests[id]===request)delete state.adminRequests[id];});
     state.adminRequests[id]=request;
     return request;
   }
@@ -2994,6 +3080,7 @@
     openModal(`<div class="modal-head"><div><h2>${editing?'แก้ไขหมวดหมู่สินค้า':'เพิ่มหมวดหมู่สินค้า'}</h2><div class="small muted" style="margin-top:4px">กำหนดชื่อและลำดับการแสดงหมวดหมู่</div></div></div><div class="modal-body"><form id="admin-category-form">${editing?`<input type="hidden" name="categoryId" value="${esc(category.category_id)}">`:''}<div class="form-group"><label class="field-label">ชื่อหมวดหมู่ *</label><input class="field" name="name" required maxlength="100" value="${esc(category?.name||'')}" placeholder="ระบุชื่อหมวดหมู่"></div><div class="form-group"><label class="field-label">ลำดับการแสดง</label><input class="field" name="sortOrder" type="number" min="0" value="${esc(category?.sort_order??0)}" placeholder="0"></div></form></div>`);
   }
   async function afterAuth(token,mustChangePassword=false,authenticatedUser=null){
+    cancelBackgroundPreload();
     state.authTwoFactorRequired=false;state.authLoginDraft=null;
     stopChatRealtime();stopCustomerChatRealtime();stopSidebarNotificationPolling();
     state.customerChatOpen=false;state.customerChatExpanded=false;state.customerChatSelectedThreadId='';
@@ -3055,6 +3142,7 @@
       render();startCustomerChatRealtime();
     }
     startSidebarNotificationPolling();
+    scheduleBackgroundPreload();
     return true;
   }
 
@@ -3171,7 +3259,7 @@
         return;
       }
       if(a==='change-password'){passwordModal();return}
-      if(a==='logout'){state.workspacePopover='';state.mobileSidebarOpen=false;stopCustomerChatRealtime();state.customerChatOpen=false;state.customerChatData=null;state.customerChatSelectedThreadId='';state.customerChatTargetShopId='';state.customerChatInquiryProduct=null;state.customerChatPinnedProduct=null;state.customerChatDraft='';state.customerChatAttachment=null;state.customerChatAttachedOrder='';stopSidebarNotificationPolling();await run('logoutUser',state.token);state.token='';state.user=null;state.account=null;state.accountLoadedAt=0;state.accountStale=false;state.accountRequest=null;state.data.user=null;state.adminCache={};state.adminCacheAt={};state.adminRequests={};state.vendorCache={};state.vendorCacheAt={};state.vendorRequests={};state.vendorModuleError='';state.adminData=null;storageRemove('nova_token');clearWorkspaceRoute();state.view=(APP_ROLE==='shop'||APP_ROLE==='admin')?'auth':'store';render();toast('ออกจากระบบแล้ว');return}
+      if(a==='logout'){cancelBackgroundPreload();state.workspacePopover='';state.mobileSidebarOpen=false;stopCustomerChatRealtime();state.customerChatOpen=false;state.customerChatData=null;state.customerChatSelectedThreadId='';state.customerChatTargetShopId='';state.customerChatInquiryProduct=null;state.customerChatPinnedProduct=null;state.customerChatDraft='';state.customerChatAttachment=null;state.customerChatAttachedOrder='';stopSidebarNotificationPolling();await run('logoutUser',state.token);state.token='';state.user=null;state.account=null;state.accountLoadedAt=0;state.accountStale=false;state.accountRequest=null;state.data.user=null;state.adminCache={};state.adminCacheAt={};state.adminRequests={};state.vendorCache={};state.vendorCacheAt={};state.vendorRequests={};state.vendorModuleError='';state.adminData=null;storageRemove('nova_token');clearWorkspaceRoute();state.view=(APP_ROLE==='shop'||APP_ROLE==='admin')?'auth':'store';render();toast('ออกจากระบบแล้ว');return}
       if(a==='browse'){document.getElementById('products-section')?.scrollIntoView({behavior:'smooth'});return}
       if(a==='clear-filter'){state.category='ทั้งหมด';state.query='';render();return}
       if(a==='detail'){const p=state.data.products.find(x=>x.productId===id);if(p){state.selectedProduct=p;openModal(`<div class="modal-head"><div><h2>รายละเอียดสินค้า</h2><div class="small muted">${esc(p.shopName)}</div></div><button class="close-btn" data-action="close-modal">×</button></div><div class="modal-body"><div style="background:#efeffb;border-radius:12px;height:220px;display:grid;place-items:center;overflow:hidden">${productImageUrl(p)?`<img src="${esc(productImageUrl(p))}" style="width:100%;height:100%;object-fit:contain">`:'<span style="font-size:88px">📦</span>'}</div><div class="small muted" style="margin-top:15px">${esc(p.categoryName)}</div><h2 style="font-size:19px;margin:6px 0">${esc(p.name)}</h2><div style="font-size:22px;color:var(--primary);font-weight:950">${cash(p.price)}</div>${p.compareAtPrice>p.price?`<div class="old-price">${cash(p.compareAtPrice)}</div>`:''}<p class="small" style="line-height:1.8;color:#636a7c">${esc(productDescriptionText(p))}</p><div class="small muted">สินค้าคงเหลือ ${fmt(p.stock)} ชิ้น</div><div class="account-chat-availability ${p.shopChatAvailable===false?'is-unavailable':'is-available'}"><span></span>${p.shopChatAvailable===false?'ร้านค้าไม่พร้อมรับแชทชั่วคราว อาจตอบกลับล่าช้า':'ร้านค้าพร้อมรับแชท'}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px"><button class="btn" data-action="contact-shop" data-shop-id="${esc(p.shopId)}" data-shop-name="${esc(p.shopName)}">💬 แชตกับร้านค้า</button><button class="btn primary" data-action="add-cart" data-id="${esc(p.productId)}">＋ เพิ่มลงตะกร้า</button></div></div>`,true)}return}
