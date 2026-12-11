@@ -579,27 +579,29 @@
       }
       case 'general-settings': {
         const s=d.settings||{};
-        const platformAndLocaleCard=
-          '<section class="nova-connection-card nova-platform-setting-card"><div class="nova-connection-card-head"><div><h3>ข้อมูลแพลตฟอร์ม ภาษาและเวลา</h3><p>รวมชื่อระบบ สกุลเงิน ภาษา และเขตเวลาของ Marketplace</p></div><span class="nova-connection-icon">⚙</span></div>'+
+        const platformInfoCard=
+          '<section class="nova-connection-card nova-platform-setting-card"><div class="nova-connection-card-head"><div><h3>ข้อมูลแพลตฟอร์ม</h3><p>ตั้งชื่อ Marketplace และกำหนดช่องทางติดต่อฝ่ายสนับสนุน</p></div><span class="nova-connection-icon">🏬</span></div>' +
             '<div class="nova-platform-combined-grid">'+
-              '<label class="nova-settings-field"><span><b>ชื่อแพลตฟอร์ม</b><small>ชื่อที่แสดงบนแถบเมนูและหน้าร้าน</small></span><input class="field" name="platform_name" maxlength="160" value="'+esc(s.platform_name||'NOVA SHOP')+'" placeholder="เช่น NOVA SHOP"></label>'+
-              '<label class="nova-settings-field"><span><b>สกุลเงินเริ่มต้น</b><small>ใช้แสดงจำนวนเงินทั่วทั้งระบบ</small></span><select class="field" name="currency">'+[['THB','บาทไทย (THB)'],['MMK','จ๊าตเมียนมา (MMK)'],['USD','ดอลลาร์สหรัฐ (USD)']].map(x=>'<option value="'+x[0]+'" '+(s.currency===x[0]?'selected':'')+'>'+x[1]+'</option>').join('')+'</select></label>'+
-              '<label class="nova-settings-field"><span><b>เขตเวลา</b><small>เลือกเขตเวลาหลักของ Marketplace</small></span><select class="field" name="timezone">'+[['Asia/Bangkok','กรุงเทพฯ (UTC+7)'],['Asia/Yangon','ย่างกุ้ง (UTC+6:30)'],['Asia/Singapore','สิงคโปร์ (UTC+8)'],['UTC','UTC']].map(x=>'<option value="'+x[0]+'" '+((s.timezone||'Asia/Bangkok')===x[0]?'selected':'')+'>'+x[1]+'</option>').join('')+'</select></label>'+
-              '<label class="nova-settings-field"><span><b>รูปแบบภาษาและวันที่</b><small>เลือกภาษาสำหรับตัวเลขและวันที่</small></span><select class="field" name="locale"><option value="th-TH" '+(s.locale==='en-US'?'':'selected')+'>ไทย (th-TH)</option><option value="en-US" '+(s.locale==='en-US'?'selected':'')+'>English (en-US)</option></select></label>'+
+              '<label class="nova-settings-field"><span><b>ชื่อแพลตฟอร์ม</b><small>ชื่อที่แสดงบนแถบเมนูและหน้าร้าน</small></span><input class="field" name="platform_name" maxlength="160" value="'+esc(s.platform_name||'NOVA SHOP')+'" placeholder="เช่น NOVA SHOP"></label>' +
+              '<label class="nova-settings-field"><span><b>อีเมลสนับสนุน</b><small>อีเมลสำหรับติดต่อฝ่ายสนับสนุน</small></span><input class="field" name="support_email" type="email" maxlength="160" value="'+esc(s.support_email||'')+'" placeholder="support@example.com"></label>' +
+            '</div></section>';
+        const localeTimeCard=
+          '<section class="nova-connection-card nova-platform-setting-card"><div class="nova-connection-card-head"><div><h3>ภาษาและเวลา</h3><p>กำหนดสกุลเงิน ภาษา และเขตเวลาหลักของ Marketplace</p></div><span class="nova-connection-icon">🌐</span></div>' +
+            '<div class="nova-platform-combined-grid">'+
+              '<label class="nova-settings-field"><span><b>สกุลเงินเริ่มต้น</b><small>ใช้แสดงจำนวนเงินทั่วทั้งระบบ</small></span><select class="field" name="currency">'+[['THB','บาทไทย (THB)'],['MMK','จ๊าตเมียนมา (MMK)'],['USD','ดอลลาร์สหรัฐ (USD)']].map(x=>'<option value="'+x[0]+'" '+(s.currency===x[0]?'selected':'')+'>'+x[1]+'</option>').join('')+'</select></label>' +
+              '<label class="nova-settings-field"><span><b>เขตเวลา</b><small>เลือกเขตเวลาหลักของ Marketplace</small></span><select class="field" name="timezone">'+[['Asia/Bangkok','กรุงเทพฯ (UTC+7)'],['Asia/Yangon','ย่างกุ้ง (UTC+6:30)'],['Asia/Singapore','สิงคโปร์ (UTC+8)'],['UTC','UTC']].map(x=>'<option value="'+x[0]+'" '+((s.timezone||'Asia/Bangkok')===x[0]?'selected':'')+'>'+x[1]+'</option>').join('')+'</select></label>' +
+              '<label class="nova-settings-field"><span><b>รูปแบบภาษาและวันที่</b><small>เลือกภาษาสำหรับตัวเลขและวันที่</small></span><select class="field" name="locale"><option value="th-TH" '+(s.locale==='en-US'?'':'selected')+'>ไทย (th-TH)</option><option value="en-US" '+(s.locale==='en-US'?'selected':'')+'>English (en-US)</option></select></label>' +
             '</div></section>';
         const tradingSettings=
-          '<section class="nova-connection-card nova-commerce-settings-card"><div class="nova-connection-card-head"><div><h3>การตั้งค่าการซื้อขาย</h3><p>ค่าธรรมเนียม การจัดส่ง การติดต่อ และเงื่อนไขการสมัครใช้งาน</p></div><span class="nova-connection-icon">⚙</span></div>'+
+          '<section class="nova-connection-card nova-commerce-settings-card"><div class="nova-connection-card-head"><div><h3>การตั้งค่าการซื้อขาย</h3><p>กำหนดค่าธรรมเนียม การจัดส่ง และข้อมูลการชำระเงิน</p></div><span class="nova-connection-icon">⚙</span></div>' +
             '<div class="nova-commerce-settings-grid">'+
-              '<label class="nova-settings-field"><span><b>ค่าธรรมเนียมแพลตฟอร์ม (%)</b><small>อัตราค่าธรรมเนียมเริ่มต้นจากยอดขายของผู้ขาย</small></span><input class="field" name="commission_rate" type="number" min="0" max="100" step="0.1" value="'+esc(s.commission_rate||5)+'"></label>'+
-              '<label class="nova-settings-field"><span><b>ค่าจัดส่งต่อร้านค้า</b><small>ค่าจัดส่งเริ่มต้นที่ใช้คำนวณต่อร้านค้า</small></span><input class="field" name="shipping_flat" type="number" min="0" step="0.01" value="'+esc(s.shipping_flat||0)+'"></label>'+
-              
-              '<label class="nova-settings-field"><span><b>อีเมลสนับสนุน</b><small>อีเมลสำหรับติดต่อฝ่ายสนับสนุน</small></span><input class="field" name="support_email" type="email" maxlength="160" value="'+esc(s.support_email||'')+'" placeholder="support@example.com"></label>'+
-              '<label class="nova-settings-field"><span><b>รายละเอียดการโอนเงิน</b><small>ข้อมูลบัญชีหรือคำแนะนำการชำระเงิน</small></span><input class="field" name="bank_transfer_instructions" maxlength="1000" value="'+esc(s.bank_transfer_instructions||'')+'" placeholder="ระบุรายละเอียดการโอนเงิน"></label>'+
-            '</div>'+
-            '<div class="admin-check-row"><label><input type="checkbox" name="allow_vendor_registration" '+(s.allow_vendor_registration==='true'?'checked':'')+'> เปิดรับสมัครร้านค้า</label><label><input type="checkbox" name="allow_customer_registration" '+(s.allow_customer_registration==='true'?'checked':'')+'> เปิดรับสมัครลูกค้า</label></div>'+
+              '<label class="nova-settings-field"><span><b>ค่าธรรมเนียมแพลตฟอร์ม (%)</b><small>อัตราค่าธรรมเนียมเริ่มต้นจากยอดขายของผู้ขาย</small></span><input class="field" name="commission_rate" type="number" min="0" max="100" step="0.1" value="'+esc(s.commission_rate||5)+'"></label>' +
+              '<label class="nova-settings-field"><span><b>ค่าจัดส่งต่อร้านค้า</b><small>ค่าจัดส่งเริ่มต้นที่ใช้คำนวณต่อร้านค้า</small></span><input class="field" name="shipping_flat" type="number" min="0" step="0.01" value="'+esc(s.shipping_flat||0)+'"></label>' +
+              '<label class="nova-settings-field"><span><b>รายละเอียดการโอนเงิน</b><small>ข้อมูลบัญชีหรือคำแนะนำการชำระเงิน</small></span><input class="field" name="bank_transfer_instructions" maxlength="1000" value="'+esc(s.bank_transfer_instructions||'')+'" placeholder="ระบุรายละเอียดการโอนเงิน"></label>' +
+            '</div>' +
+            '<div class="admin-check-row"><label><input type="checkbox" name="allow_vendor_registration" '+(s.allow_vendor_registration==='true'?'checked':'')+'> เปิดรับสมัครร้านค้า</label><label><input type="checkbox" name="allow_customer_registration" '+(s.allow_customer_registration==='true'?'checked':'')+'> เปิดรับสมัครลูกค้า</label></div>' +
           '</section>';
-
-        body='<form id="general-settings-form" class="nova-platform-settings-form"><div class="nova-platform-settings-grid">'+platformAndLocaleCard+tradingSettings+'</div><div class="nova-platform-settings-actions"><div class="nova-settings-save-card"><button class="btn primary" type="submit">บันทึกการตั้งค่าทั่วไป</button></div></div></form>';
+        body='<form id="general-settings-form" class="nova-platform-settings-form"><div class="nova-platform-settings-grid">'+platformInfoCard+localeTimeCard+tradingSettings+'</div><div class="nova-platform-settings-actions"><div class="nova-settings-save-card"><button class="btn primary" type="submit">บันทึกการตั้งค่าทั่วไป</button></div></div></form>';
         break;
       }
       case 'store-settings': {
