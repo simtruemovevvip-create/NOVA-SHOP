@@ -201,7 +201,7 @@
     form.setAttribute('aria-busy',busy?'true':'false');
   }
 
-  const NOVA_OPTIMISTIC_ACTIONS=new Set(['wishlist','add-cart','cart-qty','cart-remove','cart-remove-selected','delete-product','approve-shop','reject-shop','toggle-shop','toggle-user','shop-follow','chat-set-status','toggle-chat-contact-block','confirm-contact-block','confirm-chat-contact-block','customer-chat-toggle-muted','customer-chat-toggle-block']);
+  const NOVA_OPTIMISTIC_ACTIONS=new Set(['wishlist','add-cart','cart-qty','cart-remove','cart-remove-selected','delete-product','approve-shop','reject-shop','toggle-shop','toggle-user','shop-follow','chat-set-status','toggle-chat-contact-block','confirm-contact-block','confirm-chat-contact-block','customer-chat-toggle-muted','customer-chat-toggle-block','customer-chat-buy-product']);
   function shouldShowActionSpinner(action,button){return button?.dataset?.loadingMode!=='none'&&!NOVA_OPTIMISTIC_ACTIONS.has(String(action||''));}
   function beginActionButton(button,label='กำลังดำเนินการ...',showSpinner=true){if(!button||button.tagName!=='BUTTON')return null;if(button.dataset.novaActionPending==='1')return null;button.dataset.novaActionPending='1';if(showSpinner){setButtonBusy(button,true,label);button.setAttribute('aria-busy','true');}return button;}
   function endActionButton(button){if(!button)return;if(button.isConnected&&button.dataset.novaBusy==='1')setButtonBusy(button,false);if(button.isConnected)button.removeAttribute('aria-busy');delete button.dataset.novaActionPending;}
@@ -2010,7 +2010,7 @@
     state.customerChatData.selectedThread=thread;state.customerChatData.selectedThreadId=threadId;state.customerChatSelectedThreadId=threadId;
     state.customerChatData.selectedMessages=(state.customerChatData.selectedMessages||[]).concat([optimistic]);
     state.customerChatDraft='';state.customerChatAttachment=null;state.customerChatAttachedOrder='';
-    paintCustomerChatWidget({scrollToBottom:true});toast('กำลังส่งข้อความ…','info');
+    paintCustomerChatWidget({scrollToBottom:true});
     try{
       if(pendingAttachment){const uploaded=await run('uploadChatAttachment',state.token,pendingAttachment.dataUrl,pendingAttachment.name);attachmentUrl=uploaded?.data?.url||uploaded?.url||'';if(!attachmentUrl)throw new Error('อัปโหลดไฟล์แนบไม่สำเร็จ');payload.attachmentUrl=attachmentUrl;optimistic.attachmentUrl=attachmentUrl;paintCustomerChatWidget({scrollToBottom:true});}
       const sent=await run('sendChatMessage',state.token,payload);
@@ -2028,7 +2028,7 @@
   async function customerChatBuyProduct(productId){
     const product=(state.data?.products||[]).find(p=>String(p.productId)===String(productId))||state.customerChatPinnedProduct||state.customerChatInquiryProduct;
     if(!product)throw new Error('ไม่พบสินค้าที่ต้องการซื้อ');
-    const before=snapshotCart();localCartAdd(product,1);syncGlobalState();toast('กำลังเพิ่มสินค้าในตะกร้า…','info');
+    const before=snapshotCart();localCartAdd(product,1);syncGlobalState();
     try{const result=await run('addCartItem',state.token,product.productId,1);applyServerCart(result);if(state.cartOpen)renderCart();toast('เพิ่มสินค้าในตะกร้าแล้ว');}
     catch(error){restoreCart(before);throw error;}
   }
@@ -2903,7 +2903,7 @@
   document.addEventListener('submit',async e=>{
     e.preventDefault();const f=e.target;
     if(f.dataset.novaSubmitting==='1')return;
-    f.dataset.novaSubmitting='1';const isChatComposer=f.id==='chat-composer-form'||f.id==='customer-chat-composer-form';if(!isChatComposer)setFormBusy(f,true);if(!['auth-form','forgot-request-form','reset-password-form','newsletter-form'].includes(f.id))toast('กำลังบันทึกข้อมูล…','info');
+    f.dataset.novaSubmitting='1';const isChatComposer=f.id==='chat-composer-form'||f.id==='customer-chat-composer-form';const chatSendButton=isChatComposer?f.querySelector('button[type=submit]'):null;if(!isChatComposer)setFormBusy(f,true);else setButtonBusy(chatSendButton,true,'กำลังส่ง...');if(!['auth-form','forgot-request-form','reset-password-form','newsletter-form','chat-composer-form','customer-chat-composer-form'].includes(f.id))toast('กำลังบันทึกข้อมูล…','info');
     try{
       await waitForImageUploads(f);
       const fd=new FormData(f);
@@ -2958,7 +2958,7 @@
       if(f.id==='password-form'){const data=Object.fromEntries(fd.entries());await run('changePassword',state.token,data.currentPassword,data.newPassword);closeModal();toast('เปลี่ยนรหัสผ่านเรียบร้อย');return}
       if(f.id==='disable-two-factor-form'){const data=Object.fromEntries(fd.entries());await run('disableTwoFactor',state.token,data.password,data.code);await refreshAccount();closeModal();replaceAccountContentOnly();toast('ปิด 2FA แล้ว');return}
     }catch(err){toast(err.message||'บันทึกไม่สำเร็จ','error')}
-    finally{if(!isChatComposer)setFormBusy(f,false);delete f.dataset.novaSubmitting;}
+    finally{if(!isChatComposer)setFormBusy(f,false);else setButtonBusy(chatSendButton,false);delete f.dataset.novaSubmitting;}
   });
   // Clicking empty workspace areas never clears the selected conversation.
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&activeChatScope())fetchChatWorkspace({paint:true});});
