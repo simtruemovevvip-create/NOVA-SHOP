@@ -121,7 +121,12 @@ function doGet(e) {
   const params = (e && e.parameter) || {};
   const asset = String(params.asset || '').trim().toLowerCase();
 
-  // Keep the large JS runtime outside the initial HtmlService document.
+  // Role workspaces use a small login/session bootstrap before loading the SPA runtime.
+  if (asset === 'preauth') {
+    const source = HtmlService.createTemplateFromFile('Script_PreAuth').getRawContent();
+    return ContentService.createTextOutput(source).setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  // Keep the large SPA runtime outside the initial HtmlService document.
   if (asset === 'runtime' || asset === 'client') {
     const source = HtmlService.createTemplateFromFile('Script_Runtime').getRawContent();
     return ContentService.createTextOutput(source).setMimeType(ContentService.MimeType.JAVASCRIPT);
@@ -342,8 +347,8 @@ function getSessionIdentity(token) {
   resetRequestRecordCache_();
   try {
     const ss = db_();
-    const user = auth_(token);
-    return ok_({user:publicUser_(user)});
+    const user = auth_(token,true);
+    return ok_({user:publicUser_(user),mustChangePassword:String(user.must_change_password||'false')==='true'});
   } catch (err) {
     return fail_(err);
   }
