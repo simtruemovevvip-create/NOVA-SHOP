@@ -5,3 +5,7 @@
     <p>กำลังโหลดแบนเนอร์จาก Google Sheets…</p>
   </section>
 </template>
+
+<template id="nova-page--banners-shell">
+  <div class="nova-page-shell" data-page-shell="-banners"><div data-page-content></div></div>
+</template>
