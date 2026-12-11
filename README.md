@@ -1,4 +1,10 @@
-# NOVA SHOP v1.8.5 — Refresh Resume & Unified Loading UX
+# NOVA SHOP v1.8.6 — Load Only the Current Page
+
+## v1.8.6 — Load only the current page after refresh
+- The Auto entry validates the saved authenticated route before requesting public storefront data. Admin/Vendor refreshes load only the saved workspace module.
+- Vendor workspace startup uses `getVendorModuleData(token, module)` to read only the tables needed by the selected tab; chat data stays in its chat workspace endpoint.
+- Customer account refresh loads account data directly without first downloading the public product catalogue.
+- Auto Admin/Vendor refresh uses the lightweight Pre-Auth bootstrap and does not start the storefront data path first.
 
 ## v1.8.5 — Resume current page after refresh
 - Persist the authenticated user's current view, selected Admin/Vendor tab, and active chat context before page refresh or unload.
