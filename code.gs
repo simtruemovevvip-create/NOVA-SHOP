@@ -20,8 +20,8 @@ const FOLDER_ID = '';
 
 const APP_CONFIG = {
   NAME: 'NOVA SHOP',
-  APP_VERSION: '1.4.3',
-  VERSION: '1.4.3', // Optimistic UI, instant cart/chat state synchronization and top-right toast feedback.
+  APP_VERSION: '1.5.0',
+  VERSION: '1.5.0', // Customer data separation; centralized ADMIN order ledger.
   SESSION_HOURS: 24,
   MAX_IMAGE_BYTES: 3 * 1024 * 1024,
   DEFAULT_COMMISSION: 5,
@@ -505,7 +505,10 @@ function getAccountData(token) {
       // Customer messages are marked read only when the matching conversation is opened in the chat widget.
       data.chats = chatMessagesVisibleToAccount_(ss,user,null);
       data.cart = cartForUser_(ss,user.user_id);
-      data.wishlist = records_(ss,'Wishlists').filter(w=>w.user_id===user.user_id).map(w=>w.product_id);
+      data.wishlist = customerWishlistProductIds_(ss,user);
+      const customerDb=customerStorageForUser_(ss,user);
+      data.addresses=customerDb.getId()===ss.getId()?[]:records_(customerDb,'CustomerAddresses').filter(a=>String(a.user_id)===String(user.user_id)).sort((a,b)=>String(b.is_default)==='true'?1:-1);
+      data.notifications=customerDb.getId()===ss.getId()?[]:records_(customerDb,'CustomerNotifications').filter(n=>String(n.user_id)===String(user.user_id)).sort(descDate_).slice(0,50);
     } else if (user.role === 'vendor') {
       const shop = findBy_(ss,'Shops','owner_user_id',user.user_id);
       data.shop = shop ? adminShop_(shop) : null;
@@ -530,9 +533,17 @@ function getAccountData(token) {
 }
 
 
+function accountPreferenceStore_(ss,user){
+  const customerDb=user.role==='customer'?customerStorageForUser_(ss,user):ss;
+  return {ss:customerDb,table:customerDb.getId()!==ss.getId()&&user.role==='customer'?'CustomerPreferences':'AccountPreferences'};
+}
 function getAccountPreferences_(ss,user){
-  let row=records_(ss,'AccountPreferences').find(x=>String(x.user_id)===String(user.user_id));
-  if(!row){row={preference_id:id_('APR'),user_id:user.user_id,role:user.role,display_name:user.name||'',phone:user.phone||'',avatar_url:'',position_label:user.role==='vendor'?'เจ้าของร้าน':'',chat_available:true,sound_notifications:true,primary_address:'',bank_name:'',bank_account_name:'',bank_account_number:'',updated_at:now_()};append_(ss,'AccountPreferences',row);}
+  const store=accountPreferenceStore_(ss,user);
+  let row=records_(store.ss,store.table).find(x=>String(x.user_id)===String(user.user_id));
+  if(!row){
+    row={preference_id:id_('APR'),user_id:user.user_id,role:user.role,display_name:user.name||'',phone:user.phone||'',avatar_url:'',position_label:user.role==='vendor'?'เจ้าของร้าน':'',chat_available:true,sound_notifications:true,primary_address:'',bank_name:'',bank_account_name:'',bank_account_number:'',updated_at:now_()};
+    append_(store.ss,store.table,row);
+  }
   return row;
 }
 function publicAccountPreferences_(p,user){
@@ -548,10 +559,11 @@ function updateMyAccountProfile(token,form){
     const ss=db_(),user=auth_(token),name=clean_(form&&form.name,100),phone=normalizePhone_(form&&form.phone),avatar=clean_(form&&form.avatarUrl,500);
     if(!name)throw new Error('กรุณาระบุชื่อที่ต้องการแสดง');
     updateById_(ss,'Users','user_id',user.user_id,{name,phone,updated_at:now_()});
-    const pref=getAccountPreferences_(ss,user);
+    const pref=getAccountPreferences_(ss,user),prefStore=accountPreferenceStore_(ss,user);
     const prefPatch={display_name:name,phone,avatar_url:avatar,updated_at:now_()};
     if(user.role==='customer'&&form&&form.primaryAddress!==undefined)prefPatch.primary_address=clean_(form.primaryAddress,1000);
-    updateById_(ss,'AccountPreferences','preference_id',pref.preference_id,prefPatch);
+    updateById_(prefStore.ss,prefStore.table,'preference_id',pref.preference_id,prefPatch);
+    if(user.role==='customer'&&form&&form.primaryAddress!==undefined)upsertCustomerDefaultAddress_(ss,user,{address_line:clean_(form.primaryAddress,1000),recipient_name:name,phone});
     logActivity_(ss,user.user_id,user.role,'UPDATE_OWN_PROFILE',{userId:user.user_id});
     const updated=publicUser_(findBy_(ss,'Users','user_id',user.user_id));
     return ok_({user:updated,preferences:publicAccountPreferences_(getAccountPreferences_(ss,findBy_(ss,'Users','user_id',user.user_id)),updated)});
@@ -562,7 +574,9 @@ function updateAccountPreferences(token,form){
     const ss=db_(),user=auth_(token),pref=getAccountPreferences_(ss,user),patch={updated_at:now_()};
     const allowed=user.role==='vendor'?['chat_available','sound_notifications','position_label']:user.role==='customer'?['primary_address','bank_name','bank_account_name','bank_account_number']:['avatar_url'];
     allowed.forEach(k=>{if(form&&form[k]!==undefined){let v=form[k];if(k==='chat_available'||k==='sound_notifications')v=v?'true':'false';else v=clean_(v,k==='primary_address'?1000:200);patch[k]=v;}});
-    updateById_(ss,'AccountPreferences','preference_id',pref.preference_id,patch);
+    const prefStore=accountPreferenceStore_(ss,user);
+    updateById_(prefStore.ss,prefStore.table,'preference_id',pref.preference_id,patch);
+    if(user.role==='customer'&&patch.primary_address!==undefined)upsertCustomerDefaultAddress_(ss,user,{address_line:patch.primary_address,recipient_name:user.name||'',phone:user.phone||''});
     logActivity_(ss,user.user_id,user.role,'UPDATE_ACCOUNT_PREFERENCES',{keys:Object.keys(patch)});
     return ok_({preferences:publicAccountPreferences_(getAccountPreferences_(ss,user),user)});
   }catch(err){return fail_(err);}
@@ -690,12 +704,13 @@ function addCartItem(token, productId, quantity) {
     if(!p || p.status!=='active') throw new Error('ไม่พบสินค้าหรือสินค้าปิดขายแล้ว');
     const shop=findBy_(ss,'Shops','shop_id',p.shop_id);
     if(!shop || shop.status!=='approved') throw new Error('ร้านค้านี้ยังไม่เปิดขาย');
+    const cartDb=customerStorageForUser_(ss,user),cart=cartDb.getId()===ss.getId()?null:ensureCustomerCart_(cartDb,user.user_id);
     const qty=Math.max(1,Math.min(99,Number(quantity)||1));
-    const existing=records_(ss,'CartItems').find(x=>x.user_id===user.user_id&&x.product_id===p.product_id);
+    const existing=records_(cartDb,'CartItems').find(x=>String(x.user_id)===String(user.user_id)&&String(x.product_id)===String(p.product_id));
     const newQty=(existing?Number(existing.quantity):0)+qty;
     if(newQty>Number(p.stock)) throw new Error('จำนวนสินค้าในสต็อกไม่เพียงพอ');
-    if(existing) updateById_(ss,'CartItems','cart_item_id',existing.cart_item_id,{quantity:newQty,updated_at:now_()});
-    else append_(ss,'CartItems',{cart_item_id:id_('CRT'),user_id:user.user_id,product_id:p.product_id,quantity:qty,updated_at:now_()});
+    if(existing) updateById_(cartDb,'CartItems','cart_item_id',existing.cart_item_id,{quantity:newQty,updated_at:now_()});
+    else append_(cartDb,'CartItems',{cart_item_id:id_('CRT'),cart_id:cart?cart.cart_id:'',user_id:user.user_id,product_id:p.product_id,quantity:qty,updated_at:now_()});
     return ok_({cart:cartForUser_(ss,user.user_id)});
   } catch(err){return fail_(err);}
 }
@@ -703,13 +718,14 @@ function addCartItem(token, productId, quantity) {
 function updateCartItem(token, productId, quantity) {
   try {
     const ss=db_(), user=auth_(token); requireRole_(user,['customer']);
-    const row=records_(ss,'CartItems').find(x=>x.user_id===user.user_id&&x.product_id===String(productId));
+    const cartDb=customerStorageForUser_(ss,user);
+    const row=records_(cartDb,'CartItems').find(x=>String(x.user_id)===String(user.user_id)&&String(x.product_id)===String(productId));
     if(!row) throw new Error('ไม่พบสินค้าในตะกร้า');
     const qty=Number(quantity);
-    if(qty<=0){deleteById_(ss,'CartItems','cart_item_id',row.cart_item_id);return ok_({cart:cartForUser_(ss,user.user_id)});}
+    if(qty<=0){deleteById_(cartDb,'CartItems','cart_item_id',row.cart_item_id);return ok_({cart:cartForUser_(ss,user.user_id)});}
     const p=findBy_(ss,'Products','product_id',row.product_id);
     if(!p||qty>Number(p.stock)) throw new Error('จำนวนสินค้าเกินสต็อก');
-    updateById_(ss,'CartItems','cart_item_id',row.cart_item_id,{quantity:Math.min(99,qty),updated_at:now_()});
+    updateById_(cartDb,'CartItems','cart_item_id',row.cart_item_id,{quantity:Math.min(99,qty),updated_at:now_()});
     return ok_({cart:cartForUser_(ss,user.user_id)});
   } catch(err){return fail_(err);}
 }
@@ -753,7 +769,8 @@ function cartGroupsForCheckout_(ss,cart){
 function previewCartCoupon(token,selectedProductIds,couponCode){
   try{
     const ss=db_(),user=auth_(token);requireRole_(user,['customer']);
-    const ids=parseCartProductIds_(selectedProductIds),cart=selectedCartRows_(ss,user.user_id,ids),groups=cartGroupsForCheckout_(ss,cart);
+    const cartDb=customerStorageForUser_(ss,user);
+    const ids=parseCartProductIds_(selectedProductIds),cart=selectedCartRows_(cartDb,user.user_id,ids),groups=cartGroupsForCheckout_(ss,cart);
     const deals=records_(ss,'FlashDeals'),subtotal=totalItemsValue_(ss,groups,deals);
     const coupon=String(couponCode||'').trim()?validateCoupon_(ss,couponCode,groups,deals):null;
     const discount=coupon?Math.min(subtotal,Number(coupon.discount)||0):0;
@@ -766,9 +783,10 @@ function removeSelectedCartItems(token,productIds){
   const lock=LockService.getScriptLock();
   try{
     const ss=db_(),user=auth_(token);requireRole_(user,['customer']);lock.waitLock(15000);
+    const cartDb=customerStorageForUser_(ss,user);
     const ids=parseCartProductIds_(productIds);if(!ids||!ids.length)throw new Error('กรุณาเลือกสินค้าที่ต้องการลบ');
-    const wanted=new Set(ids.map(String)),rows=records_(ss,'CartItems').filter(c=>String(c.user_id)===String(user.user_id)&&wanted.has(String(c.product_id)));
-    rows.forEach(c=>deleteById_(ss,'CartItems','cart_item_id',c.cart_item_id));
+    const wanted=new Set(ids.map(String)),rows=records_(cartDb,'CartItems').filter(c=>String(c.user_id)===String(user.user_id)&&wanted.has(String(c.product_id)));
+    rows.forEach(c=>deleteById_(cartDb,'CartItems','cart_item_id',c.cart_item_id));
     return ok_({removed:rows.length,cart:cartForUser_(ss,user.user_id)});
   }catch(err){return fail_(err);}finally{try{lock.releaseLock();}catch(e){}}
 }
@@ -777,12 +795,13 @@ function createOrder(token, form) {
   try {
     const ss=db_(),user=auth_(token);requireRole_(user,['customer']);
     lock.waitLock(20000);
+    const cartDb=customerStorageForUser_(ss,user);
     const name=clean_(form&&form.name,120),phone=normalizePhone_(form&&form.phone),address=clean_(form&&form.address,1000);
     const method=String((form&&form.paymentMethod)||'cod');
     if(!name||!phone||!address)throw new Error('กรุณากรอกชื่อผู้รับ เบอร์โทรศัพท์ และที่อยู่จัดส่งให้ครบ');
     if(!['cod','bank_transfer'].includes(method))throw new Error('วิธีชำระเงินไม่ถูกต้อง');
     const ids=parseCartProductIds_(form&&form.selectedProductIds);
-    const cart=selectedCartRows_(ss,user.user_id,ids);
+    const cart=selectedCartRows_(cartDb,user.user_id,ids);
     const shopsMap=cartGroupsForCheckout_(ss,cart);
     const settings=settingsObject_(ss),defaultShipping=Math.max(0,Number(settings.shipping_flat)||0),allDeals=records_(ss,'FlashDeals');
     const coupon=form&&form.couponCode?validateCoupon_(ss,form.couponCode,shopsMap,allDeals):null;
@@ -813,9 +832,11 @@ function createOrder(token, form) {
     });
     if(coupon){const c=coupon.coupon;updateById_(ss,'Coupons','coupon_id',c.coupon_id,{used_count:Number(c.used_count||0)+1});}
     // Remove only checked-out products. Unselected cart rows remain for the next purchase.
-    cart.forEach(c=>deleteById_(ss,'CartItems','cart_item_id',c.cart_item_id));
+    cart.forEach(c=>deleteById_(cartDb,'CartItems','cart_item_id',c.cart_item_id));
+    created.forEach(orderId=>createCustomerNotification_(ss,user.user_id,'order_created','ได้รับคำสั่งซื้อแล้ว','สร้างคำสั่งซื้อ '+orderId+' เรียบร้อย','order',orderId));
+    upsertCustomerDefaultAddress_(ss,user,{address_line:address,recipient_name:name,phone});
     logActivity_(ss,user.user_id,user.role,'CREATE_ORDER',{orderIds:created,checkoutGroupId:groupId,selectedProductIds:cart.map(c=>c.product_id)});
-    return ok_({orderIds:created,checkoutGroupId:groupId,message:'สร้างคำสั่งซื้อเรียบร้อย',remainingCartCount:records_(ss,'CartItems').filter(c=>String(c.user_id)===String(user.user_id)).length});
+    return ok_({orderIds:created,checkoutGroupId:groupId,message:'สร้างคำสั่งซื้อเรียบร้อย',remainingCartCount:records_(cartDb,'CartItems').filter(c=>String(c.user_id)===String(user.user_id)).length});
   }catch(err){return fail_(err);}finally{try{lock.releaseLock();}catch(e){}}
 }
 
@@ -932,6 +953,7 @@ function uploadPaymentProof(token, orderId, dataUrl, fileName) {
     // Payment slips contain banking data; keep the Drive file private to the script owner.
     const payment=findBy_(ss,'Payments','order_id',order.order_id);if(!payment)throw new Error('ไม่พบรายการชำระเงิน');
     updateById_(ss,'Payments','payment_id',payment.payment_id,{proof_url:'https://drive.google.com/uc?export=view&id='+file.getId(),reference:file.getId(),updated_at:now_()});
+    createCustomerNotification_(ss,user.user_id,'payment_proof_uploaded','ส่งหลักฐานการชำระเงินแล้ว','ระบบได้รับหลักฐานสำหรับคำสั่งซื้อ '+order.order_id,'order',order.order_id);
     logActivity_(ss,user.user_id,user.role,'UPLOAD_PAYMENT_PROOF',{orderId:order.order_id,fileId:file.getId()});
     return ok_({message:'อัปโหลดหลักฐานการโอนเงินแล้ว'});
   }catch(err){return fail_(err);}
@@ -952,6 +974,7 @@ function updateOrderStatus(token, orderId, status, trackingNumber) {
       const payment=findBy_(ss,'Payments','order_id',order.order_id);if(payment)updateById_(ss,'Payments','payment_id',payment.payment_id,{status:'paid',updated_at:now_()});
     }
     updateById_(ss,'Orders','order_id',order.order_id,patch);
+    if(status!==order.status)createCustomerNotification_(ss,order.customer_id,'order_status','อัปเดตสถานะคำสั่งซื้อ','คำสั่งซื้อ '+order.order_id+' เปลี่ยนสถานะเป็น '+status,'order',order.order_id);
     if(status==='completed'&&(patch.payment_status==='paid'||order.payment_status==='paid'))creditVendorBalance_(ss,order.order_id);
     logActivity_(ss,user.user_id,user.role,'UPDATE_ORDER_STATUS',{orderId,status});
     return ok_({message:'อัปเดตสถานะแล้ว'});
@@ -986,6 +1009,7 @@ function confirmOrderPayment(token, orderId) {
     if(!payment||!payment.proof_url)throw new Error('ลูกค้ายังไม่ได้ส่งหลักฐานการโอนเงิน');
     updateById_(ss,'Orders','order_id',order.order_id,{payment_status:'paid',updated_at:now_()});
     updateById_(ss,'Payments','payment_id',payment.payment_id,{status:'paid',updated_at:now_()});
+    createCustomerNotification_(ss,order.customer_id,'payment_confirmed','ยืนยันการชำระเงินแล้ว','ระบบยืนยันการชำระเงินของคำสั่งซื้อ '+order.order_id+' แล้ว','order',order.order_id);
     if(order.status==='completed')creditVendorBalance_(ss,order.order_id);
     logActivity_(ss,user.user_id,user.role,'CONFIRM_PAYMENT',{orderId:order.order_id});
     return ok_({message:'ยืนยันรับชำระเงินแล้ว'});
@@ -1078,8 +1102,18 @@ function changePassword(token, currentPassword, newPassword) {
 function toggleWishlist(token, productId) {
   try {
     const ss=db_(),user=auth_(token);requireRole_(user,['customer']);
-    const exists=records_(ss,'Wishlists').find(w=>w.user_id===user.user_id&&w.product_id===String(productId));
-    if(exists)deleteById_(ss,'Wishlists','wishlist_id',exists.wishlist_id);else append_(ss,'Wishlists',{wishlist_id:id_('WIS'),user_id:user.user_id,product_id:String(productId),created_at:now_()});
+    const customerDb=customerStorageForUser_(ss,user);
+    if(customerDb.getId()===ss.getId()){
+      const exists=records_(ss,'Wishlists').find(w=>String(w.user_id)===String(user.user_id)&&String(w.product_id)===String(productId));
+      if(exists)deleteById_(ss,'Wishlists','wishlist_id',exists.wishlist_id);
+      else append_(ss,'Wishlists',{wishlist_id:id_('WIS'),user_id:user.user_id,product_id:String(productId),created_at:now_()});
+      return ok_({active:!exists});
+    }
+    let list=records_(customerDb,'Wishlists').find(w=>String(w.user_id)===String(user.user_id));
+    if(!list){list={wishlist_id:'WIS-'+String(user.user_id),user_id:user.user_id,name:'รายการโปรด',created_at:now_(),updated_at:now_()};append_(customerDb,'Wishlists',list);}
+    const exists=records_(customerDb,'WishlistItems').find(w=>String(w.user_id)===String(user.user_id)&&String(w.product_id)===String(productId));
+    if(exists)deleteById_(customerDb,'WishlistItems','wishlist_item_id',exists.wishlist_item_id);
+    else append_(customerDb,'WishlistItems',{wishlist_item_id:id_('WLI'),wishlist_id:list.wishlist_id,user_id:user.user_id,product_id:String(productId),created_at:now_()});
     return ok_({active:!exists});
   }catch(err){return fail_(err);}
 }
@@ -2047,17 +2081,28 @@ function apiSpreadsheetId_(slot) {
 
 
 const TENANT_STORE_TABLES_ = {
-  customer: ['CustomerProfile','CartItems','Orders','OrderItems','Payments','ReturnRequests','Reviews','Wishlists','AccountPreferences','ChatMessages','ChatCRM','WebhookEvents'],
-  vendor: ['VendorProfile','Shops','Products','Orders','OrderItems','Payments','InventoryLogs','Payouts','ReturnRequests','Reviews','AccountPreferences','ChatMessages','ChatNotes','ChatCRM','ChatQuickReplies','WebhookEvents']
+  // Customer-only information lives in the shared CUSTOMER database.
+  // Orders, payments, returns and reviews remain canonical in ADMIN.
+  customer: ['Customers','CustomerAddresses','Carts','CartItems','Wishlists','WishlistItems','CustomerNotifications','CustomerPreferences','CustomerActivity','WebhookEvents'],
+  // Vendor database contains shop operations; transaction history is read from ADMIN by shop_id.
+  vendor: ['VendorProfile','Shops','Products','InventoryLogs','Payouts','AccountPreferences','ChatMessages','ChatNotes','ChatCRM','ChatQuickReplies','WebhookEvents']
 };
 const TENANT_EXTRA_HEADERS_ = {
-  CustomerProfile: ['user_id','username','email','name','phone','wallet_balance','status','created_at','updated_at'],
-  VendorProfile: ['user_id','shop_id','username','email','name','status','created_at','updated_at']
+  Customers: ['user_id','username','email','name','phone','avatar_url','status','created_at','updated_at'],
+  VendorProfile: ['user_id','shop_id','username','email','name','status','created_at','updated_at'],
+  CustomerAddresses: ['address_id','user_id','label','recipient_name','phone','address_line','is_default','created_at','updated_at'],
+  Carts: ['cart_id','user_id','status','created_at','updated_at'],
+  CartItems: ['cart_item_id','cart_id','user_id','product_id','quantity','updated_at'],
+  Wishlists: ['wishlist_id','user_id','name','created_at','updated_at'],
+  WishlistItems: ['wishlist_item_id','wishlist_id','user_id','product_id','created_at'],
+  CustomerNotifications: ['notification_id','user_id','notification_type','title','message','reference_type','reference_id','is_read','created_at'],
+  CustomerPreferences: ['preference_id','user_id','role','display_name','phone','avatar_url','position_label','chat_available','sound_notifications','primary_address','bank_name','bank_account_name','bank_account_number','updated_at'],
+  CustomerActivity: ['activity_id','user_id','action','details_json','created_at']
 };
 const TENANT_TABLE_KEYS_ = {
-  CustomerProfile:'user_id',VendorProfile:'user_id',Shops:'shop_id',CartItems:'cart_item_id',
-  Orders:'order_id',OrderItems:'order_item_id',Payments:'payment_id',ReturnRequests:'return_id',
-  Reviews:'review_id',Wishlists:'wishlist_id',AccountPreferences:'preference_id',
+  Customers:'user_id',VendorProfile:'user_id',Shops:'shop_id',CartItems:'cart_item_id',Carts:'cart_id',
+  CustomerAddresses:'address_id',Wishlists:'wishlist_id',WishlistItems:'wishlist_item_id',
+  CustomerNotifications:'notification_id',CustomerPreferences:'preference_id',CustomerActivity:'activity_id',
   Products:'product_id',InventoryLogs:'log_id',Payouts:'payout_id',ChatMessages:'message_id',
   ChatNotes:'note_id',ChatCRM:'crm_id',ChatQuickReplies:'quick_reply_id'
 };
@@ -2068,6 +2113,87 @@ function tenantConnection_(ss,type,tenantId) {
     String(row.tenant_id)===String(tenantId) &&
     String(row.status)==='active'
   ) || null;
+}
+function customerStorageForUser_(master,userOrId) {
+  const userId=typeof userOrId==='object'&&userOrId?String(userOrId.user_id||''):String(userOrId||'');
+  const connection=tenantConnection_(master,'customer','CUSTOMER');
+  if(!connection)return master; // Backward-compatible until the CUSTOMER database is connected.
+  const target=SpreadsheetApp.openById(normalizeGoogleId_(connection.spreadsheet_id,'CUSTOMER SHEET ID'));
+  ensureTenantSchema_(target,'customer');
+  return target;
+}
+function ensureCustomerCart_(customerDb,userId) {
+  let cart=records_(customerDb,'Carts').find(row=>String(row.user_id)===String(userId)&&String(row.status||'active')==='active');
+  if(!cart){
+    cart={cart_id:'CART-'+String(userId),user_id:String(userId),status:'active',created_at:now_(),updated_at:now_()};
+    append_(customerDb,'Carts',cart);
+  }
+  return cart;
+}
+function customerWishlistProductIds_(master,user) {
+  const customerDb=customerStorageForUser_(master,user);
+  if(customerDb.getId()===master.getId())return records_(master,'Wishlists').filter(row=>String(row.user_id)===String(user.user_id)).map(row=>String(row.product_id||'')).filter(Boolean);
+  return records_(customerDb,'WishlistItems').filter(row=>String(row.user_id)===String(user.user_id)).map(row=>String(row.product_id||'')).filter(Boolean);
+}
+function upsertCustomerDefaultAddress_(master,user,address) {
+  const connection=tenantConnection_(master,'customer','CUSTOMER');
+  if(!connection)return false;
+  const customerDb=customerStorageForUser_(master,user),value=address||{};
+  let row=records_(customerDb,'CustomerAddresses').find(item=>String(item.user_id)===String(user.user_id)&&String(item.is_default)==='true');
+  const patch={label:'ที่อยู่หลัก',recipient_name:clean_(value.recipient_name||user.name,120),phone:normalizePhone_(value.phone||user.phone||''),address_line:clean_(value.address_line,1000),is_default:true,updated_at:now_()};
+  if(row)updateById_(customerDb,'CustomerAddresses','address_id',row.address_id,patch);
+  else append_(customerDb,'CustomerAddresses',Object.assign({address_id:id_('ADDR'),user_id:user.user_id,created_at:now_()},patch));
+  return true;
+}
+function createCustomerNotification_(master,userId,type,title,message,referenceType,referenceId) {
+  const connection=tenantConnection_(master,'customer','CUSTOMER');
+  if(!connection)return false;
+  const customerDb=customerStorageForUser_(master,userId);
+  append_(customerDb,'CustomerNotifications',{notification_id:id_('NTF'),user_id:String(userId),notification_type:clean_(type,60),title:clean_(title,160),message:clean_(message,1000),reference_type:clean_(referenceType,40),reference_id:clean_(referenceId,120),is_read:false,created_at:now_()});
+  return true;
+}
+function markCustomerNotificationRead(token,notificationId) {
+  try{
+    const master=db_(),user=auth_(token);requireRole_(user,['customer']);
+    const customerDb=customerStorageForUser_(master,user);
+    if(customerDb.getId()===master.getId())return ok_({updated:false});
+    const row=records_(customerDb,'CustomerNotifications').find(item=>String(item.notification_id)===String(notificationId)&&String(item.user_id)===String(user.user_id));
+    if(!row)throw new Error('ไม่พบการแจ้งเตือน');
+    updateById_(customerDb,'CustomerNotifications','notification_id',row.notification_id,{is_read:true});
+    return ok_({updated:true});
+  }catch(err){return fail_(err);}
+}
+function migrateLegacyCustomerSchema_(customerDb) {
+  // Convert the former one-row-per-product Wishlists tab into Wishlists + WishlistItems.
+  const oldWishlists=records_(customerDb,'Wishlists').filter(row=>String(row.user_id||'')&&String(row.product_id||''));
+  oldWishlists.forEach(row=>{
+    const listId='WIS-'+String(row.user_id);
+    if(!records_(customerDb,'Wishlists').some(item=>String(item.user_id)===String(row.user_id)&&!item.product_id)){
+      append_(customerDb,'Wishlists',{wishlist_id:listId,user_id:row.user_id,name:'รายการโปรด',created_at:row.created_at||now_(),updated_at:now_()});
+    }
+    const itemId='WLI-'+String(row.wishlist_id||row.product_id);
+    if(!records_(customerDb,'WishlistItems').some(item=>String(item.wishlist_item_id)===itemId)){
+      append_(customerDb,'WishlistItems',{wishlist_item_id:itemId,wishlist_id:listId,user_id:row.user_id,product_id:row.product_id,created_at:row.created_at||now_()});
+    }
+    deleteById_(customerDb,'Wishlists','wishlist_id',row.wishlist_id);
+  });
+  // Keep existing customer-specific preferences but move them to the dedicated tab.
+  records_(customerDb,'AccountPreferences').filter(row=>String(row.role||'customer')==='customer').forEach(row=>{
+    if(!records_(customerDb,'CustomerPreferences').some(item=>String(item.user_id)===String(row.user_id))){
+      upsertTenantRecord_(customerDb,'customer','CustomerPreferences',row);
+    }
+  });
+  // Preserve previously mirrored customer profiles under the new Customers name.
+  records_(customerDb,'CustomerProfile').forEach(row=>{
+    if(!records_(customerDb,'Customers').some(item=>String(item.user_id)===String(row.user_id))){
+      upsertTenantRecord_(customerDb,'customer','Customers',tenantProfileRecord_(row,null,'customer'));
+    }
+  });
+  // Attach legacy cart rows to one cart per customer.
+  records_(customerDb,'CartItems').filter(row=>!String(row.cart_id||'')&&String(row.user_id||'')).forEach(row=>{
+    const cart=ensureCustomerCart_(customerDb,row.user_id);
+    updateById_(customerDb,'CartItems','cart_item_id',row.cart_item_id,{cart_id:cart.cart_id});
+  });
 }
 function roleConnectionProfile_(ss,scopeType,scopeId) {
   return records_(ss,'ConnectionProfiles').filter(row=>row.status==='active'&&row.scope_type===String(scopeType)&&String(row.scope_id)===String(scopeId)).sort((a,b)=>String(b.updated_at||b.created_at||'').localeCompare(String(a.updated_at||a.created_at||'')))[0]||null;
@@ -2140,11 +2266,12 @@ function ensureTenantSchema_(ss,type) {
       sheet.setFrozenRows(1);
     }
   });
+  if(type==='customer')migrateLegacyCustomerSchema_(ss);
   const defaultSheet=ss.getSheetByName('Sheet1');
   if(defaultSheet&&defaultSheet.getLastRow()===0&&ss.getSheets().length>1)ss.deleteSheet(defaultSheet);
 }
 function tenantProfileRecord_(user,shop,type) {
-  if(type==='customer')return {user_id:user.user_id,username:user.username||'',email:user.email||'',name:user.name||'',phone:normalizePhone_(user.phone),wallet_balance:Number(user.wallet_balance)||0,status:user.status||'',created_at:user.created_at||'',updated_at:user.updated_at||''};
+  if(type==='customer')return {user_id:user.user_id,username:user.username||'',email:user.email||'',name:user.name||'',phone:normalizePhone_(user.phone),avatar_url:'',status:user.status||'',created_at:user.created_at||'',updated_at:user.updated_at||''};
   return {user_id:user.user_id,shop_id:shop?shop.shop_id:'',username:user.username||'',email:user.email||'',name:user.name||'',status:user.status||'',created_at:user.created_at||'',updated_at:user.updated_at||''};
 }
 function upsertTenantRecord_(target,type,table,record) {
@@ -2192,7 +2319,7 @@ function tenantRecordTargets_(ss,table,record) {
     const role=String(record.role||'');
     if(role==='customer'){
       const c=tenantConnection_(ss,'customer','CUSTOMER');
-      if(c)add('customer','CUSTOMER','CustomerProfile',tenantProfileRecord_(record,null,'customer'));
+      if(c)add('customer','CUSTOMER','Customers',tenantProfileRecord_(record,null,'customer'));
     }else if(role==='vendor'){
       const shop=findBy_(ss,'Shops','owner_user_id',record.user_id);
       const c=shop?tenantConnection_(ss,'vendor',shop.shop_id):null;
@@ -2213,22 +2340,13 @@ function tenantRecordTargets_(ss,table,record) {
     const c=tenantConnection_(ss,'vendor',shopId);
     if(c)add('vendor',shopId,table,record);
   }
-  let customerId=String(record.customer_id||'');
-  if(table==='ChatMessages'&&String(record.conversation_type||'')==='vendor_admin')customerId='';
-  if(!customerId&&['CartItems','Wishlists','AccountPreferences','CustomerProfile'].indexOf(table)>=0)customerId=String(record.user_id||'');
-  if(!customerId&&table==='OrderItems'){const order=orderFor(record.order_id);customerId=String(order&&order.customer_id||'');}
-  if(!customerId&&table==='Payments'){const order=orderFor(record.order_id);customerId=String(order&&order.customer_id||'');}
-  if(!customerId&&table==='Reviews')customerId=String(record.customer_id||'');
-  if(table==='AccountPreferences'&&String(record.role)!=='customer')customerId='';
-  if(table==='ChatCRM'&&String(record.owner_role)!=='customer')customerId='';
   if(table==='AccountPreferences'&&String(record.role)==='vendor'){
     const shop=findBy_(ss,'Shops','owner_user_id',record.user_id),c=shop?tenantConnection_(ss,'vendor',shop.shop_id):null;
     if(c)add('vendor',shop.shop_id,'AccountPreferences',record);
   }
-  if(customerId&&TENANT_STORE_TABLES_.customer.indexOf(table)>=0){
-    const c=tenantConnection_(ss,'customer','CUSTOMER');
-    if(c)add('customer','CUSTOMER',table,record);
-  }
+  // CUSTOMER cart, address, wishlist, preferences, notifications and activity are
+  // written directly to the CUSTOMER spreadsheet by their owning service functions.
+  // ADMIN retains the canonical orders/payments/returns/reviews ledger.
   return targets;
 }
 function mirrorTenantRecord_(ss,table,record) {
@@ -2271,17 +2389,11 @@ function tenantSnapshotRows_(master,type,tenantId) {
     if(user)tables.VendorProfile=[tenantProfileRecord_(user,shop,'vendor')];
     tables.Shops=[shop];
     pick('Products',x=>String(x.shop_id)===String(tenantId));
-    const orders=records_(master,'Orders').filter(x=>String(x.shop_id)===String(tenantId));tables.Orders=orders;
-    const ids=new Set(orders.map(x=>String(x.order_id)));
-    tables.OrderItems=records_(master,'OrderItems').filter(x=>ids.has(String(x.order_id)));
-    tables.Payments=records_(master,'Payments').filter(x=>ids.has(String(x.order_id)));
+    // Orders, order items, payments, returns and reviews are intentionally not copied.
     pick('InventoryLogs',x=>String(x.shop_id)===String(tenantId));
     pick('Payouts',x=>String(x.shop_id)===String(tenantId));
     const ownerPrefs=records_(master,'AccountPreferences').filter(x=>String(x.user_id)===String(shop.owner_user_id)&&String(x.role)==='vendor');
     if(ownerPrefs.length)tables.AccountPreferences=ownerPrefs;
-    pick('ReturnRequests',x=>String(x.shop_id)===String(tenantId));
-    const productIds=new Set((tables.Products||[]).map(x=>String(x.product_id)));
-    tables.Reviews=records_(master,'Reviews').filter(x=>productIds.has(String(x.product_id)));
     pick('ChatMessages',x=>String(x.shop_id)===String(tenantId));
     pick('ChatNotes',x=>String(x.shop_id)===String(tenantId));
     pick('ChatCRM',x=>String(x.shop_id)===String(tenantId)&&String(x.owner_role)==='vendor');
@@ -2289,34 +2401,66 @@ function tenantSnapshotRows_(master,type,tenantId) {
     return tables;
   }
   if(String(tenantId)!=='CUSTOMER')throw new Error('Customer tenant ID ไม่ถูกต้อง');
+
+  // When replacing an existing CUSTOMER spreadsheet, migrate from that database first.
+  // For a first-time setup, migrate legacy cart/wishlist/preferences data from ADMIN.
+  const currentConnection=tenantConnection_(master,'customer','CUSTOMER');
+  let source=master;
+  if(currentConnection&&String(currentConnection.spreadsheet_id)!==String(master.getId())){
+    try{source=SpreadsheetApp.openById(currentConnection.spreadsheet_id);ensureTenantSchema_(source,'customer');}
+    catch(err){throw new Error('เปิดฐานข้อมูล CUSTOMER เดิมเพื่อย้ายข้อมูลไม่สำเร็จ: '+err.message);}
+  }
   const customers=records_(master,'Users').filter(x=>x.role==='customer');
   const customerIds=new Set(customers.map(x=>String(x.user_id)));
-  tables.CustomerProfile=customers.map(user=>tenantProfileRecord_(user,null,'customer'));
-  pick('CartItems',x=>customerIds.has(String(x.user_id)));
-  pick('Wishlists',x=>customerIds.has(String(x.user_id)));
-  pick('AccountPreferences',x=>customerIds.has(String(x.user_id))&&String(x.role)==='customer');
-  const orders=records_(master,'Orders').filter(x=>customerIds.has(String(x.customer_id)));tables.Orders=orders;
-  const ids=new Set(orders.map(x=>String(x.order_id)));
-  tables.OrderItems=records_(master,'OrderItems').filter(x=>ids.has(String(x.order_id)));
-  tables.Payments=records_(master,'Payments').filter(x=>ids.has(String(x.order_id)));
-  pick('ReturnRequests',x=>customerIds.has(String(x.customer_id)));
-  pick('Reviews',x=>customerIds.has(String(x.customer_id)));
-  pick('ChatMessages',x=>customerIds.has(String(x.customer_id)));
-  pick('ChatCRM',x=>customerIds.has(String(x.customer_id))&&String(x.owner_role)==='customer');
+  tables.Customers=customers.map(user=>tenantProfileRecord_(user,null,'customer'));
+
+  const sourceCarts=source.getId()===master.getId()?[]:records_(source,'Carts');
+  const cartByUser={};
+  sourceCarts.forEach(c=>{if(customerIds.has(String(c.user_id)))cartByUser[String(c.user_id)]=c;});
+  const sourceCartItems=records_(source,'CartItems').filter(x=>customerIds.has(String(x.user_id)));
+  sourceCartItems.forEach(item=>{
+    if(!cartByUser[String(item.user_id)])cartByUser[String(item.user_id)]={cart_id:'CART-'+String(item.user_id),user_id:item.user_id,status:'active',created_at:item.updated_at||now_(),updated_at:item.updated_at||now_()};
+  });
+  tables.Carts=Object.keys(cartByUser).map(key=>cartByUser[key]);
+  tables.CartItems=sourceCartItems.map(item=>Object.assign({},item,{cart_id:String(item.cart_id||cartByUser[String(item.user_id)].cart_id)}));
+
+  const legacyWishlists=records_(source,'Wishlists').filter(x=>customerIds.has(String(x.user_id)));
+  const sourceWishlistItems=source.getId()===master.getId()?[]:records_(source,'WishlistItems').filter(x=>customerIds.has(String(x.user_id)));
+  const wishlistUsers=new Set();
+  legacyWishlists.forEach(row=>wishlistUsers.add(String(row.user_id)));
+  sourceWishlistItems.forEach(row=>wishlistUsers.add(String(row.user_id)));
+  tables.Wishlists=Array.from(wishlistUsers).map(userId=>{
+    const existing=legacyWishlists.find(x=>String(x.user_id)===userId&&!x.product_id);
+    return existing&&existing.name?existing:{wishlist_id:'WIS-'+userId,user_id:userId,name:'รายการโปรด',created_at:now_(),updated_at:now_()};
+  });
+  const wishlistItems=sourceWishlistItems.slice();
+  legacyWishlists.filter(x=>x.product_id).forEach(row=>{
+    wishlistItems.push({wishlist_item_id:'WLI-'+String(row.wishlist_id||id_('WLI')),wishlist_id:'WIS-'+String(row.user_id),user_id:row.user_id,product_id:row.product_id,created_at:row.created_at||now_()});
+  });
+  tables.WishlistItems=wishlistItems;
+
+  let prefRows=[];
+  if(source.getId()!==master.getId()&&source.getSheetByName('CustomerPreferences'))prefRows=records_(source,'CustomerPreferences');
+  if(!prefRows.length)prefRows=records_(source,'AccountPreferences').filter(x=>customerIds.has(String(x.user_id))&&String(x.role||'customer')==='customer');
+  tables.CustomerPreferences=prefRows.filter(x=>customerIds.has(String(x.user_id)));
+
+  let addresses=source.getId()===master.getId()?[]:records_(source,'CustomerAddresses').filter(x=>customerIds.has(String(x.user_id)));
+  const prefByUser={};tables.CustomerPreferences.forEach(p=>prefByUser[String(p.user_id)]=p);
+  customers.forEach(user=>{
+    const pref=prefByUser[String(user.user_id)]||{};
+    if(!addresses.some(a=>String(a.user_id)===String(user.user_id))&&String(pref.primary_address||'').trim()){
+      addresses.push({address_id:'ADDR-'+String(user.user_id),user_id:user.user_id,label:'ที่อยู่หลัก',recipient_name:pref.display_name||user.name||'',phone:normalizePhone_(pref.phone||user.phone||''),address_line:pref.primary_address,is_default:true,created_at:user.created_at||now_(),updated_at:pref.updated_at||now_()});
+    }
+  });
+  tables.CustomerAddresses=addresses;
+  tables.CustomerNotifications=source.getId()===master.getId()?[]:records_(source,'CustomerNotifications').filter(x=>customerIds.has(String(x.user_id)));
+  tables.CustomerActivity=source.getId()===master.getId()?[]:records_(source,'CustomerActivity').filter(x=>customerIds.has(String(x.user_id)));
   return tables;
 }
 function seedTenantStorage_(master,tenant,type,tenantId) {
   ensureTenantSchema_(tenant,type);
   const tables=tenantSnapshotRows_(master,type,tenantId);
-  Object.keys(tables).forEach(table=>(tables[table]||[]).forEach(row=>{
-    const targetTable=table;
-    if(table==='CustomerProfile'||table==='VendorProfile')upsertTenantRecord_(tenant,type,table,row);
-    else (tables[table]||[]).forEach(()=>{});
-  }));
-  Object.keys(tables).forEach(table=>{
-    if(table==='CustomerProfile'||table==='VendorProfile')return;
-    (tables[table]||[]).forEach(row=>upsertTenantRecord_(tenant,type,table,row));
-  });
+  Object.keys(tables).forEach(table=>(tables[table]||[]).forEach(row=>upsertTenantRecord_(tenant,type,table,row)));
   return Object.keys(tables).reduce((sum,k)=>sum+(tables[k]||[]).length,0);
 }
 function createTenantStorage(token,type,tenantId,spreadsheetInput) {
@@ -2883,7 +3027,7 @@ function productImageGallery_(p){
   return images;
 }
 function publicProductBasic_(p){const images=productImageGallery_(p);return {productId:p.product_id,shopId:p.shop_id,categoryId:p.category_id,categoryName:p.category_name,name:p.name,description:p.description,price:Number(p.price)||0,compareAtPrice:Number(p.compare_at_price)||0,stock:Number(p.stock)||0,sku:p.sku,imageUrl:images[0]||'',imageGallery:images,status:p.status,featured:p.featured===true||String(p.featured)==='true',createdAt:p.created_at,updatedAt:p.updated_at||p.created_at};}
-function cartForUser_(ss,userId){const products=records_(ss,'Products'),shops=records_(ss,'Shops'),deals=records_(ss,'FlashDeals');return records_(ss,'CartItems').filter(c=>c.user_id===userId).map(c=>{const p=products.find(x=>x.product_id===c.product_id);const shop=p?shops.find(s=>s.shop_id===p.shop_id):null;return p?{product:publicProduct_(p,shops,ss,deals),quantity:Number(c.quantity)||0,shopName:shop?shop.shop_name:''}:null;}).filter(Boolean);}
+function cartForUser_(ss,userId){const user=findBy_(ss,'Users','user_id',userId),cartDb=user&&user.role==='customer'?customerStorageForUser_(ss,user):ss,products=records_(ss,'Products'),shops=records_(ss,'Shops'),deals=records_(ss,'FlashDeals');return records_(cartDb,'CartItems').filter(c=>String(c.user_id)===String(userId)).map(c=>{const p=products.find(x=>x.product_id===c.product_id);const shop=p?shops.find(s=>s.shop_id===p.shop_id):null;return p?{product:publicProduct_(p,shops,ss,deals),quantity:Number(c.quantity)||0,shopName:shop?shop.shop_name:''}:null;}).filter(Boolean);}
 function publicOrder_(o,ss,allItems,allShops,allPayments){const sourceItems=allItems||records_(ss,'OrderItems');const items=sourceItems.filter(i=>i.order_id===o.order_id).map(i=>({productId:i.product_id,name:i.product_name,imageUrl:i.product_image,unitPrice:Number(i.unit_price),quantity:Number(i.quantity),lineTotal:Number(i.line_total)}));const sourceShops=allShops||records_(ss,'Shops');const sourcePayments=allPayments||records_(ss,'Payments');const sh=sourceShops.find(x=>x.shop_id===o.shop_id);const payment=sourcePayments.find(x=>x.order_id===o.order_id)||{};return {orderId:o.order_id,checkoutGroupId:o.checkout_group_id,shopId:o.shop_id,shopName:sh?sh.shop_name:'',subtotal:Number(o.subtotal),shippingFee:Number(o.shipping_fee),total:Number(o.total_amount),commission:Number(o.commission_amount),vendorNet:Number(o.vendor_net_amount),shippingName:o.shipping_name,shippingPhone:normalizePhone_(o.shipping_phone),address:o.shipping_address,paymentMethod:o.payment_method,paymentStatus:o.payment_status,hasProof:!!payment.proof_url,balanceCredited:String(o.balance_credited)==='true',status:o.status,trackingNumber:o.tracking_number,createdAt:o.created_at,items};}
 function adminStats_(ss){const users=records_(ss,'Users'),shops=records_(ss,'Shops'),products=records_(ss,'Products'),orders=records_(ss,'Orders');const total=orders.filter(o=>o.status!=='cancelled').reduce((s,o)=>s+(Number(o.total_amount)||0),0);return {sales:total,orders:orders.length,shops:shops.length,users:users.length,products:products.length,pendingShops:shops.filter(s=>s.status==='pending').length,pendingOrders:orders.filter(o=>o.status==='new').length};}
 function creditVendorBalance_(ss,orderId){
@@ -2896,7 +3040,16 @@ function creditVendorBalance_(ss,orderId){
   return true;
 }
 function restoreOrderStock_(ss,order,userId){records_(ss,'OrderItems').filter(i=>i.order_id===order.order_id).forEach(i=>{const p=findBy_(ss,'Products','product_id',i.product_id);if(p){const n=Number(p.stock)+Number(i.quantity);updateById_(ss,'Products','product_id',p.product_id,{stock:n,updated_at:now_()});append_(ss,'InventoryLogs',{log_id:id_('INV'),product_id:p.product_id,shop_id:p.shop_id,change_qty:Number(i.quantity),stock_after:n,reason:'ORDER_CANCELLED',reference_id:order.order_id,created_by:userId,created_at:now_()});}});}
-function logActivity_(ss,userId,role,action,details){append_(ss,'ActivityLogs',{log_id:id_('LOG'),user_id:userId,role,action,details_json:JSON.stringify(details||{}),created_at:now_()});}
+function logActivity_(ss,userId,role,action,details){
+  const detailsJson=JSON.stringify(details||{}),createdAt=now_();
+  append_(ss,'ActivityLogs',{log_id:id_('LOG'),user_id:userId,role,action,details_json:detailsJson,created_at:createdAt});
+  if(String(role)==='customer'&&tenantConnection_(ss,'customer','CUSTOMER')){
+    try{
+      const customerDb=customerStorageForUser_(ss,userId);
+      append_(customerDb,'CustomerActivity',{activity_id:id_('CACT'),user_id:String(userId),action:String(action),details_json:detailsJson,created_at:createdAt});
+    }catch(err){try{PropertiesService.getScriptProperties().setProperty('NOVA_CUSTOMER_ACTIVITY_SYNC_ERROR',String(err&&err.message||err).slice(0,300));}catch(ignore){}}
+  }
+}
 function ownerOnly_(){
   const active=String(Session.getActiveUser().getEmail()||'').trim().toLowerCase();
   const effective=String(Session.getEffectiveUser().getEmail()||'').trim().toLowerCase();
