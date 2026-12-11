@@ -5,3 +5,7 @@
     <p>กำลังโหลดรายงานจาก Google Sheets…</p>
   </section>
 </template>
+
+<template id="nova-page--reports-shell">
+  <div class="nova-page-shell" data-page-shell="-reports"><div data-page-content></div></div>
+</template>
