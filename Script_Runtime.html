@@ -219,14 +219,65 @@
     while(root.children.length>4)root.firstElementChild?.remove();
     window.setTimeout(()=>{node.style.opacity='0';node.style.transform='translateY(-5px)';window.setTimeout(()=>node.remove(),180);},2600);
   }
+  const NOVA_ACTION_LOADING_LABELS={
+    'test-connection-profile':'กำลังตรวจสอบสิทธิ์...',
+    'test-tenant-storage':'กำลังตรวจสอบสิทธิ์...',
+    'test-api-slot':'กำลังตรวจสอบสิทธิ์...',
+    'save-tenant-connection-settings':'กำลังบันทึก...',
+    'save-tenant-storage':'กำลังบันทึก...',
+    'save-connection-settings':'กำลังบันทึก...'
+  };
+  function startInlineButtonLoading(button,label='กำลังบันทึก...'){
+    if(!button||button.tagName!=='BUTTON'||button.dataset.novaVisualLoading==='1'||button.disabled)return null;
+    button.dataset.novaVisualLoading='1';
+    button.dataset.novaOriginalHtml=button.innerHTML;
+    button.dataset.novaOriginalDisabled=button.disabled?'1':'0';
+    button.dataset.novaOriginalAriaBusy=button.getAttribute('aria-busy')||'';
+    button.disabled=true;
+    button.classList.add('nova-button-loading');
+    button.setAttribute('aria-busy','true');
+    button.innerHTML='<span class="nova-inline-spinner" aria-hidden="true"></span><span>'+esc(label)+'</span>';
+    return button;
+  }
+  function stopInlineButtonLoading(button){
+    if(!button)return;
+    if(button.isConnected&&button.dataset.novaVisualLoading==='1'){
+      button.innerHTML=button.dataset.novaOriginalHtml||button.innerHTML;
+      button.disabled=button.dataset.novaOriginalDisabled==='1';
+      button.classList.remove('nova-button-loading');
+      const oldBusy=button.dataset.novaOriginalAriaBusy||'';
+      if(oldBusy)button.setAttribute('aria-busy',oldBusy);else button.removeAttribute('aria-busy');
+    }
+    delete button.dataset.novaVisualLoading;
+    delete button.dataset.novaOriginalHtml;
+    delete button.dataset.novaOriginalDisabled;
+    delete button.dataset.novaOriginalAriaBusy;
+  }
   function beginActionButton(button){
     if(!button||button.tagName!=='BUTTON'||button.dataset.novaActionPending==='1')return null;
-    button.dataset.novaActionPending='1';return button;
+    button.dataset.novaActionPending='1';
+    const label=NOVA_ACTION_LOADING_LABELS[String(button.dataset.action||'')];
+    if(label)startInlineButtonLoading(button,label);
+    return button;
   }
   function endActionButton(button){
     if(!button)return;
-    if(button.isConnected)button.removeAttribute('aria-busy');
+    stopInlineButtonLoading(button);
     delete button.dataset.novaActionPending;
+  }
+  function getFormSubmitButtons(form){
+    if(!form)return [];
+    const inside=[...form.querySelectorAll('button[type="submit"],button:not([type]),input[type="submit"]')];
+    const associated=[...document.querySelectorAll('button[form],input[type="submit"][form]')].filter(button=>button.form===form);
+    return [...new Set([...inside,...associated])].filter(button=>button.tagName==='BUTTON');
+  }
+  function formLoadingLabel(form){
+    const id=String(form?.id||'');
+    if(id==='checkout-form')return 'กำลังสั่งซื้อ...';
+    if(id==='vendor-chat-form'||id==='admin-chat-form'||id==='chat-composer-form'||id==='customer-chat-composer-form')return 'กำลังส่ง...';
+    if(id==='payment-proof-form')return 'กำลังส่งหลักฐาน...';
+    if(id==='vendor-payout-form')return 'กำลังส่งคำขอ...';
+    return 'กำลังบันทึก...';
   }
   async function fetchAdminModuleFresh(id){
     const r=await call('getAdminModuleData',state.token,id);
@@ -3101,7 +3152,12 @@
   document.addEventListener('submit',async e=>{
     e.preventDefault();const f=e.target;
     if(f.dataset.novaSubmitting==='1')return;
-    f.dataset.novaSubmitting='1';const isChatComposer=f.id==='chat-composer-form'||f.id==='customer-chat-composer-form';if(isChatComposer){if(f.id==='chat-composer-form')state.chatComposerSending=true;else state.customerChatComposerSending=true;}if(!['auth-form','forgot-request-form','reset-password-form','newsletter-form','chat-composer-form','customer-chat-composer-form'].includes(f.id))
+    f.dataset.novaSubmitting='1';
+    const isChatComposer=f.id==='chat-composer-form'||f.id==='customer-chat-composer-form';
+    if(isChatComposer){if(f.id==='chat-composer-form')state.chatComposerSending=true;else state.customerChatComposerSending=true;}
+    const hasCentralSubmitHandler=!['auth-form','forgot-request-form','reset-password-form','newsletter-form','chat-composer-form','customer-chat-composer-form'].includes(f.id);
+    const formLoadingButtons=hasCentralSubmitHandler?getFormSubmitButtons(f).map(button=>startInlineButtonLoading(button,formLoadingLabel(f))).filter(Boolean):[];
+    if(hasCentralSubmitHandler)
     try{
       await waitForImageUploads(f);
       const fd=new FormData(f);
@@ -3156,7 +3212,11 @@
       if(f.id==='password-form'){const data=Object.fromEntries(fd.entries());await run('changePassword',state.token,data.currentPassword,data.newPassword);closeModal();toast('เปลี่ยนรหัสผ่านเรียบร้อย');return}
       if(f.id==='disable-two-factor-form'){const data=Object.fromEntries(fd.entries());await run('disableTwoFactor',state.token,data.password,data.code);await refreshAccount();closeModal();replaceAccountContentOnly();toast('ปิด 2FA แล้ว');return}
     }catch(err){toast(err.message||'บันทึกไม่สำเร็จ','error')}
-    finally{if(isChatComposer){if(f.id==='chat-composer-form')state.chatComposerSending=false;else state.customerChatComposerSending=false;}delete f.dataset.novaSubmitting;}
+    finally{
+      formLoadingButtons.forEach(stopInlineButtonLoading);
+      if(isChatComposer){if(f.id==='chat-composer-form')state.chatComposerSending=false;else state.customerChatComposerSending=false;}
+      delete f.dataset.novaSubmitting;
+    }
   });
   // Clicking empty workspace areas never clears the selected conversation.
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&activeChatScope())fetchChatWorkspace({paint:true});});
