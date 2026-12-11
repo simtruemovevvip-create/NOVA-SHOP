@@ -1,0 +1,17 @@
+<script>
+(function () {
+  'use strict';
+  // The Marketplace runtime stays separate so the initial HtmlService response remains lighter.
+  var runtimeUrl = new URL(window.location.href);
+  runtimeUrl.searchParams.delete('asset');
+  runtimeUrl.searchParams.set('asset', 'runtime');
+  var script = document.createElement('script');
+  script.src = runtimeUrl.toString();
+  script.async = false;
+  script.onerror = function () {
+    var app = document.getElementById('app');
+    if (app) app.innerHTML = '<main class="role-access-shell"><section class="role-access-card"><h1>โหลดระบบไม่สำเร็จ</h1><p>ไม่สามารถโหลด JavaScript ของ NOVA SHOP ได้ กรุณารีเฟรชและตรวจสอบการ Deploy</p></section></main>';
+  };
+  document.head.appendChild(script);
+})();
+</script>
