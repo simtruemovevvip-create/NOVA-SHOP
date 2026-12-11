@@ -6,6 +6,6 @@
   </section>
 </template>
 
-<template id="nova-page--payments-shell">
-  <div class="nova-page-shell" data-page-shell="-payments"><div data-page-content></div></div>
+<template id="nova-page-payments-shell">
+  <div class="nova-page-shell" data-page-shell="payments"><div data-page-content></div></div>
 </template>
