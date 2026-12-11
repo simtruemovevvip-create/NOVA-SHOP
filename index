@@ -394,6 +394,9 @@
     .form-drawer-body .field{min-height:43px;width:100%;border:1px solid #dfe3e9;background:#f8fafc;color:#1f2937;border-radius:10px;padding:10px 12px;font-size:14px;outline:none;transition:border-color .15s,box-shadow .15s,background .15s}
     .form-drawer-body .field:focus{background:#fff;border-color:#60a5fa;box-shadow:0 0 0 3px rgba(37,99,235,.11)}
     .form-drawer-body textarea.field{min-height:96px;resize:vertical}.field-help{display:block;margin-top:6px;color:#94a3b8;font-size:12px;line-height:1.5;font-weight:400}
+    /* Clean form layout: retain field headings and controls, remove helper copy below fields. */
+    form small,form .field-help,form .nova-image-upload-help,form .nova-announcement-field-help,form .chat-quick-field-help,form .account-secondary,
+    .form-group>small,.form-group>p,.form-group>.muted,.nova-settings-field>span>small,.nova-announcement-field>small{display:none!important}
     .form-drawer-body .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}.form-drawer-body .form-grid>.form-group{min-width:0}
     .form-drawer-body .image-preview{border:1px dashed #cbd5e1;border-radius:12px;background:#f8fafc;min-height:150px}
     .form-drawer-body .notice{margin:12px 0}
