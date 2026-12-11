@@ -5,3 +5,7 @@
     <p>กำลังโหลดแดชบอร์ดจาก Google Sheets…</p>
   </section>
 </template>
+
+<template id="nova-page--dashboard-shell">
+  <div class="nova-page-shell" data-page-shell="-dashboard"><div data-page-content></div></div>
+</template>
