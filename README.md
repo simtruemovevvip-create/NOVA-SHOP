@@ -1,14 +1,13 @@
-# NOVA SHOP v1.7.0
+# NOVA SHOP v1.8.0 — Role-based Apps Script Entry Points
 
-## v1.7.0 — Modular HTML + Lazy Loading
-- The active Apps Script entry point is now `Index.html`, with CSS in `Style.html` and the JavaScript runtime in `Script.html`.
-- `Code.gs` provides `include(filename)` and serves `Script.html` as a separate JavaScript asset to keep the initial HTML response small.
-- Each menu has a `Page_*.html` file with a page-shell template and a matching loading template. The ADMIN/VENDOR/customer account/public storefront render through those per-page shells, then the module renderer fills the page when data arrives.
-- ADMIN modules use the existing per-module client cache, and `getAdminModuleData()` reads only the sheets needed by the active module. VENDOR modules use `getVendorModuleData(token, module)` with a separate per-module client cache.
-- ADMIN/VENDOR startup uses `getWorkspaceBootstrap(token)` and a slim account response. Product, order, chat and payout lists are loaded only for the currently selected workspace module. CUSTOMER startup uses `getAccountSummary(token)` and loads full account history only when Account, Cart or Chat is opened.
-- Customer storefront and account flows keep the existing data APIs. The full public catalog is fetched only when the public storefront is opened from an ADMIN/VENDOR workspace.
-- Google Sheets remains the source of truth. No local database or demo records are added.
-
+## v1.8.0 — แยกทางเข้าตามบทบาทผู้ใช้งาน
+- Code.gs route ผ่าน doGet(e) ตาม URL Parameter: ?role=customer, ?role=shop และ ?role=admin
+- App_Customer.html, App_Shop.html และ App_Owner.html เป็นหน้าเริ่มต้นแยกตามบทบาท โดยใช้ include('Style') และ include('Script') ร่วมกัน
+- Style.html เก็บ CSS กลาง ส่วน Script.html เป็นตัวโหลด runtime กลาง; Script_Runtime.html เก็บ JavaScript Marketplace เดิมและให้ doGet ส่งเป็น asset แยก
+- ค่า role เลือกหน้า UI เท่านั้น ไม่ได้ให้สิทธิ์เข้าถึงข้อมูล: APIs ฝั่ง Code.gs ยังคงตรวจสอบ Session และ role ด้วยระบบเดิม
+- หากเปิด /exec โดยไม่ระบุ role จะใช้โหมด auto เพื่อรักษาการเข้าใช้งานเดิม และปรับ URL หลังเข้าสู่ระบบตาม role จริง
+- การเปลี่ยนหน้าและการบันทึกแบบ Optimistic UI เดิมยังทำงานใน SPA; ข้อมูลบัญชีและโมดูลจะโหลดตาม role/หน้าที่เปิด
+- ไฟล์ code, index และ client ที่ไม่มีนามสกุลใน root เป็น Legacy snapshots สำหรับอ้างอิง ไม่ใช่ไฟล์หลักที่ต้องนำเข้า Apps Script เมื่อใช้โครงสร้าง v1.8.0
 
 ## v1.6.0
 - User roles are read-only; manual customer/vendor role changes are disabled in the UI and backend.
@@ -45,18 +44,20 @@ Google Apps Script multi-vendor marketplace.
 - Optional product video playback from HTTPS video URLs or Google Drive preview URLs.
 - Shop follow/chat actions remain connected to the existing marketplace services.
 
-## Deploy
-1. Open the existing Apps Script project.
-2. Replace the HTML file named `index` and the script file `code.gs`.
-3. Create (or replace) an **HTML file named exactly `client`** and paste the contents of the repository's `client` file into it. Do not add `<script>` or `</script>` tags around its contents.
-4. Save all three files. The `doGet()` handler serves `client` through a separate `ContentService.MimeType.JAVASCRIPT` endpoint at `/exec?asset=client`.
-5. In the Apps Script editor, run an owner-only setup/diagnostic function if Google requests new permissions, and approve the requested scopes.
-6. Deploy → Manage deployments → Edit → New version → Deploy.
-7. Open the existing Web App URL ending in `/exec` and hard refresh the browser.
+## Deploy — Google Apps Script
 
-Keep the existing Spreadsheet ID, Drive Folder ID and Script Properties. Do not run `setupSystem()` again for this storefront-only update.
+1. เปิด Apps Script project เดิมที่ผูกกับ Google Sheets หลักของ NOVA SHOP
+2. เพิ่ม Script file ชื่อ Code.gs แล้ววางเนื้อหาจาก repository
+3. เพิ่ม HTML files ให้ตรงชื่อ: App_Customer, App_Shop, App_Owner, Style, Script และ Script_Runtime (Apps Script จะแสดงนามสกุล .html ให้อัตโนมัติ)
+4. คง Script Properties, Spreadsheet ID, Drive Folder ID และข้อมูลชีตเดิมไว้ ไม่ต้องสร้างฐานข้อมูลใหม่
+5. Deploy → Manage deployments → Edit → New version → Deploy
+6. ใช้ URL สำหรับแต่ละบทบาท:
+   - ลูกค้า: /exec?role=customer
+   - ร้านค้า: /exec?role=shop
+   - เจ้าของระบบ: /exec?role=admin
+   - /exec โดยไม่ระบุ role จะใช้การตรวจ role หลังเข้าสู่ระบบแบบอัตโนมัติ
 
-
+role เป็นเพียงตัวเลือกหน้าเริ่มต้น ระบบยังต้องเข้าสู่ระบบด้วยบัญชีจริง และ backend จะตรวจสิทธิ์ก่อนอ่าน/แก้ไขข้อมูลทุกครั้ง
 ## Connection settings and Webhook API
 
 The admin page **ตั้งค่าร้านค้า** now manages Google connection values without hard-coding them in source files:
@@ -122,50 +123,27 @@ The frontend JavaScript is deliberately kept in a separate Apps Script HTML file
 - VENDOR display formats: `inline`, `marquee`; page targets: `all`, `overview`, `products`, `orders`, `chats`, `payouts`, `shop`, `account`.
 - VENDOR inline/ticker notices render immediately below the workspace navbar. Ticker color and text size vary by notice type.
 
-## Modular Apps Script file map
+## Canonical Apps Script file map (v1.8.0)
+
 ```text
 Code.gs
-Index.html
+App_Customer.html
+App_Shop.html
+App_Owner.html
 Style.html
 Script.html
-Page_Dashboard.html
-Page_Products.html
-Page_Categories.html
-Page_Inventory.html
-Page_Orders.html
-Page_Payments.html
-Page_Shipping.html
-Page_Customers.html
-Page_Sellers.html
-Page_Chat.html
-Page_OfficialStore.html
-Page_OfficialProducts.html
-Page_OfficialOrders.html
-Page_OfficialChat.html
-Page_FlashDeals.html
-Page_Returns.html
-Page_Payouts.html
-Page_Promotions.html
-Page_Coupons.html
-Page_Reviews.html
-Page_Banners.html
-Page_Reports.html
-Page_GeneralSettings.html
-Page_Announcements.html
-Page_StoreSettings.html
-Page_Roles.html
-Page_Activity.html
-Page_Subscribers.html
-Page_DemoData.html
-Page_Backups.html
-Page_VendorOverview.html
-Page_VendorProducts.html
-Page_VendorOrders.html
-Page_VendorChat.html
-Page_VendorPayouts.html
-Page_VendorShop.html
-Page_PublicStore.html
-Page_Account.html
+Script_Runtime.html
 ```
 
-`index` and `client` are retained as legacy source files; the active Web App now serves `Index.html` and `Script.html`.
+### URL routing
+- /exec?role=customer — Marketplace และบัญชีลูกค้า
+- /exec?role=shop — ศูนย์จัดการร้านค้า (internal role: vendor)
+- /exec?role=admin — เจ้าของระบบ / Admin Console
+- /exec — โหมดอัตโนมัติ รองรับ URL เดิมและปรับ role หลังเข้าสู่ระบบ
+
+### Shared files
+- Style.html — CSS ที่ใช้ร่วมกันทั้งสามพื้นที่
+- Script.html — shared runtime loader
+- Script_Runtime.html — existing Marketplace SPA runtime (served separately as JavaScript)
+
+ไฟล์ extensionless code, index และ client ยังคงอยู่ใน repository เพื่ออ้างอิงย้อนหลัง แต่ให้ใช้ไฟล์ canonical ด้านบนเมื่อตั้งค่า Apps Script v1.8.0
