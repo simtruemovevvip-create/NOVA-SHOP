@@ -1,13 +1,13 @@
-# NOVA SHOP v1.8.0 — Role-based Apps Script Entry Points
+# NOVA SHOP v1.8.2 — Faster Role-based Apps Script Entry Points
 
-## v1.8.0 — แยกทางเข้าตามบทบาทผู้ใช้งาน
+## v1.8.2 — แยกทางเข้าและเร่งการโหลดตามบทบาทผู้ใช้งาน
 - Code.gs route ผ่าน doGet(e) ตาม URL Parameter: ?role=customer, ?role=shop และ ?role=admin
 - App_Customer.html, App_Shop.html และ App_Owner.html เป็นหน้าเริ่มต้นแยกตามบทบาท โดยใช้ include('Style') และ include('Script') ร่วมกัน
-- Style.html เก็บ CSS กลาง โดยหน้า Shop/Owner จะโหลด CSS หลังตรวจ Session หรือ Login ผ่านแล้ว ส่วน Script.html เลือกตัวโหลด Pre-Auth หรือ runtime ตามบทบาท; Script_PreAuth.html เป็น Login/Session bundle ขนาดเล็ก และ Script_Runtime.html เป็น SPA หลัก
+- Style.html เก็บ CSS กลาง โดยหน้า Customer include CSS ตั้งแต่เริ่ม ส่วน Shop/Owner โหลด CSS ผ่าน asset stylejs หลังตรวจ Session หรือ Login ผ่านแล้ว; Script.html เลือกตัวโหลด Pre-Auth หรือ runtime ตามบทบาท; Script_PreAuth.html เป็น Login/Session bundle ขนาดเล็ก และ Script_Runtime.html เป็น SPA หลัก
 - ค่า role เลือกหน้า UI เท่านั้น ไม่ได้ให้สิทธิ์เข้าถึงข้อมูล: APIs ฝั่ง Code.gs ยังคงตรวจสอบ Session และ role ด้วยระบบเดิม
 - หากเปิด /exec โดยไม่ระบุ role จะใช้โหมด auto เพื่อรักษาการเข้าใช้งานเดิม และเลือก workspace จาก role จริงหลังเข้าสู่ระบบ โดยไม่บังคับเปลี่ยน URL
 - การเปลี่ยนหน้าและการบันทึกแบบ Optimistic UI เดิมยังทำงานใน SPA; ข้อมูลบัญชีและโมดูลจะโหลดตาม role/หน้าที่เปิด
-- ไฟล์ code, index และ client ที่ไม่มีนามสกุลใน root เป็น Legacy snapshots สำหรับอ้างอิง ไม่ใช่ไฟล์หลักที่ต้องนำเข้า Apps Script เมื่อใช้โครงสร้าง v1.8.0
+- ไฟล์ code, index และ client ที่ไม่มีนามสกุลใน root เป็น Legacy snapshots สำหรับอ้างอิง ไม่ใช่ไฟล์หลักที่ต้องนำเข้า Apps Script เมื่อใช้โครงสร้าง v1.8.2
 - v1.8.1 performance: Shop/Owner entry pages show login without loading the public catalogue; existing Shop/Owner sessions are checked through the lightweight `getSessionIdentity()` endpoint.
 - Login reuses the trusted user returned by `loginUser()`; it no longer reloads the full public catalogue after authentication. Owner Dashboard loads without the full Account page payload.
 - `getAdminModuleData()` reads module-specific sheets lazily, and repeated table reads within one request are memoized. User/session lookups use targeted column searches; row updates preserve all unmodified cells.
@@ -129,7 +129,7 @@ The frontend JavaScript is deliberately kept in the separate Apps Script HTML fi
 - VENDOR display formats: `inline`, `marquee`; page targets: `all`, `overview`, `products`, `orders`, `chats`, `payouts`, `shop`, `account`.
 - VENDOR inline/ticker notices render immediately below the workspace navbar. Ticker color and text size vary by notice type.
 
-## Canonical Apps Script file map (v1.8.0)
+## Canonical Apps Script file map (v1.8.2)
 
 ```text
 Code.gs
@@ -138,6 +138,7 @@ App_Shop.html
 App_Owner.html
 Style.html
 Script.html
+Script_PreAuth.html
 Script_Runtime.html
 ```
 
