@@ -6,6 +6,6 @@
   </section>
 </template>
 
-<template id="nova-page--reports-shell">
-  <div class="nova-page-shell" data-page-shell="-reports"><div data-page-content></div></div>
+<template id="nova-page-reports-shell">
+  <div class="nova-page-shell" data-page-shell="reports"><div data-page-content></div></div>
 </template>
