@@ -19,7 +19,10 @@
     .role-access-card p{font-size:13px;line-height:1.75;color:#777;margin:0 0 20px}
     .role-access-icon{font-size:38px}
   </style>
-  <script>window.NOVA_APP_ROLE = '<?= appRole ?>';</script>
+  <script>
+    window.NOVA_APP_ROLE = '<?= appRole ?>';
+    window.NOVA_WEB_APP_URL = '<?= webAppUrl ?>';
+  </script>
 </head>
 <body class="nova-entry nova-entry-customer" data-nova-role="customer">
   <div id="app">
