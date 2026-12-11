@@ -667,19 +667,20 @@
         const customerConnected=!!customerStorage.configured;
         const customerCard=
           '<article class="nova-tenant-role-card nova-customer-tenant-card">'+
-            '<div class="nova-tenant-role-title"><span class="nova-connection-icon">♧</span><div><b>ลูกค้า (CUSTOMER)</b><small>แก้ไขข้อมูลเชื่อมต่อ CUSTOMER ชุดเดิมได้โดยตรง</small></div></div>'+
+            '<div class="nova-tenant-role-title"><span class="nova-connection-icon">♧</span><div><b>ลูกค้า (CUSTOMER)</b><small>ฐานข้อมูลลูกค้าส่วนกลาง ใช้ร่วมกันสำหรับบัญชีลูกค้าทุกคน</small></div></div>'+
             '<div class="nova-customer-storage-content">'+
-              '<div class="nova-tenant-store-head"><div><b>ฐานข้อมูลลูกค้าส่วนกลาง</b><small>ใช้ร่วมกันสำหรับบัญชี CUSTOMER ทุกคน</small></div><span class="nova-api-state '+(customerConnected?'is-ready':'')+'">'+(customerConnected?'เชื่อมต่อแล้ว':'ยังไม่มีฐานข้อมูล')+'</span></div>'+
+              '<div class="nova-tenant-store-head"><div><b>ฐานข้อมูลลูกค้าส่วนกลาง</b><small>'+(customerConnected?'เชื่อมต่อแล้ว':'ยังไม่ได้เชื่อมต่อ')+'</small></div><span class="nova-api-state '+(customerConnected?'is-ready':'')+'">'+(customerConnected?'เชื่อมต่อแล้ว':'ยังไม่มีฐานข้อมูล')+'</span></div>'+
               '<div class="nova-tenant-storage-editor" data-tenant-connection-editor data-tenant-type="customer" data-tenant-id="CUSTOMER">'+
                 '<label class="nova-settings-field"><span><b>CUSTOMER SHEET ID</b><small>ใส่ ID ใหม่เพื่อแทนที่ฐานข้อมูลเดิม หรือเว้นว่างเพื่อใช้ค่าเดิม</small></span><input class="field" name="sheetId" value="'+esc(customerStorage.spreadsheetId||'')+'" placeholder="Google Spreadsheet ID หรือ URL"></label>'+
                 '<label class="nova-settings-field"><span><b>FOLDER ID</b><small>โฟลเดอร์เก็บรูปภาพและไฟล์ของลูกค้า</small></span><input class="field" name="folderId" value="'+esc(customerStorage.folderId||'')+'" placeholder="Google Drive Folder ID หรือ URL"></label>'+
                 '<label class="nova-settings-field"><span><b>WEB APP URL</b><small>URL สำหรับการเชื่อมต่อของ CUSTOMER</small></span><input class="field" name="webAppUrl" value="'+esc(customerStorage.webAppUrl||'')+'" placeholder="https://script.google.com/macros/s/.../exec"></label>'+
+                '<div class="nova-tenant-meta"><span>CUSTOMER API ID</span><b>'+(customerStorage.apiConfigured?'เชื่อมต่อแล้ว ····'+esc(customerStorage.last4||''):'ยังไม่มี API ID')+'</b></div>'+
                 '<div class="nova-tenant-action-bar">'+
                   '<button type="button" class="btn primary" data-action="save-tenant-connection-settings" data-tenant-type="customer" data-tenant-id="CUSTOMER">บันทึก</button>'+
                   '<button type="button" class="btn" data-action="rotate-tenant-api-key" data-tenant-type="customer" data-tenant-id="CUSTOMER" '+(customerConnected?'':'disabled')+'>สร้าง API ID ใหม่</button>'+
                   (customerStorage.profileId?'<button type="button" class="btn" data-action="test-connection-profile" data-profile-id="'+esc(customerStorage.profileId)+'">ทดสอบการเชื่อมต่อ</button>':'<button type="button" class="btn" disabled>ทดสอบการเชื่อมต่อ</button>')+
                 '</div>'+
-              '<div class="nova-tenant-meta"><span>CUSTOMER API ID</span><b>'+(customerStorage.apiConfigured?'เชื่อมต่อแล้ว ····'+esc(customerStorage.last4||''):'ยังไม่มี API ID')+'</b></div>'+
+              '</div>'+
             '</div>'+
           '</article>';
         const vendorCards=(d.shops||[]).map(shop=>{
