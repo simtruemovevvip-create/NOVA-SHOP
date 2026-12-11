@@ -2607,7 +2607,6 @@ function connectionSettingsObject_(ss) {
   });
   const database = ss || db_();
   result.tenantConnections = tenantConnectionsObject_(database);
-  result.connectionProfiles = connectionProfilesObject_(database);
   const adminProfile=roleConnectionProfile_(database,'admin','ADMIN');
   result.adminConnection={profileId:adminProfile?.profile_id||'',spreadsheetId:result.idsheetA,folderId:result.folderId,webAppUrl:result.webAppUrl};
   result.tenantSyncError = props.getProperty('NOVA_TENANT_SYNC_LAST_ERROR') || '';
