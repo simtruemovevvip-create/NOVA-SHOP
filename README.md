@@ -1,4 +1,4 @@
-# NOVA SHOP v1.4.2
+# NOVA SHOP v1.4.3
 
 Google Apps Script multi-vendor marketplace.
 
@@ -38,7 +38,7 @@ The admin page **ตั้งค่าร้านค้า** now manages Google
 - `idapiA`–`idapiD`: generated API keys for webhook intake. Keys are stored as hashes in Script Properties and shown in full only once.
 - `ADMIN_PASSWORD`: change the owner password in the Security card. The password is saved as a salted hash in the Users sheet, not as plaintext.
 
-Connection IDs and API hashes are stored in Apps Script Script Properties. Do not add secrets to this public repository. The existing single-key API continues to work through slot A for backward compatibility.
+ADMIN primary IDs and legacy API hashes are stored in Apps Script Script Properties; role-specific FOLDER ID and WEB APP URL values are stored in the ADMIN database's ConnectionProfiles tab. Tenant API IDs are stored as hashes in TenantConnections. Do not add secrets to this public repository. The existing single-key API continues to work through slot A for backward compatibility.
 
 See [API_GUIDE.md](API_GUIDE.md) for setup steps, request examples, slot mapping, responses and security guidance.
 
@@ -51,7 +51,7 @@ The **ตั้งค่าระบบ** page displays three fixed role cards:
 
 There is no longer an **เพิ่มการเชื่อมต่อ** action or multiple-profile editor. Replace the old values directly in the inputs and save that role card. For CUSTOMER/VENDOR, changing to a different SHEET ID copies the scoped records into the new sheet and rotates that tenant's API ID; the new API ID is shown once for copying. Leaving the SHEET ID unchanged updates the FOLDER ID and WEB APP URL without rotating the API ID.
 
-The primary database keeps one active ConnectionProfiles row per role, used to store the role-specific folder and Web App URL. The schema migrates automatically when the updated code.gs opens the database. New image uploads, payment proof files and chat attachments use the role's FOLDER ID; ADMIN backups use the ADMIN folder. If no role-specific folder is configured, the global FOLDER_ID remains the fallback.
+The primary database keeps one active ConnectionProfiles row per role, used to store the role-specific folder and Web App URL. The schema migrates automatically when the updated code.gs opens the database. After replacing the three source files, run authorizeConnectionProfileServices() once in the Apps Script editor and approve the requested Drive and external-request permissions. New image uploads, payment proof files and chat attachments use the role's FOLDER ID; ADMIN backups use the ADMIN folder. If no role-specific folder is configured, the global FOLDER_ID remains the fallback.
 
 ## Loading large client-side code
 
