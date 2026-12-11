@@ -3076,7 +3076,9 @@ body.nova-password-required .form-drawer{max-width:520px}
 
 
 
-/* Lazy-loaded page skeletons. */
+/* Modular page wrappers and lazy-loaded page skeletons. */
+.nova-page-shell{min-width:0;width:100%}
+
 .nova-page-loading{display:grid;gap:16px;min-height:220px;padding:4px 0;color:var(--muted)}
 .nova-page-loading-title{height:18px;width:min(260px,45%);border-radius:8px;background:linear-gradient(90deg,#eef0f5 20%,#f8f9fc 45%,#eef0f5 70%);background-size:220% 100%;animation:nova-skeleton-shimmer 1.25s infinite}
 .nova-page-loading-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
