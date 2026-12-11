@@ -3073,6 +3073,15 @@ body.nova-password-required .drawer-backdrop{pointer-events:none!important;opaci
 body.nova-password-required .form-drawer-actions .drawer-cancel-btn{display:none!important}
 body.nova-password-required .form-drawer{max-width:520px}
 
+/* NOVA SHOP v1.8.7 — Dashboard skeleton table layout */
+.nova-dashboard-table-skeleton{padding:0;gap:0;overflow:hidden}
+.nova-dashboard-skeleton-toolbar{min-height:66px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line,#e2e8f0)}
+.nova-dashboard-skeleton-toolbar>div:first-child{display:grid;gap:8px;min-width:110px;flex:1}
+.nova-dashboard-skeleton-toolbar>div:last-child{display:flex;align-items:center;gap:8px}
+.nova-dashboard-table-skeleton .nova-skeleton-table-head,.nova-dashboard-table-skeleton .nova-skeleton-table-row{grid-template-columns:repeat(4,minmax(0,1fr))}
+body[data-theme='dark'] .nova-dashboard-skeleton-toolbar{border-color:#30363d}
+@media(max-width:650px){.nova-dashboard-skeleton-toolbar{padding:11px;gap:8px}.nova-dashboard-skeleton-toolbar>div:last-child{gap:5px}.nova-dashboard-table-skeleton .nova-skeleton-table-head,.nova-dashboard-table-skeleton .nova-skeleton-table-row{gap:7px;padding:11px 9px}}
+
 /* NOVA SHOP v1.8.4 — Unified loading states */
 :root{--nova-loading-blue:#2563EB}
 #nova-top-progress{position:fixed;top:0;left:0;right:0;height:3px;z-index:10000;pointer-events:none;opacity:0;overflow:hidden;transition:opacity .16s ease}
