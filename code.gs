@@ -20,8 +20,8 @@ const FOLDER_ID = '';
 
 const APP_CONFIG = {
   NAME: 'NOVA SHOP',
-  APP_VERSION: '1.5.5',
-  VERSION: '1.5.5', // Member profile polish and public shop storefront.
+  APP_VERSION: '1.5.6',
+  VERSION: '1.5.6', // Member profile polish and public shop storefront.
   SESSION_HOURS: 24,
   MAX_IMAGE_BYTES: 3 * 1024 * 1024,
   DEFAULT_COMMISSION: 5,
