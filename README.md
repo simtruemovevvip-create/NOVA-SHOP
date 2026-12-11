@@ -1,4 +1,10 @@
-# NOVA SHOP v1.8.6 — Load Only the Current Page
+# NOVA SHOP v1.8.7 — Full-Page Dashboard Skeleton
+
+## v1.8.7 — Full-page Dashboard Skeleton with Shimmer
+- Added a full-viewport workspace loading skeleton with a profile/sidebar, search header, eight summary cards arranged as four columns by two rows, and a four-column table with six placeholder rows.
+- Light mode uses a `#F8FAFC` canvas, white cards and `#E2E8F0` shimmer bars. Dark mode uses `#0d1117`, `#161b22`, and a `#1f242c` to `#30363d` shimmer.
+- The skeleton appears immediately on Owner/Shop entry and when an Auto route resumes a saved Admin/Vendor workspace; it is replaced by the selected page once session validation and page data loading finish.
+- Dashboard module loading now uses the specified 8-card and 4-column by 6-row table skeleton. Reduced-motion preferences are respected.
 
 ## v1.8.6 — Load only the current page after refresh
 - The Auto entry validates the saved authenticated route before requesting public storefront data. Admin/Vendor refreshes load only the saved workspace module.
