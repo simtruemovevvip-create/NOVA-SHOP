@@ -20,8 +20,8 @@ const FOLDER_ID = '';
 
 const APP_CONFIG = {
   NAME: 'NOVA SHOP',
-  APP_VERSION: '1.5.0',
-  VERSION: '1.5.0', // Customer data separation; centralized ADMIN order ledger.
+  APP_VERSION: '1.5.1',
+  VERSION: '1.5.1', // General settings split and live platform announcements.
   SESSION_HOURS: 24,
   MAX_IMAGE_BYTES: 3 * 1024 * 1024,
   DEFAULT_COMMISSION: 5,
@@ -54,6 +54,7 @@ const TABLES = {
   Promotions: ['promotion_id','name','description','discount_type','discount_value','start_at','end_at','status','created_at','updated_at'],
   FlashDeals: ['deal_id','product_id','discount_type','discount_value','start_at','end_at','quota','sold','status','created_at','updated_at'],
   Banners: ['banner_id','title','subtitle','image_url','target_url','position','sort_order','start_at','end_at','status','created_at','updated_at'],
+  Announcements: ['announcement_id','title','message','type','sort_order','start_at','end_at','status','created_at','updated_at'],
   Subscribers: ['subscriber_id','email','status','source','created_at','updated_at'],
   Backups: ['backup_id','file_id','file_name','size_bytes','created_at','created_by','status'],
   AccountPreferences: ['preference_id','user_id','role','display_name','phone','avatar_url','position_label','chat_available','sound_notifications','primary_address','bank_name','bank_account_name','bank_account_number','updated_at'],
@@ -311,8 +312,9 @@ function getAppData(token) {
     }
     const now=Date.now();
     const banners=records_(ss,'Banners').filter(b=>b.status==='active'&&(!b.start_at||new Date(b.start_at).getTime()<=now)&&(!b.end_at||new Date(b.end_at).getTime()>=now)).sort((a,b)=>Number(a.sort_order)-Number(b.sort_order)).map(b=>({title:b.title,subtitle:b.subtitle,imageUrl:b.image_url,targetUrl:b.target_url}));
+    const announcements=records_(ss,'Announcements').filter(a=>a.status==='active'&&(!a.start_at||new Date(a.start_at).getTime()<=now)&&(!a.end_at||new Date(a.end_at).getTime()>=now)).sort((a,b)=>Number(a.sort_order)-Number(b.sort_order)).map(a=>({id:a.announcement_id,title:a.title,message:a.message,type:a.type||'info'}));
     const promotions=records_(ss,'Promotions').filter(x=>x.status==='active'&&(!x.start_at||new Date(x.start_at).getTime()<=now)&&(!x.end_at||new Date(x.end_at).getTime()>=now)).map(x=>({name:x.name,description:x.description,discountType:x.discount_type,discountValue:Number(x.discount_value)||0}));
-    return ok_({settings, categories: categories.map(c => ({id:c.category_id,name:c.name})), products, shops:shops.map(publicShop_), banners, promotions, user, maintenanceMode:String(settings.maintenance_mode||'false')==='true', webAppUrl: configuredWebAppUrl_()});
+    return ok_({settings, categories: categories.map(c => ({id:c.category_id,name:c.name})), products, shops:shops.map(publicShop_), banners, announcements, promotions, user, maintenanceMode:String(settings.maintenance_mode||'false')==='true', webAppUrl: configuredWebAppUrl_()});
   } catch (err) { return fail_(err); }
 }
 
@@ -1233,6 +1235,8 @@ function getAdminModuleData(token, module) {
       case 'coupons': data.coupons=records_(ss,'Coupons').sort(descDate_);break;
       case 'reviews': data.reviews=records_(ss,'Reviews').sort(descDate_).map(r=>{const p=products.find(x=>x.product_id===r.product_id)||{};const u=users.find(x=>x.user_id===r.customer_id)||{};return Object.assign({},r,{productName:p.name||'',customerName:u.name||''});});break;
       case 'banners': data.banners=records_(ss,'Banners').sort((a,b)=>Number(a.sort_order)-Number(b.sort_order));break;
+      case 'announcements': data.announcements=records_(ss,'Announcements').sort((a,b)=>Number(a.sort_order)-Number(b.sort_order)||descDate_(a,b));break;
+      case 'general-settings': data.settings=settingsObject_(ss);break;
       case 'reports': data.reports=buildReports_(ss);break;
       case 'store-settings': data.settings=settingsObject_(ss);data.shop=official?adminShop_(official):null;data.shops=shops.filter(s=>String(s.is_official)!=='true').map(adminShop_);data.connectionSettings=connectionSettingsObject_(ss);break;
       case 'roles': data.users=users.slice().sort(descDate_).map(publicUser_);break;
@@ -1283,6 +1287,43 @@ function deletePromotion(token,id){try{const ss=db_(),u=auth_(token);requireRole
 function saveCoupon(token, form){try{const ss=db_(),u=auth_(token);requireRole_(u,['admin']);const code=clean_(form.code,40).toUpperCase().replace(/\s/g,'');const type=String(form.discountType||'percent'),value=Number(form.discountValue),minimum=Number(form.minOrder)||0,limit=Number(form.usageLimit)||0;const start=form.startAt?new Date(form.startAt):null,end=form.endAt?new Date(form.endAt):null;if(!/^[A-Z0-9_-]{3,40}$/.test(code))throw new Error('รหัสคูปองต้องมี 3–40 ตัว ใช้ A-Z, 0-9, _ หรือ -');if(!['percent','fixed'].includes(type)||!isFinite(value)||value<=0||(type==='percent'&&value>100)||!isFinite(minimum)||minimum<0||!Number.isInteger(limit)||limit<0)throw new Error('ส่วนลด ยอดขั้นต่ำ หรือจำนวนจำกัดไม่ถูกต้อง');if((start&&!isFinite(start.getTime()))||(end&&!isFinite(end.getTime()))||(start&&end&&start>=end))throw new Error('ช่วงเวลาคูปองไม่ถูกต้อง');const old=records_(ss,'Coupons').find(c=>c.code===code&&c.coupon_id!==String(form.couponId||''));if(old)throw new Error('รหัสคูปองนี้มีอยู่แล้ว');const obj={code,discount_type:type,discount_value:value,min_order:minimum,start_at:start?start.toISOString():'',end_at:end?end.toISOString():'',usage_limit:limit,status:form.status==='inactive'?'inactive':'active',updated_at:now_()};const id=String(form.couponId||'');if(id)updateById_(ss,'Coupons','coupon_id',id,obj);else append_(ss,'Coupons',Object.assign({coupon_id:id_('CPN'),used_count:0,created_at:now_()},obj));logActivity_(ss,u.user_id,u.role,'SAVE_COUPON',{code});return ok_({});}catch(e){return fail_(e);}}
 function deleteCoupon(token,id){try{const ss=db_(),u=auth_(token);requireRole_(u,['admin']);deleteById_(ss,'Coupons','coupon_id',String(id));return ok_({});}catch(e){return fail_(e);}}
 function setReviewStatus(token, reviewId, status){try{const ss=db_(),u=auth_(token);requireRole_(u,['admin']);if(!['approved','hidden','rejected'].includes(status))throw new Error('สถานะรีวิวไม่ถูกต้อง');updateById_(ss,'Reviews','review_id',String(reviewId),{status});logActivity_(ss,u.user_id,u.role,'REVIEW_STATUS',{reviewId,status});return ok_({});}catch(e){return fail_(e);}}
+function saveAnnouncement(token, form) {
+  try {
+    const ss=db_(),user=auth_(token);requireRole_(user,['admin']);
+    const title=clean_(form.title,120),message=clean_(form.message,2000),type=String(form.type||'info'),status=String(form.status||'draft');
+    const start=form.startAt?new Date(form.startAt):null,end=form.endAt?new Date(form.endAt):null;
+    if(!title)throw new Error('กรุณาระบุหัวข้อประกาศ');
+    if(!message)throw new Error('กรุณาระบุข้อความประกาศ');
+    if(!['info','success','warning','urgent'].includes(type))throw new Error('ประเภทประกาศไม่ถูกต้อง');
+    if(!['active','inactive','draft'].includes(status))throw new Error('สถานะประกาศไม่ถูกต้อง');
+    if((start&&!isFinite(start.getTime()))||(end&&!isFinite(end.getTime()))||(start&&end&&start>=end))throw new Error('ช่วงเวลาแสดงประกาศไม่ถูกต้อง');
+    const now=now_(),id=String(form.announcementId||'');
+    const item={title,message,type,sort_order:Math.max(0,Number(form.sortOrder)||0),start_at:start?start.toISOString():'',end_at:end?end.toISOString():'',status,updated_at:now};
+    if(id){if(!findBy_(ss,'Announcements','announcement_id',id))throw new Error('ไม่พบประกาศที่ต้องการแก้ไข');updateById_(ss,'Announcements','announcement_id',id,item);}
+    else append_(ss,'Announcements',Object.assign({announcement_id:id_('ANN'),created_at:now},item));
+    logActivity_(ss,user.user_id,user.role,id?'UPDATE_ANNOUNCEMENT':'CREATE_ANNOUNCEMENT',{title,type,status});
+    return ok_({message:'บันทึกประกาศแล้ว'});
+  }catch(err){return fail_(err);}
+}
+function setAnnouncementStatus(token, announcementId, status) {
+  try {
+    const ss=db_(),user=auth_(token);requireRole_(user,['admin']);
+    if(!['active','inactive','draft'].includes(String(status)))throw new Error('สถานะประกาศไม่ถูกต้อง');
+    const id=String(announcementId||'');if(!findBy_(ss,'Announcements','announcement_id',id))throw new Error('ไม่พบประกาศ');
+    updateById_(ss,'Announcements','announcement_id',id,{status:String(status),updated_at:now_()});
+    logActivity_(ss,user.user_id,user.role,'ANNOUNCEMENT_STATUS',{announcementId:id,status});
+    return ok_({});
+  }catch(err){return fail_(err);}
+}
+function deleteAnnouncement(token, announcementId) {
+  try {
+    const ss=db_(),user=auth_(token);requireRole_(user,['admin']);
+    const id=String(announcementId||'');if(!findBy_(ss,'Announcements','announcement_id',id))throw new Error('ไม่พบประกาศ');
+    deleteById_(ss,'Announcements','announcement_id',id);
+    logActivity_(ss,user.user_id,user.role,'DELETE_ANNOUNCEMENT',{announcementId:id});
+    return ok_({});
+  }catch(err){return fail_(err);}
+}
 function saveBanner(token,form){try{const ss=db_(),u=auth_(token);requireRole_(u,['admin']);const title=clean_(form.title,120);if(!title)throw new Error('กรุณาระบุชื่อแบนเนอร์');const imageUrl=clean_(form.imageUrl,1500),targetUrl=clean_(form.targetUrl,1500);if(imageUrl&&!/^https:\/\//i.test(imageUrl))throw new Error('URL รูปภาพต้องเริ่มด้วย https://');if(targetUrl&&!/^https?:\/\//i.test(targetUrl))throw new Error('ลิงก์ปลายทางต้องเป็น http:// หรือ https://');const obj={title,subtitle:clean_(form.subtitle,300),image_url:imageUrl,target_url:targetUrl,position:clean_(form.position,30)||'home',sort_order:Number(form.sortOrder)||0,start_at:form.startAt?new Date(form.startAt).toISOString():'',end_at:form.endAt?new Date(form.endAt).toISOString():'',status:form.status==='inactive'?'inactive':'active',updated_at:now_()};const id=String(form.bannerId||'');if(id)updateById_(ss,'Banners','banner_id',id,obj);else append_(ss,'Banners',Object.assign({banner_id:id_('BAN'),created_at:now_()},obj));logActivity_(ss,u.user_id,u.role,'SAVE_BANNER',{title});return ok_({});}catch(e){return fail_(e);}}
 function deleteBanner(token,id){try{const ss=db_(),u=auth_(token);requireRole_(u,['admin']);deleteById_(ss,'Banners','banner_id',String(id));return ok_({});}catch(e){return fail_(e);}}
 function updateUserRole(token,userId,role){try{const ss=db_(),u=auth_(token);requireRole_(u,['admin']);if(!['customer','vendor'].includes(role))throw new Error('กำหนดได้เฉพาะบทบาทลูกค้าหรือผู้ขาย');const target=findBy_(ss,'Users','user_id',String(userId));if(!target||target.role==='admin')throw new Error('ไม่สามารถแก้ไขบัญชีเจ้าของระบบ');if(role==='vendor'&&!findBy_(ss,'Shops','owner_user_id',target.user_id))throw new Error('ผู้ใช้นี้ยังไม่มีข้อมูลร้านค้า');updateById_(ss,'Users','user_id',target.user_id,{role,updated_at:now_()});logActivity_(ss,u.user_id,u.role,'CHANGE_USER_ROLE',{targetUserId:userId,role});return ok_({});}catch(e){return fail_(e);}}
