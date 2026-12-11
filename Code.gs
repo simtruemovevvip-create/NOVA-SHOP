@@ -675,12 +675,12 @@ function getAccountData(token) {
     const data = {user:publicUser_(user),orders:[],cart:[],wishlist:[],preferences:publicAccountPreferences_(prefs,user),sessions:accountSessions_(ss,user,token,user.role==='admin'),twoFactorEnabled:String(user.two_factor_enabled||'false')==='true'};
     if (user.role==='admin') { const props=PropertiesService.getScriptProperties(); const hash=props.getProperty('NOVA_API_KEY_HASH')||''; const last4=props.getProperty('NOVA_API_KEY_LAST4')||''; data.systemAccess={apiKeyConfigured:!!hash,apiKeyLast4:last4,webhookUrl:configuredWebAppUrl_(),maintenanceMode:String(settingsObject_(ss).maintenance_mode||'false')==='true'}; }
     const allOrders=records_(ss,'Orders'), allItems=records_(ss,'OrderItems'), allShops=records_(ss,'Shops'), allPayments=records_(ss,'Payments');
-    const mapOrder=o=>publicOrder_(o,ss,allItems,allShops,allPayments);
+    const mapOrders=rows=>publicOrders_(rows,ss,allItems,allShops,allPayments);
     if (user.role === 'customer') {
       const application=allShops.find(shop=>String(shop.owner_user_id)===String(user.user_id)&&!chatBool_(shop.is_official))||null;
       data.shopApplication=application?{shopId:String(application.shop_id),name:String(application.shop_name||''),description:String(application.description||''),status:String(application.status||''),createdAt:String(application.created_at||''),updatedAt:String(application.updated_at||'')}:null;
       data.canApplyShop=String(settingsObject_(ss).allow_vendor_registration)==='true';
-      data.orders = allOrders.filter(o=>o.customer_id===user.user_id).sort(descDate_).map(mapOrder);
+      data.orders = mapOrders(allOrders.filter(o=>o.customer_id===user.user_id).sort(descDate_));
       data.returns = records_(ss,'ReturnRequests').filter(r=>r.customer_id===user.user_id).sort(descDate_);
       // Customer messages are marked read only when the matching conversation is opened in the chat widget.
       data.chats = chatMessagesVisibleToAccount_(ss,user,null);
@@ -694,7 +694,7 @@ function getAccountData(token) {
       data.shop = shop ? adminShop_(shop) : null;
       if (shop) {
         data.products = records_(ss,'Products').filter(p=>p.shop_id===shop.shop_id).sort(descDate_).map(publicProductBasic_);
-        data.orders = allOrders.filter(o=>o.shop_id===shop.shop_id).sort(descDate_).map(mapOrder);
+        data.orders = mapOrders(allOrders.filter(o=>o.shop_id===shop.shop_id).sort(descDate_));
         const messages=chatMessagesVisibleToAccount_(ss,user,shop);
         const people=records_(ss,'Users');data.chats=messages.map(m=>Object.assign({},m,{customerName:(people.find(x=>String(x.user_id)===String(m.customer_id))||{}).name||(m.conversation_type==='vendor_admin'?'ฝ่ายดูแล NOVA SHOP':'ลูกค้า')}));
         data.payouts=records_(ss,'Payouts').filter(p=>p.shop_id===shop.shop_id).sort(descDate_);
@@ -702,7 +702,7 @@ function getAccountData(token) {
     } else if (user.role === 'admin') {
       data.stats = adminStats_(ss);
       data.shops = records_(ss,'Shops').sort(descDate_).map(adminShop_);
-      data.orders = allOrders.sort(descDate_).slice(0,100).map(mapOrder);
+      data.orders = mapOrders(allOrders.slice().sort(descDate_).slice(0,100));
       data.users = records_(ss,'Users').map(publicUser_);
       data.products = records_(ss,'Products').sort(descDate_).map(publicProductBasic_);
       data.settings = settingsObject_(ss);
@@ -1407,7 +1407,7 @@ function getAdminModuleData(token, module) {
     const items=()=>table('OrderItems');
     const payments=()=>table('Payments');
     const officialShop=()=>shops().find(s=>String(s.is_official)==='true')||null;
-    const mapOrders=arr=>arr.map(o=>publicOrder_(o,ss,items(),shops(),payments()));
+    const mapOrders=arr=>publicOrders_(arr,ss,items(),shops(),payments());
     const mapProducts=arr=>arr.slice().sort(descDate_).map(p=>Object.assign(
       publicProductBasic_(p),
       {shopName:(shops().find(s=>s.shop_id===p.shop_id)||{}).shop_name||''}
@@ -3649,6 +3649,40 @@ function cleanupCheckedOutCartItems_(master,cartDb,userId){
   }
 }
 function cartForUser_(ss,userId){const user=findBy_(ss,'Users','user_id',userId),cartDb=user&&user.role==='customer'?customerStorageForUser_(ss,user):ss;cleanupCheckedOutCartItems_(ss,cartDb,userId);const products=records_(ss,'Products'),shops=records_(ss,'Shops'),deals=records_(ss,'FlashDeals');return records_(cartDb,'CartItems').filter(c=>String(c.user_id)===String(userId)).map(c=>{const p=products.find(x=>x.product_id===c.product_id);const shop=p?shops.find(s=>s.shop_id===p.shop_id):null;return p?{product:publicProduct_(p,shops,ss,deals),quantity:Number(c.quantity)||0,shopName:shop?shop.shop_name:''}:null;}).filter(Boolean);}
+function publicOrders_(orders,ss,allItems,allShops,allPayments){
+  const rows=orders||[];
+  const orderIds=new Set(rows.map(o=>String(o.order_id)));
+  const itemRows=allItems||records_(ss,'OrderItems');
+  const shopRows=allShops||records_(ss,'Shops');
+  const paymentRows=allPayments||records_(ss,'Payments');
+  const itemsByOrder=Object.create(null),shopById=Object.create(null),paymentByOrder=Object.create(null);
+  itemRows.forEach(item=>{
+    const key=String(item.order_id||'');
+    if(!orderIds.has(key))return;
+    if(!itemsByOrder[key])itemsByOrder[key]=[];
+    itemsByOrder[key].push({
+      productId:item.product_id,name:item.product_name,imageUrl:item.product_image,
+      unitPrice:Number(item.unit_price),quantity:Number(item.quantity),lineTotal:Number(item.line_total)
+    });
+  });
+  shopRows.forEach(shop=>{shopById[String(shop.shop_id)]=shop;});
+  paymentRows.forEach(payment=>{
+    const key=String(payment.order_id||'');
+    if(orderIds.has(key)&&!paymentByOrder[key])paymentByOrder[key]=payment;
+  });
+  return rows.map(o=>{
+    const key=String(o.order_id||''),shop=shopById[String(o.shop_id)]||{},payment=paymentByOrder[key]||{};
+    return {
+      orderId:o.order_id,checkoutGroupId:o.checkout_group_id,shopId:o.shop_id,
+      shopName:shop.shop_name||'',subtotal:Number(o.subtotal),shippingFee:Number(o.shipping_fee),
+      total:Number(o.total_amount),commission:Number(o.commission_amount),vendorNet:Number(o.vendor_net_amount),
+      shippingName:o.shipping_name,shippingPhone:normalizePhone_(o.shipping_phone),address:o.shipping_address,
+      paymentMethod:o.payment_method,paymentStatus:o.payment_status,hasProof:!!payment.proof_url,
+      balanceCredited:String(o.balance_credited)==='true',status:o.status,trackingNumber:o.tracking_number,
+      createdAt:o.created_at,items:itemsByOrder[key]||[]
+    };
+  });
+}
 function publicOrder_(o,ss,allItems,allShops,allPayments){const sourceItems=allItems||records_(ss,'OrderItems');const items=sourceItems.filter(i=>i.order_id===o.order_id).map(i=>({productId:i.product_id,name:i.product_name,imageUrl:i.product_image,unitPrice:Number(i.unit_price),quantity:Number(i.quantity),lineTotal:Number(i.line_total)}));const sourceShops=allShops||records_(ss,'Shops');const sourcePayments=allPayments||records_(ss,'Payments');const sh=sourceShops.find(x=>x.shop_id===o.shop_id);const payment=sourcePayments.find(x=>x.order_id===o.order_id)||{};return {orderId:o.order_id,checkoutGroupId:o.checkout_group_id,shopId:o.shop_id,shopName:sh?sh.shop_name:'',subtotal:Number(o.subtotal),shippingFee:Number(o.shipping_fee),total:Number(o.total_amount),commission:Number(o.commission_amount),vendorNet:Number(o.vendor_net_amount),shippingName:o.shipping_name,shippingPhone:normalizePhone_(o.shipping_phone),address:o.shipping_address,paymentMethod:o.payment_method,paymentStatus:o.payment_status,hasProof:!!payment.proof_url,balanceCredited:String(o.balance_credited)==='true',status:o.status,trackingNumber:o.tracking_number,createdAt:o.created_at,items};}
 function adminStats_(ss){const users=records_(ss,'Users'),shops=records_(ss,'Shops'),products=records_(ss,'Products'),orders=records_(ss,'Orders');const total=orders.filter(o=>o.status!=='cancelled').reduce((s,o)=>s+(Number(o.total_amount)||0),0);return {sales:total,orders:orders.length,shops:shops.length,users:users.length,products:products.length,pendingShops:shops.filter(s=>s.status==='pending').length,pendingOrders:orders.filter(o=>o.status==='new').length};}
 function creditVendorBalance_(ss,orderId){
