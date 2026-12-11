@@ -15,9 +15,11 @@
       setNotice('ไม่พบการเชื่อมต่อ Google Apps Script กรุณาเปิด URL Web App ที่ลงท้ายด้วย /exec','error');render();return;
     }
     busy=true;render();
+    const startedAt=Date.now();
+    const finishLog=()=>{if(window.console&&console.debug)console.debug('[NOVA PERF] '+String(method||'preauth')+' '+(Date.now()-startedAt)+' ms');};
     const runner=google.script.run
-      .withSuccessHandler(result=>{busy=false;onSuccess(result||{});})
-      .withFailureHandler(error=>{busy=false;setNotice(error&&error.message?error.message:String(error||'เกิดข้อผิดพลาด'));render();});
+      .withSuccessHandler(result=>{busy=false;finishLog();onSuccess(result||{});})
+      .withFailureHandler(error=>{busy=false;finishLog();setNotice(error&&error.message?error.message:String(error||'เกิดข้อผิดพลาด'));render();});
     try{runner[method].apply(runner,args||[]);}
     catch(error){busy=false;setNotice(error&&error.message?error.message:String(error));render();}
   }
