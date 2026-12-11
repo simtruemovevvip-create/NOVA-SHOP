@@ -134,9 +134,25 @@
     });
   }
 
+  function shouldShowWorkspaceSkeleton(){
+    if(role==='admin'||role==='shop')return true;
+    if(role!=='auto')return false;
+    try{
+      const token=tokenGet();
+      const raw=window.sessionStorage.getItem('nova_workspace_route')||window.localStorage.getItem('nova_workspace_route')||'{}';
+      const saved=JSON.parse(raw)||{};
+      return !!(token&&saved.userId&&((saved.role==='admin'&&['admin','account'].includes(saved.view))||(saved.role==='vendor'&&['vendor','account'].includes(saved.view))));
+    }catch(e){return false;}
+  }
+  function showWorkspaceSkeleton(){
+    if(!shouldShowWorkspaceSkeleton())return;
+    const template=document.getElementById('nova-fullpage-dashboard-skeleton-template');
+    if(app&&template)app.innerHTML=template.innerHTML;
+  }
   function start(){
     const token=tokenGet();
     if(!token){render();return;}
+    showWorkspaceSkeleton();
     callServer('getSessionIdentity',[token],identity=>{
       if(identity.ok){
         window.NOVA_PREAUTH_TOKEN=token;
