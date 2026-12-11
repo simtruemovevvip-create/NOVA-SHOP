@@ -167,10 +167,11 @@
   const statusText={new:'รอดำเนินการ',confirmed:'ยืนยันแล้ว',packing:'กำลังเตรียมสินค้า',shipped:'จัดส่งแล้ว',completed:'สำเร็จ',cancelled:'ยกเลิก',pending:'รออนุมัติ',approved:'อนุมัติแล้ว',rejected:'ไม่อนุมัติ',suspended:'ระงับ',active:'ใช้งาน',inactive:'ปิดใช้งาน',paid:'ชำระแล้ว',unpaid:'ยังไม่ชำระ',success:'สำเร็จ',failed:'ไม่สำเร็จ',processing:'กำลังดำเนินการ',delivered:'จัดส่งสำเร็จ',refunded:'คืนเงินแล้ว',refunding:'กำลังคืนเงิน',open:'เปิดใช้งาน',closed:'ปิดใช้งาน',draft:'แบบร่าง',published:'เผยแพร่',hidden:'ซ่อน',verified:'ตรวจสอบแล้ว',unverified:'ยังไม่ตรวจสอบ',low:'ใกล้หมด',normal:'ปกติ',out_of_stock:'สินค้าหมด',waiting:'รอดำเนินการ',approved_pending:'รออนุมัติ',requested:'ส่งคำขอแล้ว',received:'รับสินค้าแล้ว',reviewing:'กำลังตรวจสอบ',awaiting_payment:'รอชำระเงิน',payment_pending:'รอตรวจสอบการชำระเงิน',returned:'ส่งคืนแล้ว',expired:'หมดอายุ',scheduled:'ตั้งเวลาไว้',ended:'สิ้นสุดแล้ว',paused:'หยุดชั่วคราว',available:'พร้อมใช้งาน',unavailable:'ไม่พร้อมใช้งาน',enabled:'เปิดใช้งาน',disabled:'ปิดใช้งาน',hidden:'ซ่อน',published:'เผยแพร่',unpublished:'ไม่เผยแพร่',awaiting_approval:'รออนุมัติ',return_requested:'ขอคืนสินค้าแล้ว',refund_pending:'รอคืนเงิน'};
   const API_TIMEOUT_MS = 35000;
   const call=(name,...args)=>new Promise((resolve,reject)=>{
+    const startedAt=Date.now();
     const isRead=/^(get|list|search|find|preview|check|validate|load|export)/i.test(String(name||''));
     if(!isRead){state.syncPending=Number(state.syncPending||0)+1;updateSyncIndicator();}
     let settled=false;
-    const finish=(handler,value)=>{if(settled)return;settled=true;clearTimeout(timer);if(!isRead){state.syncPending=Math.max(0,Number(state.syncPending||0)-1);updateSyncIndicator();}handler(value)};
+    const finish=(handler,value)=>{if(settled)return;settled=true;clearTimeout(timer);if(!isRead){state.syncPending=Math.max(0,Number(state.syncPending||0)-1);updateSyncIndicator();}const elapsed=Date.now()-startedAt;if(window.console&&console.debug)console.debug('[NOVA PERF] '+String(name||'API')+' '+elapsed+' ms');handler(value)};
     const timer=setTimeout(()=>finish(reject,new Error('หมดเวลารอคำตอบจาก Apps Script ('+name+') เกิน 35 วินาที กรุณาตรวจสอบการ Deploy และการเชื่อมต่อฐานข้อมูล แล้วลองใหม่')),API_TIMEOUT_MS);
     if(typeof google==='undefined'||!google.script||!google.script.run){finish(reject,new Error('ไม่พบการเชื่อมต่อ Google Apps Script กรุณาเปิดผ่าน URL Web App ที่ลงท้ายด้วย /exec'));return;}
     try {
