@@ -1,0 +1,7 @@
+<template id="nova-page-chats-loading">
+  <section class="nova-page-loading nova-page-loading-chat" data-page-loading="chats" role="status" aria-busy="true">
+    <div class="nova-page-loading-title" aria-hidden="true"></div>
+    <div class="nova-page-loading-chat"><i></i><i></i><i></i></div>
+    <p>กำลังโหลดแชตกับร้านค้าจาก Google Sheets…</p>
+  </section>
+</template>
