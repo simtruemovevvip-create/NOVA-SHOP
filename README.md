@@ -1,4 +1,4 @@
-# NOVA SHOP v1.5.5
+# NOVA SHOP v1.5.6
 
 Google Apps Script multi-vendor marketplace.
 
@@ -13,6 +13,7 @@ Google Apps Script multi-vendor marketplace.
 - Full public shop storefront with six shop metrics, follow/chat actions, and six-column product cards.
 - Member detail cards with tinted headers, aligned key-value rows, quick actions, and order-first history filters.
 - Shop follows are stored in the `ShopFollows` Google Sheets tab; schema updates are created automatically by the backend version migration.
+- Product cards support optional HTTPS video URLs; the product editor stores them in the `Products.video_url` column.
 - Six-column desktop product cards, responsive tablet/mobile layout.
 - Discount labels, promo ribbon, product status, pricing, ratings and sold count.
 - Optional product video playback from HTTPS video URLs or Google Drive preview URLs.
