@@ -63,8 +63,8 @@
   const prefGet = key => { try { return window.localStorage.getItem(key) || ''; } catch(e) { return ''; } };
   const prefSet = (key,value) => { try { window.localStorage.setItem(key,value); } catch(e) {} };
   let savedGroups={};try{savedGroups=JSON.parse(prefGet('nova_sidebar_groups')||'{}')||{};}catch(e){}
-  const state = {token:storageGet('nova_token')||String(window.NOVA_PREAUTH_TOKEN||''),user:null,data:null,account:null,view:'store',authMode:'login',authTwoFactorRequired:false,authLoginDraft:null,resetIdentifier:'',category:'ทั้งหมด',query:'',sort:'popular',modal:null,cartOpen:false,wishlist:[],selectedProduct:null,editProduct:null,productImage:'',orders:[],adminTab:'dashboard',adminData:null,adminCache:{},adminRequests:{},memberDetail:null,memberReturnTab:'roles',passwordChangeRequired:false,chatThreadId:'',chatThreadMenuId:'',chatData:null,chatRailTab:'chat',chatFilter:'all',chatPartyFilter:'all',chatSupportMode:false,chatSearch:'',chatNoteDraft:null,chatPollTimer:null,chatPollScope:'',chatPollBusy:false,chatPollVersion:0,chatLastSignature:'',chatMarkedThreads:{},chatPendingEcho:[],chatCrmExpanded:prefGet('nova_chat_crm_expanded')!=='0',chatEmojiOpen:false,chatAttachmentDraft:null,forceShopId:'',shopId:'',shopCategory:'ทั้งหมด',shopReturnView:'store',vendorTab:'overview',vendorCache:{},vendorRequests:{},vendorLoadingModule:'',vendorModuleError:'',busy:false,theme:prefGet('nova_theme')||'light',sidebarCollapsed:prefGet('nova_sidebar_collapsed')==='1',mobileSidebarOpen:false,sidebarGroups:savedGroups,workspacePopover:'',sidebarNotificationCounts:{},sidebarNotificationTimer:null,chatOptimisticCRM:{},chatOptimisticThreadPrefs:{},chatQuickAutocomplete:null,
-    customerChatOpen:false,customerChatExpanded:false,customerChatSelectedThreadId:'',customerChatData:null,customerChatTargetShopId:'',customerChatContextProductId:'',customerChatPinnedProduct:null,customerChatInquiryProduct:null,customerChatInquiryProducts:[],customerChatInquiryHidden:false,customerChatDraft:'',customerChatAttachment:null,customerChatAttachedOrder:'',customerChatEmojiOpen:false,customerChatProductPickerOpen:false,customerChatOrderPickerOpen:false,customerChatPinnedCollapsed:false,customerChatShowThreadList:true,customerChatSearch:'',customerChatFilter:'all',customerChatProductSearch:'',customerChatPickerSelectedId:'',customerChatPickerSelectedIds:[],customerChatHeaderPopoverOpen:false,customerChatProductSending:false,customerChatPollTimer:null,customerChatPollBusy:false,customerChatSignature:'',customerChatLastPoll:0,customerChatLoading:false,cartSelectedProductIds:null,cartCouponCode:'',cartCouponPreview:null,cartCouponBusy:false,syncPending:0,bootBusy:false,announcementDismissed:{},pendingWorkspaceViewport:null};
+  const state = {token:storageGet('nova_token')||String(window.NOVA_PREAUTH_TOKEN||''),user:null,data:null,account:null,view:'store',authMode:'login',authTwoFactorRequired:false,authLoginDraft:null,resetIdentifier:'',category:'ทั้งหมด',query:'',sort:'popular',modal:null,cartOpen:false,wishlist:[],selectedProduct:null,editProduct:null,productImage:'',orders:[],adminTab:'dashboard',adminData:null,adminCache:{},adminRequests:{},memberDetail:null,memberReturnTab:'roles',passwordChangeRequired:false,chatThreadId:'',chatThreadMenuId:'',chatData:null,chatRailTab:'chat',chatFilter:'all',chatPartyFilter:'all',chatSupportMode:false,chatSearch:'',chatNoteDraft:null,chatPollTimer:null,chatPollScope:'',chatPollBusy:false,chatPollVersion:0,chatLastSignature:'',chatMarkedThreads:{},chatPendingEcho:[],chatCrmExpanded:prefGet('nova_chat_crm_expanded')!=='0',chatEmojiOpen:false,chatAttachmentDraft:null,forceShopId:'',shopId:'',shopCategory:'ทั้งหมด',shopReturnView:'store',vendorTab:'overview',vendorCache:{},vendorRequests:{},vendorModuleError:'',busy:false,theme:prefGet('nova_theme')||'light',sidebarCollapsed:prefGet('nova_sidebar_collapsed')==='1',mobileSidebarOpen:false,sidebarGroups:savedGroups,workspacePopover:'',sidebarNotificationCounts:{},sidebarNotificationTimer:null,chatOptimisticCRM:{},chatOptimisticThreadPrefs:{},chatQuickAutocomplete:null,
+    customerChatOpen:false,customerChatExpanded:false,customerChatSelectedThreadId:'',customerChatData:null,customerChatTargetShopId:'',customerChatContextProductId:'',customerChatPinnedProduct:null,customerChatInquiryProduct:null,customerChatInquiryProducts:[],customerChatInquiryHidden:false,customerChatDraft:'',customerChatAttachment:null,customerChatAttachedOrder:'',customerChatEmojiOpen:false,customerChatProductPickerOpen:false,customerChatOrderPickerOpen:false,customerChatPinnedCollapsed:false,customerChatShowThreadList:true,customerChatSearch:'',customerChatFilter:'all',customerChatProductSearch:'',customerChatPickerSelectedId:'',customerChatPickerSelectedIds:[],customerChatHeaderPopoverOpen:false,customerChatProductSending:false,customerChatPollTimer:null,customerChatPollBusy:false,customerChatSignature:'',customerChatLastPoll:0,cartSelectedProductIds:null,cartCouponCode:'',cartCouponPreview:null,cartCouponBusy:false,syncPending:0,bootBusy:false,announcementDismissed:{},pendingWorkspaceViewport:null};
   function readWorkspaceRoute(){
     try{const raw=storageGet('nova_workspace_route')||prefGet('nova_workspace_route')||'{}';return JSON.parse(raw)||{};}catch(e){return {};}
   }
@@ -234,9 +234,6 @@
     if(button.isConnected)button.removeAttribute('aria-busy');
     delete button.dataset.novaActionPending;
   }
-  function startTopProgress(){}
-  function finishTopProgress(){}
-  function pulseTopProgress(){}
   async function fetchAdminModuleFresh(id){
     const r=await call('getAdminModuleData',state.token,id);
     if(!r||!r.ok)throw new Error(r?.message||'บันทึกแล้ว แต่โหลดข้อมูลล่าสุดไม่สำเร็จ');
@@ -353,31 +350,29 @@
     const cached=!force?state.vendorCache[mod]:null;
     if(cached){
       applyVendorModuleData(cached);
-      state.vendorLoadingModule='';
+      
       render({preserveMainScroll:false});
       return cached;
     }
-    state.vendorLoadingModule=mod;
+    
     render({preserveMainScroll:false});
-    startTopProgress();
+    
     try{
       const data=await loadVendorModuleData(mod,force);
       if(state.view==='vendor'&&state.vendorTab===mod){
         applyVendorModuleData(data);
-        state.vendorLoadingModule='';
+        
         state.vendorModuleError='';
         render();
       }
       return data;
     }catch(err){
       if(state.view==='vendor'&&state.vendorTab===mod){
-        state.vendorLoadingModule='';
+        
         state.vendorModuleError=err?.message||String(err);
         render();
       }
       throw err;
-    }finally{
-      finishTopProgress();
     }
   }
   async function refreshAccount(){if(!state.token){state.account=null;syncGlobalState();return null}const r=await run('getAccountData',state.token);state.account=r;state.user=r.user||state.user;state.wishlist=r.wishlist||state.wishlist;syncGlobalState();return r}
@@ -2170,22 +2165,21 @@
   async function loadCustomerChatWorkspace(options={}){
     if(!state.token||state.user?.role!=='customer'||state.customerChatPollBusy)return;
     state.customerChatPollBusy=true;
-    const showSkeleton=!state.customerChatData;state.customerChatLoading=showSkeleton;
-    if(showSkeleton&&state.customerChatOpen)paintCustomerChatWidget();
+    if(!state.customerChatData&&state.customerChatOpen)paintCustomerChatWidget();
     const requestToken=state.token,requestUserId=String(state.user?.userId||'');
     try{
       const result=await call('getCustomerChatWorkspaceData',requestToken,state.customerChatSelectedThreadId||'',state.customerChatTargetShopId||'',state.customerChatContextProductId||'');
       if(requestToken!==state.token||requestUserId!==String(state.user?.userId||''))return;
       if(!result||!result.ok)throw new Error(result?.message||'ไม่สามารถโหลดบทสนทนาได้');
       const data=result.data||{},signature=JSON.stringify([data.threads||[],data.selectedThreadId||'',data.selectedThread||null,data.selectedMessages||[],data.unreadTotal||0]);
-      state.customerChatData=data;state.customerChatLoading=false;
+      state.customerChatData=data;
       if(data.selectedThreadId){state.customerChatSelectedThreadId=String(data.selectedThreadId);state.customerChatShowThreadList=false;}
       if(data.selectedThread?.product&&!state.customerChatPinnedProduct)state.customerChatPinnedProduct=data.selectedThread.product;
       state.customerChatLastPoll=Date.now();
       if(signature!==state.customerChatSignature||options.forcePaint||options.initial){state.customerChatSignature=signature;paintCustomerChatWidget({scrollToBottom:!!options.scrollToBottom});}
       return data;
     }catch(error){if(options.showError)toast(error.message||'โหลดแชทไม่สำเร็จ','error');throw error;}
-    finally{state.customerChatPollBusy=false;const wasLoading=state.customerChatLoading;state.customerChatLoading=false;if(wasLoading&&!state.customerChatData&&state.customerChatOpen)paintCustomerChatWidget();}
+    finally{state.customerChatPollBusy=false;if(!state.customerChatData&&state.customerChatOpen)paintCustomerChatWidget();}
   }
   function startCustomerChatRealtime(){
     stopCustomerChatRealtime();if(!state.token||state.user?.role!=='customer')return;
@@ -2765,7 +2759,7 @@
     state.customerChatShowThreadList=true;clearWorkspaceRoute();
 
     state.token=token;storageSet('nova_token',token);
-    state.adminCache={};state.adminRequests={};state.vendorCache={};state.vendorRequests={};state.vendorLoadingModule='';state.vendorModuleError='';state.chatData=null;
+    state.adminCache={};state.adminRequests={};state.vendorCache={};state.vendorRequests={};state.vendorModuleError='';state.chatData=null;
     state.chatThreadId='';state.chatThreadMenuId='';state.chatOptimisticThreadPrefs={};
     state.chatFilter='all';state.chatPartyFilter='all';state.chatSupportMode=false;
     state.chatSearch='';state.chatNoteDraft=null;state.chatMarkedThreads={};
@@ -2831,19 +2825,18 @@
           activateVendorModule(state.vendorTab,false).catch(()=>{});
           return;
         }
-        pulseTopProgress();state.view=targetView;state.cartOpen=false;render();return;
+        state.view=targetView;state.cartOpen=false;render();return;
       }
-      if(b.dataset.category){pulseTopProgress();state.category=b.dataset.category;render();return}
+      if(b.dataset.category){state.category=b.dataset.category;render();return}
       if(b.dataset.authMode){state.authMode=b.dataset.authMode;if(b.dataset.authMode!=='login'){state.authTwoFactorRequired=false;state.authLoginDraft=null;}state.view='auth';render();return}
       if(b.dataset.adminTab){
-        startTopProgress();
+        
         state.workspacePopover='';state.mobileSidebarOpen=false;state.adminTab=b.dataset.adminTab;if(state.adminTab!=='roles')state.memberDetail=null;
         state.chatThreadId='';state.chatThreadMenuId='';state.chatFilter='all';state.chatPartyFilter='all';state.chatSupportMode=false;state.chatSearch='';state.chatNoteDraft=null;state.chatLastSignature='';
         const cached=state.adminCache[state.adminTab];
         state.adminData=cached||{module:state.adminTab};if(state.adminTab==='chats'||state.adminTab==='official-chats')state.chatData=cached||null;
         render({preserveMainScroll:false});
-        if(!cached)loadAdminModule(state.adminTab).catch(()=>{}).finally(finishTopProgress);
-        else requestAnimationFrame(finishTopProgress);
+        if(!cached)loadAdminModule(state.adminTab).catch(()=>{});
         return;
       }
       if(b.dataset.vendorTab){activateVendorModule(b.dataset.vendorTab,false).catch(()=>{});return}
@@ -2916,7 +2909,7 @@
       if(a==='checkout-close'){if(e.target!==b)return;state.modal=null;renderCart();return}if(a==='close-cart'||a==='cart-overlay-close'){state.cartOpen=false;$('#modal-root').innerHTML='';state.modal=null;document.body.classList.remove('drawer-open');return}if(a==='cart-continue-shopping'){state.cartOpen=false;$('#modal-root').innerHTML='';state.modal=null;document.body.classList.remove('drawer-open');state.view='store';render();return}if(a==='checkout-back-to-cart'){state.modal=null;renderCart();return}
       if(a==='account'){state.view='account';await refreshAccount();render();return}
       if(a==='change-password'){passwordModal();return}
-      if(a==='logout'){state.workspacePopover='';state.mobileSidebarOpen=false;stopCustomerChatRealtime();state.customerChatOpen=false;state.customerChatData=null;state.customerChatSelectedThreadId='';state.customerChatTargetShopId='';state.customerChatInquiryProduct=null;state.customerChatPinnedProduct=null;state.customerChatDraft='';state.customerChatAttachment=null;state.customerChatAttachedOrder='';stopSidebarNotificationPolling();await run('logoutUser',state.token);state.token='';state.user=null;state.account=null;state.data.user=null;state.adminCache={};state.adminRequests={};state.vendorCache={};state.vendorRequests={};state.vendorLoadingModule='';state.vendorModuleError='';state.adminData=null;storageRemove('nova_token');clearWorkspaceRoute();state.view=(APP_ROLE==='shop'||APP_ROLE==='admin')?'auth':'store';render();toast('ออกจากระบบแล้ว');return}
+      if(a==='logout'){state.workspacePopover='';state.mobileSidebarOpen=false;stopCustomerChatRealtime();state.customerChatOpen=false;state.customerChatData=null;state.customerChatSelectedThreadId='';state.customerChatTargetShopId='';state.customerChatInquiryProduct=null;state.customerChatPinnedProduct=null;state.customerChatDraft='';state.customerChatAttachment=null;state.customerChatAttachedOrder='';stopSidebarNotificationPolling();await run('logoutUser',state.token);state.token='';state.user=null;state.account=null;state.data.user=null;state.adminCache={};state.adminRequests={};state.vendorCache={};state.vendorRequests={};state.vendorModuleError='';state.adminData=null;storageRemove('nova_token');clearWorkspaceRoute();state.view=(APP_ROLE==='shop'||APP_ROLE==='admin')?'auth':'store';render();toast('ออกจากระบบแล้ว');return}
       if(a==='browse'){document.getElementById('products-section')?.scrollIntoView({behavior:'smooth'});return}
       if(a==='clear-filter'){state.category='ทั้งหมด';state.query='';render();return}
       if(a==='detail'){const p=state.data.products.find(x=>x.productId===id);if(p){state.selectedProduct=p;openModal(`<div class="modal-head"><div><h2>รายละเอียดสินค้า</h2><div class="small muted">${esc(p.shopName)}</div></div><button class="close-btn" data-action="close-modal">×</button></div><div class="modal-body"><div style="background:#efeffb;border-radius:12px;height:220px;display:grid;place-items:center;overflow:hidden">${productImageUrl(p)?`<img src="${esc(productImageUrl(p))}" style="width:100%;height:100%;object-fit:contain">`:'<span style="font-size:88px">📦</span>'}</div><div class="small muted" style="margin-top:15px">${esc(p.categoryName)}</div><h2 style="font-size:19px;margin:6px 0">${esc(p.name)}</h2><div style="font-size:22px;color:var(--primary);font-weight:950">${cash(p.price)}</div>${p.compareAtPrice>p.price?`<div class="old-price">${cash(p.compareAtPrice)}</div>`:''}<p class="small" style="line-height:1.8;color:#636a7c">${esc(productDescriptionText(p))}</p><div class="small muted">สินค้าคงเหลือ ${fmt(p.stock)} ชิ้น</div><div class="account-chat-availability ${p.shopChatAvailable===false?'is-unavailable':'is-available'}"><span></span>${p.shopChatAvailable===false?'ร้านค้าไม่พร้อมรับแชทชั่วคราว อาจตอบกลับล่าช้า':'ร้านค้าพร้อมรับแชท'}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px"><button class="btn" data-action="contact-shop" data-shop-id="${esc(p.shopId)}" data-shop-name="${esc(p.shopName)}">💬 แชตกับร้านค้า</button><button class="btn primary" data-action="add-cart" data-id="${esc(p.productId)}">＋ เพิ่มลงตะกร้า</button></div></div>`,true)}return}
@@ -3032,7 +3025,7 @@
   });
 
   document.addEventListener('change',e=>{
-    if(e.target?.matches?.('#sort-select,#chat-filter-select,#chat-party-filter-select,#nova-customer-chat-filter,#member-history-type,#member-history-status'))pulseTopProgress();
+    if(e.target?.matches?.('#sort-select,#chat-filter-select,#chat-party-filter-select,#nova-customer-chat-filter,#member-history-type,#member-history-status'))
     if(e.target?.matches?.('.member-status-toggle')){
       const input=e.target,id=String(input.dataset.id||''),next=input.checked?'active':'suspended';input.disabled=true;
       run('changeUserStatus',state.token,id,next).then(async()=>{await loadAdminModule('roles',true);if(state.memberDetail)await refreshMemberDetail(id);render();toast(next==='active'?'เปิดใช้งานบัญชีแล้ว':'ระงับบัญชีแล้ว')}).catch(err=>{input.checked=!input.checked;toast(err.message||'เปลี่ยนสถานะไม่สำเร็จ','error')}).finally(()=>{if(input.isConnected)input.disabled=false;});
@@ -3064,12 +3057,12 @@
   });
   document.addEventListener('input',e=>{if(e.target?.id==='nova-cart-coupon-code'){state.cartCouponCode=e.target.value;state.cartCouponPreview=null;return;}});
   document.addEventListener('input',e=>{
-    if(e.target.matches('.nova-table-search')){pulseTopProgress();const wrap=e.target.closest('.nova-table-wrap');if(wrap){wrap._novaTable.page=1;updateNovaTable(wrap)}}
+    if(e.target.matches('.nova-table-search')){const wrap=e.target.closest('.nova-table-wrap');if(wrap){wrap._novaTable.page=1;updateNovaTable(wrap)}}
   });
   document.addEventListener('change',e=>{
     const wrap=e.target.closest('.nova-table-wrap');if(!wrap)return;
-    if(e.target.matches('.nova-table-rows')){pulseTopProgress();wrap._novaTable.pageSize=Number(e.target.value)||10;wrap._novaTable.page=1;updateNovaTable(wrap)}
-    else if(e.target.matches('.nova-table-status,.nova-date-from,.nova-date-to')){pulseTopProgress();wrap._novaTable.page=1;updateNovaTable(wrap)}
+    if(e.target.matches('.nova-table-rows')){wrap._novaTable.pageSize=Number(e.target.value)||10;wrap._novaTable.page=1;updateNovaTable(wrap)}
+    else if(e.target.matches('.nova-table-status,.nova-date-from,.nova-date-to')){wrap._novaTable.page=1;updateNovaTable(wrap)}
     else if(e.target.matches('.nova-column-option input'))applyNovaColumnVisibility(wrap,Number(e.target.dataset.colIndex),e.target.checked);
   });
   document.addEventListener('click',e=>{
@@ -3094,7 +3087,7 @@
   });
   document.addEventListener('click',e=>{
     const button=e.target.closest('.nova-page-prev,.nova-page-next,.nova-page-number');if(!button)return;
-    pulseTopProgress();
+    
     const wrap=button.closest('.nova-table-wrap');if(!wrap)return;
     const cfg=wrap._novaTable;if(button.classList.contains('nova-page-prev'))cfg.page=Math.max(1,cfg.page-1);else if(button.classList.contains('nova-page-next'))cfg.page=Math.min(Math.ceil(cfg.rows.length/cfg.pageSize)||1,cfg.page+1);else cfg.page=Number(button.dataset.page)||1;
     updateNovaTable(wrap);
