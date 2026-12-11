@@ -507,7 +507,7 @@ function getAccountData(token) {
       data.cart = cartForUser_(ss,user.user_id);
       data.wishlist = customerWishlistProductIds_(ss,user);
       const customerDb=customerStorageForUser_(ss,user);
-      data.addresses=customerDb.getId()===ss.getId()?[]:records_(customerDb,'CustomerAddresses').filter(a=>String(a.user_id)===String(user.user_id)).sort((a,b)=>String(b.is_default)==='true'?1:-1);
+      data.addresses=customerDb.getId()===ss.getId()?[]:records_(customerDb,'CustomerAddresses').filter(a=>String(a.user_id)===String(user.user_id)).sort((a,b)=>Number(String(b.is_default)==='true')-Number(String(a.is_default)==='true'));
       data.notifications=customerDb.getId()===ss.getId()?[]:records_(customerDb,'CustomerNotifications').filter(n=>String(n.user_id)===String(user.user_id)).sort(descDate_).slice(0,50);
     } else if (user.role === 'vendor') {
       const shop = findBy_(ss,'Shops','owner_user_id',user.user_id);
@@ -2252,6 +2252,9 @@ function tenantHeaders_(type,table) {
 }
 function ensureTenantSchema_(ss,type) {
   if(!TENANT_STORE_TABLES_[type])throw new Error('ประเภทฐานข้อมูลแยกไม่ถูกต้อง');
+  const schemaKey='NOVA_TENANT_SCHEMA_'+String(type).toUpperCase()+'_'+ss.getId();
+  const schemaProps=PropertiesService.getScriptProperties();
+  if(schemaProps.getProperty(schemaKey)===APP_CONFIG.VERSION)return;
   TENANT_STORE_TABLES_[type].forEach(table=>{
     const headers=tenantHeaders_(type,table);
     let sheet=ss.getSheetByName(table);
@@ -2269,6 +2272,7 @@ function ensureTenantSchema_(ss,type) {
   if(type==='customer')migrateLegacyCustomerSchema_(ss);
   const defaultSheet=ss.getSheetByName('Sheet1');
   if(defaultSheet&&defaultSheet.getLastRow()===0&&ss.getSheets().length>1)ss.deleteSheet(defaultSheet);
+  schemaProps.setProperty(schemaKey,APP_CONFIG.VERSION);
 }
 function tenantProfileRecord_(user,shop,type) {
   if(type==='customer')return {user_id:user.user_id,username:user.username||'',email:user.email||'',name:user.name||'',phone:normalizePhone_(user.phone),avatar_url:'',status:user.status||'',created_at:user.created_at||'',updated_at:user.updated_at||''};
