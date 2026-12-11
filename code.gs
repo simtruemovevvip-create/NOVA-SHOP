@@ -831,12 +831,18 @@ function createOrder(token, form) {
       created.push(orderId);
     });
     if(coupon){const c=coupon.coupon;updateById_(ss,'Coupons','coupon_id',c.coupon_id,{used_count:Number(c.used_count||0)+1});}
-    // Remove only checked-out products. Unselected cart rows remain for the next purchase.
-    cart.forEach(c=>deleteById_(cartDb,'CartItems','cart_item_id',c.cart_item_id));
+    // Remove only checked-out products. If CUSTOMER is temporarily unavailable,
+    // the next cart read retries cleanup by matching canonical ADMIN order items.
+    let cartCleanupPending=false;
+    try{cart.forEach(c=>deleteById_(cartDb,'CartItems','cart_item_id',c.cart_item_id));}
+    catch(cleanupError){
+      cartCleanupPending=true;
+      try{PropertiesService.getScriptProperties().setProperty('NOVA_CUSTOMER_CART_CLEANUP_ERROR',String(cleanupError&&cleanupError.message||cleanupError).slice(0,300));}catch(ignore){}
+    }
     created.forEach(orderId=>createCustomerNotification_(ss,user.user_id,'order_created','ได้รับคำสั่งซื้อแล้ว','สร้างคำสั่งซื้อ '+orderId+' เรียบร้อย','order',orderId));
     upsertCustomerDefaultAddress_(ss,user,{address_line:address,recipient_name:name,phone});
     logActivity_(ss,user.user_id,user.role,'CREATE_ORDER',{orderIds:created,checkoutGroupId:groupId,selectedProductIds:cart.map(c=>c.product_id)});
-    return ok_({orderIds:created,checkoutGroupId:groupId,message:'สร้างคำสั่งซื้อเรียบร้อย',remainingCartCount:records_(cartDb,'CartItems').filter(c=>String(c.user_id)===String(user.user_id)).length});
+    return ok_({orderIds:created,checkoutGroupId:groupId,message:'สร้างคำสั่งซื้อเรียบร้อย',cartCleanupPending,remainingCartCount:records_(cartDb,'CartItems').filter(c=>String(c.user_id)===String(user.user_id)).length});
   }catch(err){return fail_(err);}finally{try{lock.releaseLock();}catch(e){}}
 }
 
@@ -3042,7 +3048,31 @@ function productImageGallery_(p){
   return images;
 }
 function publicProductBasic_(p){const images=productImageGallery_(p);return {productId:p.product_id,shopId:p.shop_id,categoryId:p.category_id,categoryName:p.category_name,name:p.name,description:p.description,price:Number(p.price)||0,compareAtPrice:Number(p.compare_at_price)||0,stock:Number(p.stock)||0,sku:p.sku,imageUrl:images[0]||'',imageGallery:images,status:p.status,featured:p.featured===true||String(p.featured)==='true',createdAt:p.created_at,updatedAt:p.updated_at||p.created_at};}
-function cartForUser_(ss,userId){const user=findBy_(ss,'Users','user_id',userId),cartDb=user&&user.role==='customer'?customerStorageForUser_(ss,user):ss,products=records_(ss,'Products'),shops=records_(ss,'Shops'),deals=records_(ss,'FlashDeals');return records_(cartDb,'CartItems').filter(c=>String(c.user_id)===String(userId)).map(c=>{const p=products.find(x=>x.product_id===c.product_id);const shop=p?shops.find(s=>s.shop_id===p.shop_id):null;return p?{product:publicProduct_(p,shops,ss,deals),quantity:Number(c.quantity)||0,shopName:shop?shop.shop_name:''}:null;}).filter(Boolean);}
+function cleanupCheckedOutCartItems_(master,cartDb,userId){
+  try{
+    const orders=records_(master,'Orders').filter(order=>String(order.customer_id)===String(userId));
+    if(!orders.length)return 0;
+    const orderIds=new Set(orders.map(order=>String(order.order_id)));
+    const orderById={};orders.forEach(order=>orderById[String(order.order_id)]=order);
+    const latestOrderByProduct={};
+    records_(master,'OrderItems').filter(item=>orderIds.has(String(item.order_id))).forEach(item=>{
+      const order=orderById[String(item.order_id)],key=String(item.product_id);
+      if(order&&(!latestOrderByProduct[key]||String(order.created_at||'')>String(latestOrderByProduct[key].created_at||'')))latestOrderByProduct[key]=order;
+    });
+    let removed=0;
+    records_(cartDb,'CartItems').filter(row=>String(row.user_id)===String(userId)).forEach(row=>{
+      const order=latestOrderByProduct[String(row.product_id)];
+      if(order&&String(row.updated_at||'')<=String(order.created_at||'')){
+        if(deleteById_(cartDb,'CartItems','cart_item_id',row.cart_item_id))removed++;
+      }
+    });
+    return removed;
+  }catch(err){
+    try{PropertiesService.getScriptProperties().setProperty('NOVA_CUSTOMER_CART_CLEANUP_ERROR',String(err&&err.message||err).slice(0,300));}catch(ignore){}
+    return 0;
+  }
+}
+function cartForUser_(ss,userId){const user=findBy_(ss,'Users','user_id',userId),cartDb=user&&user.role==='customer'?customerStorageForUser_(ss,user):ss;cleanupCheckedOutCartItems_(ss,cartDb,userId);const products=records_(ss,'Products'),shops=records_(ss,'Shops'),deals=records_(ss,'FlashDeals');return records_(cartDb,'CartItems').filter(c=>String(c.user_id)===String(userId)).map(c=>{const p=products.find(x=>x.product_id===c.product_id);const shop=p?shops.find(s=>s.shop_id===p.shop_id):null;return p?{product:publicProduct_(p,shops,ss,deals),quantity:Number(c.quantity)||0,shopName:shop?shop.shop_name:''}:null;}).filter(Boolean);}
 function publicOrder_(o,ss,allItems,allShops,allPayments){const sourceItems=allItems||records_(ss,'OrderItems');const items=sourceItems.filter(i=>i.order_id===o.order_id).map(i=>({productId:i.product_id,name:i.product_name,imageUrl:i.product_image,unitPrice:Number(i.unit_price),quantity:Number(i.quantity),lineTotal:Number(i.line_total)}));const sourceShops=allShops||records_(ss,'Shops');const sourcePayments=allPayments||records_(ss,'Payments');const sh=sourceShops.find(x=>x.shop_id===o.shop_id);const payment=sourcePayments.find(x=>x.order_id===o.order_id)||{};return {orderId:o.order_id,checkoutGroupId:o.checkout_group_id,shopId:o.shop_id,shopName:sh?sh.shop_name:'',subtotal:Number(o.subtotal),shippingFee:Number(o.shipping_fee),total:Number(o.total_amount),commission:Number(o.commission_amount),vendorNet:Number(o.vendor_net_amount),shippingName:o.shipping_name,shippingPhone:normalizePhone_(o.shipping_phone),address:o.shipping_address,paymentMethod:o.payment_method,paymentStatus:o.payment_status,hasProof:!!payment.proof_url,balanceCredited:String(o.balance_credited)==='true',status:o.status,trackingNumber:o.tracking_number,createdAt:o.created_at,items};}
 function adminStats_(ss){const users=records_(ss,'Users'),shops=records_(ss,'Shops'),products=records_(ss,'Products'),orders=records_(ss,'Orders');const total=orders.filter(o=>o.status!=='cancelled').reduce((s,o)=>s+(Number(o.total_amount)||0),0);return {sales:total,orders:orders.length,shops:shops.length,users:users.length,products:products.length,pendingShops:shops.filter(s=>s.status==='pending').length,pendingOrders:orders.filter(o=>o.status==='new').length};}
 function creditVendorBalance_(ss,orderId){
