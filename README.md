@@ -1,4 +1,14 @@
-# NOVA SHOP v1.6.0
+# NOVA SHOP v1.7.0
+
+## v1.7.0 — Modular HTML + Lazy Loading
+- The active Apps Script entry point is now `Index.html`, with CSS in `Style.html` and the JavaScript runtime in `Script.html`.
+- `Code.gs` provides `include(filename)` and serves `Script.html` as a separate JavaScript asset to keep the initial HTML response small.
+- Each workspace menu has a `Page_*.html` loading template. The page shell renders immediately and shows the matching template while its data is being retrieved.
+- ADMIN modules use the existing per-module client cache. VENDOR modules now use a matching `getVendorModuleData(token, module)` endpoint and per-module client cache.
+- ADMIN/VENDOR startup uses `getWorkspaceBootstrap(token)` and a slim account response. Product, order, chat and payout lists are loaded only for the currently selected workspace module.
+- Customer storefront and account flows keep the existing data APIs. The full public catalog is fetched only when the public storefront is opened from an ADMIN/VENDOR workspace.
+- Google Sheets remains the source of truth. No local database or demo records are added.
+
 
 ## v1.6.0
 - User roles are read-only; manual customer/vendor role changes are disabled in the UI and backend.
@@ -108,3 +118,51 @@ The frontend JavaScript is deliberately kept in a separate Apps Script HTML file
 - CUSTOMER display formats: `top_bar`, `popup`; page targets: `all`, `home`, `account`, `orders`.
 - VENDOR display formats: `inline`, `marquee`; page targets: `all`, `overview`, `products`, `orders`, `chats`, `payouts`, `shop`, `account`.
 - VENDOR inline/ticker notices render immediately below the workspace navbar. Ticker color and text size vary by notice type.
+
+## Modular Apps Script file map
+```text
+Code.gs
+Index.html
+Style.html
+Script.html
+Page_Dashboard.html
+Page_Products.html
+Page_Categories.html
+Page_Inventory.html
+Page_Orders.html
+Page_Payments.html
+Page_Shipping.html
+Page_Customers.html
+Page_Sellers.html
+Page_Chat.html
+Page_OfficialStore.html
+Page_OfficialProducts.html
+Page_OfficialOrders.html
+Page_OfficialChat.html
+Page_FlashDeals.html
+Page_Returns.html
+Page_Payouts.html
+Page_Promotions.html
+Page_Coupons.html
+Page_Reviews.html
+Page_Banners.html
+Page_Reports.html
+Page_GeneralSettings.html
+Page_Announcements.html
+Page_StoreSettings.html
+Page_Roles.html
+Page_Activity.html
+Page_Subscribers.html
+Page_DemoData.html
+Page_Backups.html
+Page_VendorOverview.html
+Page_VendorProducts.html
+Page_VendorOrders.html
+Page_VendorChat.html
+Page_VendorPayouts.html
+Page_VendorShop.html
+Page_PublicStore.html
+Page_Account.html
+```
+
+`index` and `client` are retained as legacy source files; the active Web App now serves `Index.html` and `Script.html`.
