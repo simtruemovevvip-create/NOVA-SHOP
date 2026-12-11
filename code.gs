@@ -20,8 +20,8 @@ const FOLDER_ID = '';
 
 const APP_CONFIG = {
   NAME: 'NOVA SHOP',
-  APP_VERSION: '1.5.6',
-  VERSION: '1.5.6', // Member profile polish and public shop storefront.
+  APP_VERSION: '1.5.7',
+  VERSION: '1.5.7', // Member profile polish and public shop storefront.
   SESSION_HOURS: 24,
   MAX_IMAGE_BYTES: 3 * 1024 * 1024,
   DEFAULT_COMMISSION: 5,
@@ -30,7 +30,7 @@ const APP_CONFIG = {
 
 const TABLES = {
   Settings: ['key','value','updated_at'],
-  Users: ['user_id','email','password_hash','salt','name','phone','wallet_balance','role','status','created_at','updated_at','username','two_factor_enabled','two_factor_secret'],
+  Users: ['user_id','email','password_hash','salt','name','phone','wallet_balance','role','status','created_at','updated_at','username','two_factor_enabled','two_factor_secret','must_change_password'],
   Sessions: ['session_id','user_id','token_hash','expires_at','created_at','last_seen_at','status','user_agent','device_label'],
   PasswordResets: ['reset_id','user_id','code_hash','expires_at','attempts','used','created_at'],
   Shops: ['shop_id','owner_user_id','shop_name','slug','description','logo_url','cover_url','commission_rate','balance','status','is_official','is_demo','created_at','updated_at'],
@@ -458,7 +458,7 @@ function loginUser(form) {
     }
     const token = createSession_(ss,user.user_id,form && form.userAgent);
     logActivity_(ss,user.user_id,user.role,'LOGIN',{identifier,role:user.role});
-    return ok_({token,user:publicUser_(user)});
+    return ok_({token,user:publicUser_(user),mustChangePassword:String(user.must_change_password||'false')==='true'});
   } catch(err) { return fail_(err); }
 }
 
@@ -1421,7 +1421,7 @@ function getMemberDetail(token,userId){
     reviews.forEach(r=>{const p=products.find(x=>String(x.product_id)===String(r.product_id))||{};history.push({kind:'reviews',kindLabel:'รีวิว',date:r.created_at||'',title:'รีวิว '+String(p.name||r.product_id||'สินค้า'),description:'คะแนน '+String(r.rating||0)+'/5 · '+String(r.comment||''),reference:String(r.review_id||''),amount:0,status:String(r.status||''),detail:String(r.comment||'')});});
     history.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
     const valid=memberOrders.filter(o=>String(o.status)!=='cancelled'),stats={orders:memberOrders.length,items:memberItems.reduce((n,x)=>n+(Number(x.quantity)||0),0),spent:isCustomer?valid.reduce((n,x)=>n+(Number(x.total_amount)||0),0):0,sales:isVendor?valid.reduce((n,x)=>n+(Number(x.total_amount)||0),0):0,products:isVendor&&shop?products.filter(p=>String(p.shop_id)===String(shop.shop_id)).length:0,messages:memberMessages.length,reviews:reviews.length};
-    const safeUser=Object.assign(publicUser_(target),{createdAt:target.created_at||'',updatedAt:target.updated_at||'',avatarUrl:String(preference.avatar_url||'')});
+    const safeUser=Object.assign(publicUser_(target),{createdAt:target.created_at||'',updatedAt:target.updated_at||'',avatarUrl:String(preference.avatar_url||''),mustChangePassword:String(target.must_change_password||'false')==='true'});
     return ok_({data:{user:safeUser,shop:shop?{shopId:String(shop.shop_id),name:String(shop.shop_name||''),description:String(shop.description||''),logoUrl:String(shop.logo_url||''),coverUrl:String(shop.cover_url||''),status:String(shop.status||''),balance:Number(shop.balance)||0,joinedAt:shop.created_at||''}:null,stats,createdAt:target.created_at||'',updatedAt:target.updated_at||'',twoFactorEnabled:String(target.two_factor_enabled||'false')==='true',lastLoginAt:latest?(latest.last_seen_at||latest.created_at||''):'',lastLoginDevice:latest?String(latest.device_label||'อุปกรณ์ไม่ระบุ'):'',activeSessions:memberSessions.filter(x=>String(x.status)==='active'&&new Date(x.expires_at||0).getTime()>now).length,chatThread,history:history.slice(0,500)}});
   }catch(err){return fail_(err);}
 }
@@ -1447,11 +1447,39 @@ function archiveMemberAccount(token,userId){
   }catch(err){return fail_(err);}
 }
 function adminSendMemberPasswordReset(token,userId){
+  const lock=LockService.getScriptLock();let locked=false;
   try{
-    const ss=db_(),admin=auth_(token);requireRole_(admin,['admin']);const target=findBy_(ss,'Users','user_id',String(userId||''));
-    if(!target||String(target.role)==='admin')throw new Error('ไม่สามารถรีเซ็ตรหัสผ่านบัญชีเจ้าของระบบจากเมนูนี้');if(String(target.status)!=='active')throw new Error('ต้องเปิดใช้งานบัญชีก่อนส่งอีเมลรีเซ็ตรหัสผ่าน');if(!target.email)throw new Error('บัญชีนี้ไม่มีอีเมลที่ลงทะเบียนไว้');
-    const result=requestPasswordReset(target.username||target.email);if(!result||!result.ok)throw new Error(result?.message||'ส่งอีเมลรีเซ็ตไม่สำเร็จ');
-    logActivity_(ss,admin.user_id,admin.role,'ADMIN_REQUEST_MEMBER_PASSWORD_RESET',{targetUserId:target.user_id});return ok_({message:'ส่งคำขอรีเซ็ตรหัสผ่านไปยังอีเมลของสมาชิกแล้ว'});
+    lock.waitLock(10000);locked=true;
+    const ss=db_(),admin=auth_(token);requireRole_(admin,['admin']);
+    const target=findBy_(ss,'Users','user_id',String(userId||''));
+    if(!target||String(target.role)==='admin')throw new Error('ไม่สามารถรีเซ็ตรหัสผ่านบัญชีเจ้าของระบบจากเมนูนี้');
+    if(String(target.status)!=='active')throw new Error('ต้องเปิดใช้งานบัญชีก่อนรีเซ็ตรหัสผ่าน');
+    const initialPassword='aa123456',salt=randomToken_(),now=now_();
+    updateById_(ss,'Users','user_id',target.user_id,{salt,password_hash:passwordHash_(initialPassword,salt),must_change_password:'true',updated_at:now});
+    records_(ss,'Sessions').filter(session=>String(session.user_id)===String(target.user_id)&&String(session.status)==='active')
+      .forEach(session=>updateById_(ss,'Sessions','session_id',session.session_id,{status:'revoked',last_seen_at:now}));
+    records_(ss,'PasswordResets').filter(reset=>String(reset.user_id)===String(target.user_id)&&String(reset.used)!=='true')
+      .forEach(reset=>updateById_(ss,'PasswordResets','reset_id',reset.reset_id,{used:true}));
+    logActivity_(ss,admin.user_id,admin.role,'ADMIN_RESET_MEMBER_PASSWORD',{targetUserId:target.user_id,forceChange:true});
+    return ok_({message:'รีเซ็ตรหัสผ่านเป็น aa123456 แล้ว ผู้ใช้ต้องเปลี่ยนรหัสผ่านก่อนใช้งานต่อ',initialPassword,mustChangePassword:true});
+  }catch(err){return fail_(err);}
+  finally{if(locked)lock.releaseLock();}
+}
+
+/** Allows a user to complete only the mandatory password change after an admin reset. */
+function completeRequiredPasswordChange(token,newPassword){
+  try{
+    const ss=db_(),user=auth_(token,true),next=String(newPassword||'');
+    if(String(user.must_change_password||'false')!=='true')throw new Error('บัญชีนี้ไม่มีคำขอเปลี่ยนรหัสผ่านที่รอดำเนินการ');
+    if(next.length<8)throw new Error('รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร');
+    if(next==='aa123456')throw new Error('กรุณาตั้งรหัสผ่านใหม่ที่ไม่ใช่รหัสเริ่มต้น');
+    const salt=randomToken_(),now=now_();
+    updateById_(ss,'Users','user_id',user.user_id,{salt,password_hash:passwordHash_(next,salt),must_change_password:'false',updated_at:now});
+    const currentHash=tokenHash_(token);
+    records_(ss,'Sessions').filter(session=>String(session.user_id)===String(user.user_id)&&String(session.status)==='active'&&session.token_hash!==currentHash)
+      .forEach(session=>updateById_(ss,'Sessions','session_id',session.session_id,{status:'revoked',last_seen_at:now}));
+    logActivity_(ss,user.user_id,user.role,'COMPLETE_REQUIRED_PASSWORD_CHANGE',{});
+    return ok_({message:'ตั้งรหัสผ่านใหม่เรียบร้อย'});
   }catch(err){return fail_(err);}
 }
 
@@ -3173,12 +3201,13 @@ function deleteById_(ss,table,key,id){
 }
 function settingsObject_(ss){const out={};records_(ss,'Settings').forEach(x=>out[x.key]=String(x.value));return out;}
 function setSetting_(ss,key,value){const r=findBy_(ss,'Settings','key',key);if(r)updateById_(ss,'Settings','key',key,{value,updated_at:now_()});else append_(ss,'Settings',{key,value,updated_at:now_()});}
-function auth_(token){
+function auth_(token,allowRequiredPasswordChange){
   if(!token)throw new Error('กรุณาเข้าสู่ระบบ');
   const ss=db_(),hash=tokenHash_(token),row=records_(ss,'Sessions').find(s=>s.token_hash===hash&&s.status==='active');
   if(!row||new Date(row.expires_at).getTime()<Date.now())throw new Error('เซสชันหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง');
   const user=findBy_(ss,'Users','user_id',row.user_id);if(!user||user.status!=='active')throw new Error('บัญชีนี้ไม่สามารถใช้งานได้');
   if(user.role!=='admin'&&String(settingsObject_(ss).maintenance_mode||'false')==='true')throw new Error('ระบบอยู่ระหว่างปรับปรุงชั่วคราว กรุณาลองใหม่ภายหลัง');
+  if(String(user.must_change_password||'false')==='true'&&!allowRequiredPasswordChange)throw new Error('บัญชีนี้ต้องเปลี่ยนรหัสผ่านก่อนใช้งานต่อ');
   if(Date.now()-new Date(row.last_seen_at||row.created_at).getTime()>300000)updateById_(ss,'Sessions','session_id',row.session_id,{last_seen_at:now_()});return user;
 }
 function createSession_(ss,userId,userAgent){
