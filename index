@@ -2958,6 +2958,25 @@ body[data-theme="dark"] .chat-composer-area .btn.primary{background:#2563eb!impo
     .nova-customer-tenant-card .nova-tenant-action-bar .btn{min-height:38px;height:100%;padding:8px 5px;font-size:10px;line-height:1.35;white-space:normal}
     @media(max-width:700px){.nova-announcement-list-heading{align-items:stretch}.nova-announcement-create-btn{width:100%}.nova-announcement-fields-grid{grid-template-columns:1fr}.nova-announcement-field.span2{grid-column:auto}.nova-announcement-modal-body{padding:4px 13px 18px}.nova-announcement-editor-form>.btn{width:100%}.nova-public-announcement-topbar{padding:9px 12px}.nova-public-announcement-topbar>img{width:30px;flex-basis:30px}.nova-public-announcement-topbar>a{display:none}.nova-customer-tenant-card .nova-tenant-action-bar{grid-template-columns:repeat(2,minmax(0,1fr))}.nova-customer-tenant-card .nova-tenant-action-bar .btn{width:100%}}
 
+
+    /* Vendor announcement ticker: high-contrast colored strip directly below workspace navbar */
+    .nova-public-announcement-marquee{min-height:46px;box-sizing:border-box;display:flex;align-items:center;gap:16px;margin:0;padding:11px 18px;border:1px solid rgba(255,255,255,.14);border-radius:0;background:linear-gradient(90deg,#1d4ed8,#2563eb 55%,#3b82f6);color:#fff;box-shadow:0 3px 12px rgba(37,99,235,.16)}
+    .nova-public-announcement-marquee.success{background:linear-gradient(90deg,#047857,#059669 55%,#10b981);color:#fff}
+    .nova-public-announcement-marquee.warning{background:linear-gradient(90deg,#b45309,#d97706 55%,#f59e0b);color:#fff}
+    .nova-public-announcement-marquee.urgent{background:linear-gradient(90deg,#b91c1c,#dc2626 55%,#ef4444);color:#fff}
+    .nova-public-announcement-marquee-track{display:flex;flex:1;min-width:0;overflow:hidden;align-items:center}
+    .nova-public-announcement-marquee-track span{display:inline-block;flex:0 0 auto;white-space:nowrap;font-size:14px;font-weight:700;line-height:1.5;letter-spacing:.01em;animation:novaPublicTicker 22s linear infinite;text-shadow:0 1px 1px rgba(0,0,0,.12)}
+    .nova-public-announcement-marquee>a{font-size:12px;font-weight:800;color:#fff;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+    .nova-public-announcement-inline{font-size:13px}
+    .nova-public-announcement-inline b{font-size:14px}
+    .nova-public-announcement-inline p{font-size:12px}
+    .nova-public-announcement-topbar .nova-public-announcement-copy b{font-size:13px}
+    .nova-public-announcement-topbar .nova-public-announcement-copy span{font-size:12px}
+    .nova-public-announcement-topbar .nova-public-announcement-copy{gap:2px}
+    .nova-public-announcement-popup-card>b{font-size:19px}
+    .nova-public-announcement-popup-card>p{font-size:14px}
+    @media(max-width:700px){.nova-public-announcement-marquee{min-height:42px;padding:9px 12px;gap:9px}.nova-public-announcement-marquee-track span{font-size:12px}.nova-public-announcement-marquee>a{font-size:10px}.nova-public-announcement-inline b{font-size:13px}.nova-public-announcement-inline p{font-size:11px}}
+
   </style>
 </head>
 <body>
