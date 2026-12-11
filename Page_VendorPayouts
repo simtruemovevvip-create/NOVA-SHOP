@@ -5,3 +5,7 @@
     <p>กำลังโหลดการเงิน/ถอนเงินจาก Google Sheets…</p>
   </section>
 </template>
+
+<template id="nova-page--vendor-payouts-shell">
+  <div class="nova-page-shell" data-page-shell="-vendor-payouts"><div data-page-content></div></div>
+</template>
