@@ -5,3 +5,7 @@
     <p>กำลังโหลดรีวิวจาก Google Sheets…</p>
   </section>
 </template>
+
+<template id="nova-page--reviews-shell">
+  <div class="nova-page-shell" data-page-shell="-reviews"><div data-page-content></div></div>
+</template>
