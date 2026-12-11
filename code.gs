@@ -2413,7 +2413,7 @@ function tenantRecordTargets_(ss,table,record) {
 function mirrorTenantRecord_(ss,table,record) {
   try{
     if(!ss||ss.getId()!==configuredSpreadsheetId_()||!record)return;
-    if(['TenantConnections','Sessions','PasswordResets','Settings','ActivityLogs','Backups','WebhookEvents'].indexOf(table)>=0)return;
+    if(['TenantConnections','Sessions','PasswordResets','Settings','Announcements','ActivityLogs','Backups','WebhookEvents'].indexOf(table)>=0)return;
     const targets=tenantRecordTargets_(ss,table,record);
     targets.forEach(target=>{
       const c=tenantConnection_(ss,target.type,target.id);if(!c)return;
