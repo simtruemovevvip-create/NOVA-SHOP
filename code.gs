@@ -20,8 +20,8 @@ const FOLDER_ID = '';
 
 const APP_CONFIG = {
   NAME: 'NOVA SHOP',
-  APP_VERSION: '1.5.4',
-  VERSION: '1.5.4', // Member Detail 360° admin workspace.
+  APP_VERSION: '1.5.5',
+  VERSION: '1.5.5', // Member profile polish and public shop storefront.
   SESSION_HOURS: 24,
   MAX_IMAGE_BYTES: 3 * 1024 * 1024,
   DEFAULT_COMMISSION: 5,
@@ -34,6 +34,7 @@ const TABLES = {
   Sessions: ['session_id','user_id','token_hash','expires_at','created_at','last_seen_at','status','user_agent','device_label'],
   PasswordResets: ['reset_id','user_id','code_hash','expires_at','attempts','used','created_at'],
   Shops: ['shop_id','owner_user_id','shop_name','slug','description','logo_url','cover_url','commission_rate','balance','status','is_official','is_demo','created_at','updated_at'],
+  ShopFollows: ['follow_id','user_id','shop_id','status','created_at','updated_at'],
   Categories: ['category_id','name','slug','parent_id','status','sort_order','created_at'],
   Products: ['product_id','shop_id','category_id','category_name','name','slug','description','price','compare_at_price','stock','sku','image_url','gallery_json','status','featured','is_demo','created_at','updated_at'],
   CartItems: ['cart_item_id','user_id','product_id','quantity','updated_at'],
@@ -304,20 +305,68 @@ function getAppData(token) {
     const vendorChatAvailability = {};
     records_(ss,'AccountPreferences').forEach(pref=>{if(pref.user_id)vendorChatAvailability[String(pref.user_id)]=String(pref.chat_available)!=='false';});
     const allDeals=records_(ss,'FlashDeals');
-    const products = records_(ss, 'Products').filter(p => p.status === 'active' && approvedShopIds.has(p.shop_id))
+    let products = records_(ss, 'Products').filter(p => p.status === 'active' && approvedShopIds.has(p.shop_id))
       .map(p => publicProduct_(p, shops, ss, allDeals, vendorChatAvailability));
     let user = null;
     if (token) {
       try { user = publicUser_(auth_(token)); } catch (e) { user = null; }
     }
+    const followRows=records_(ss,'ShopFollows').filter(x=>String(x.status||'active')==='active');
+    const reviewRows=records_(ss,'Reviews').filter(x=>!x.status||String(x.status)==='approved');
+    const allOrders=records_(ss,'Orders');
+    const validOrders=allOrders.filter(o=>String(o.status||'')!=='cancelled');
+    const orderItems=records_(ss,'OrderItems');
+    const validOrderIds=new Set(validOrders.map(o=>String(o.order_id)));
+    const soldByProduct={};
+    orderItems.forEach(item=>{if(validOrderIds.has(String(item.order_id))){const key=String(item.product_id||'');soldByProduct[key]=(soldByProduct[key]||0)+(Number(item.quantity)||0);}});
+    const productReviews={};
+    reviewRows.forEach(review=>{const key=String(review.product_id||'');if(!productReviews[key])productReviews[key]=[];productReviews[key].push(Number(review.rating)||0);});
+    products=products.map(product=>{const ratings=productReviews[String(product.productId)]||[];return Object.assign({},product,{soldCount:Number(soldByProduct[String(product.productId)]||0),reviewCount:ratings.length,ratingAverage:ratings.length?Number((ratings.reduce((sum,n)=>sum+n,0)/ratings.length).toFixed(1)):0});});
+    const sessionRows=records_(ss,'Sessions');
+    const preferenceRows=records_(ss,'AccountPreferences');
+    const publicShops=shops.map(shop=>{
+      const shopProducts=products.filter(product=>String(product.shopId)===String(shop.shop_id));
+      const shopProductIds=new Set(shopProducts.map(product=>String(product.productId)));
+      const shopReviews=reviewRows.filter(review=>shopProductIds.has(String(review.product_id)));
+      const ownerSessions=sessionRows.filter(session=>String(session.user_id)===String(shop.owner_user_id)).sort((a,b)=>String(b.last_seen_at||b.created_at||'').localeCompare(String(a.last_seen_at||a.created_at||'')));
+      const ownerPreference=preferenceRows.find(pref=>String(pref.user_id)===String(shop.owner_user_id))||{};
+      const ownerRatings=shopReviews.map(review=>Number(review.rating)||0);
+      const isFollowing=!!user&&followRows.some(row=>String(row.user_id)===String(user.user_id)&&String(row.shop_id)===String(shop.shop_id));
+      return Object.assign(publicShop_(shop),{productCount:shopProducts.length,followerCount:followRows.filter(row=>String(row.shop_id)===String(shop.shop_id)).length,followingCount:followRows.filter(row=>String(row.user_id)===String(shop.owner_user_id)).length,reviewCount:ownerRatings.length,averageRating:ownerRatings.length?Number((ownerRatings.reduce((sum,n)=>sum+n,0)/ownerRatings.length).toFixed(1)):0,chatAvailable:String(ownerPreference.chat_available)!=='false',lastLoginAt:ownerSessions[0]?.last_seen_at||ownerSessions[0]?.created_at||'',joinedAt:shop.created_at||'',salesCount:validOrders.filter(order=>String(order.shop_id)===String(shop.shop_id)).length,isFollowing});
+    });
     const now=Date.now();
     const banners=records_(ss,'Banners').filter(b=>b.status==='active'&&(!b.start_at||new Date(b.start_at).getTime()<=now)&&(!b.end_at||new Date(b.end_at).getTime()>=now)).sort((a,b)=>Number(a.sort_order)-Number(b.sort_order)).map(b=>({title:b.title,subtitle:b.subtitle,imageUrl:b.image_url,targetUrl:b.target_url}));
     const viewerAudience=user&&user.role==='vendor'?'vendor':'customer';
     const allowedAnnouncementModes=viewerAudience==='vendor'?['inline','marquee']:['top_bar','popup'];
     const announcements=records_(ss,'Announcements').filter(a=>a.status==='active'&&(!a.start_at||new Date(a.start_at).getTime()<=now)&&(!a.end_at||new Date(a.end_at).getTime()>=now)&&(String(a.audience||'all')==='all'||String(a.audience||'all')===viewerAudience)&&allowedAnnouncementModes.includes(String(a.display_mode||'inline'))).sort((a,b)=>Number(a.sort_order)-Number(b.sort_order)).map(a=>({id:a.announcement_id,title:a.title,message:a.message,type:a.type||'info',displayMode:a.display_mode||'inline',imageUrl:a.image_url||'',targetUrl:a.target_url||'',audience:a.audience||'all',pageTarget:a.page_target||'all',startAt:a.start_at||'',endAt:a.end_at||''}));
     const promotions=records_(ss,'Promotions').filter(x=>x.status==='active'&&(!x.start_at||new Date(x.start_at).getTime()<=now)&&(!x.end_at||new Date(x.end_at).getTime()>=now)).map(x=>({name:x.name,description:x.description,discountType:x.discount_type,discountValue:Number(x.discount_value)||0}));
-    return ok_({settings, categories: categories.map(c => ({id:c.category_id,name:c.name})), products, shops:shops.map(publicShop_), banners, announcements, promotions, user, maintenanceMode:String(settings.maintenance_mode||'false')==='true', webAppUrl: configuredWebAppUrl_()});
+    return ok_({settings, categories: categories.map(c => ({id:c.category_id,name:c.name})), products, shops:publicShops, banners, announcements, promotions, user, maintenanceMode:String(settings.maintenance_mode||'false')==='true', webAppUrl: configuredWebAppUrl_()});
   } catch (err) { return fail_(err); }
+}
+
+
+/** Toggle a member's follow state for an approved shop. Follows are stored in Google Sheets. */
+function toggleShopFollow(token,shopId){
+  const lock=LockService.getScriptLock();let locked=false;
+  try{
+    lock.waitLock(8000);locked=true;
+    const ss=db_(),user=auth_(token);requireRole_(user,['customer','vendor']);
+    const id=String(shopId||'').trim(),shop=findBy_(ss,'Shops','shop_id',id);
+    if(!shop||String(shop.status)!=='approved')throw new Error('ไม่พบร้านค้าที่เปิดให้ติดตาม');
+    if(user.role==='vendor'){
+      const ownShop=findBy_(ss,'Shops','owner_user_id',String(user.user_id));
+      if(ownShop&&String(ownShop.shop_id)===id)throw new Error('ไม่สามารถติดตามร้านค้าของตนเองได้');
+    }
+    const rows=records_(ss,'ShopFollows');
+    const existing=rows.find(row=>String(row.user_id)===String(user.user_id)&&String(row.shop_id)===id);
+    const now=now_(),following=!(existing&&String(existing.status||'active')==='active');
+    if(existing)updateById_(ss,'ShopFollows','follow_id',existing.follow_id,{status:following?'active':'inactive',updated_at:now});
+    else if(following)append_(ss,'ShopFollows',{follow_id:id_('FOL'),user_id:user.user_id,shop_id:id,status:'active',created_at:now,updated_at:now});
+    logActivity_(ss,user.user_id,user.role,following?'FOLLOW_SHOP':'UNFOLLOW_SHOP',{shopId:id});
+    const active=records_(ss,'ShopFollows').filter(row=>String(row.status||'active')==='active');
+    return ok_({isFollowing:following,followerCount:active.filter(row=>String(row.shop_id)===id).length,followingCount:active.filter(row=>String(row.user_id)===String(shop.owner_user_id)).length});
+  }catch(err){return fail_(err);}
+  finally{if(locked)lock.releaseLock();}
 }
 
 function normalizePhone_(value) {
@@ -1372,7 +1421,7 @@ function getMemberDetail(token,userId){
     history.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
     const valid=memberOrders.filter(o=>String(o.status)!=='cancelled'),stats={orders:memberOrders.length,items:memberItems.reduce((n,x)=>n+(Number(x.quantity)||0),0),spent:isCustomer?valid.reduce((n,x)=>n+(Number(x.total_amount)||0),0):0,sales:isVendor?valid.reduce((n,x)=>n+(Number(x.total_amount)||0),0):0,products:isVendor&&shop?products.filter(p=>String(p.shop_id)===String(shop.shop_id)).length:0,messages:memberMessages.length,reviews:reviews.length};
     const safeUser=Object.assign(publicUser_(target),{createdAt:target.created_at||'',updatedAt:target.updated_at||'',avatarUrl:String(preference.avatar_url||'')});
-    return ok_({data:{user:safeUser,shop:shop?{shopId:String(shop.shop_id),name:String(shop.shop_name||''),status:String(shop.status||''),balance:Number(shop.balance)||0}:null,stats,createdAt:target.created_at||'',updatedAt:target.updated_at||'',twoFactorEnabled:String(target.two_factor_enabled||'false')==='true',lastLoginAt:latest?(latest.last_seen_at||latest.created_at||''):'',lastLoginDevice:latest?String(latest.device_label||'อุปกรณ์ไม่ระบุ'):'',activeSessions:memberSessions.filter(x=>String(x.status)==='active'&&new Date(x.expires_at||0).getTime()>now).length,chatThread,history:history.slice(0,500)}});
+    return ok_({data:{user:safeUser,shop:shop?{shopId:String(shop.shop_id),name:String(shop.shop_name||''),description:String(shop.description||''),logoUrl:String(shop.logo_url||''),coverUrl:String(shop.cover_url||''),status:String(shop.status||''),balance:Number(shop.balance)||0,joinedAt:shop.created_at||''}:null,stats,createdAt:target.created_at||'',updatedAt:target.updated_at||'',twoFactorEnabled:String(target.two_factor_enabled||'false')==='true',lastLoginAt:latest?(latest.last_seen_at||latest.created_at||''):'',lastLoginDevice:latest?String(latest.device_label||'อุปกรณ์ไม่ระบุ'):'',activeSessions:memberSessions.filter(x=>String(x.status)==='active'&&new Date(x.expires_at||0).getTime()>now).length,chatThread,history:history.slice(0,500)}});
   }catch(err){return fail_(err);}
 }
 function adminUpdateMember(token,userId,form){
