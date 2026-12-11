@@ -1074,6 +1074,13 @@
       return;
     }
     current.innerHTML=adminModuleContentMarkup();
+    const layout=document.querySelector('.workspace-layout');
+    if(layout){
+      layout.classList.toggle('is-collapsed',!!state.sidebarCollapsed);
+      layout.classList.toggle('mobile-open',!!state.mobileSidebarOpen);
+    }
+    if(!state.mobileSidebarOpen)document.querySelector('.sidebar-backdrop')?.remove();
+    document.querySelectorAll('.workspace-popover').forEach(node=>node.remove());
     const heading=document.querySelector('.admin-content-heading h2');
     if(heading)heading.textContent=adminTitle(state.adminTab);
     document.querySelectorAll('.workspace-side [data-admin-tab]').forEach(button=>{
@@ -2232,7 +2239,7 @@
     }
   }
 
-  function adminPage(){const tab=state.adminTab;return `<div class="workspace-page admin-workspace"><div class="workspace-layout ${state.sidebarCollapsed?'is-collapsed':''} ${state.mobileSidebarOpen?'mobile-open':''}">${state.mobileSidebarOpen?'<button class="sidebar-backdrop" data-action="close-mobile-sidebar" aria-label="ปิดเมนู"></button>':''}${adminSide()}<div class="workspace-main-area">${workspaceHeader('admin')}<main class="dashboard-content workspace-content"><div class="content-heading admin-content-heading"><div><h2>${adminTitle(tab)}</h2></div><button class="btn workspace-refresh-btn" data-action="refresh-admin">↻ รีเฟรชข้อมูล</button></div><div class="workspace-module-content" data-workspace-module-content>${state.adminData?.module==='__error__'?`<div class="panel"><b>ไม่สามารถโหลดข้อมูลหน้านี้ได้</b><p class="panel-sub">${esc(state.adminData.error||'เกิดข้อผิดพลาด')}</p><button type="button" class="btn primary" data-action="refresh-admin">ลองอีกครั้ง</button></div>`:adminModuleBody()}</div></main></div></div></div>`;}
+  function adminPage(){const tab=state.adminTab;return `<div class="workspace-page admin-workspace"><div class="workspace-layout ${state.sidebarCollapsed?'is-collapsed':''} ${state.mobileSidebarOpen?'mobile-open':''}">${state.mobileSidebarOpen?'<button class="sidebar-backdrop" data-action="close-mobile-sidebar" aria-label="ปิดเมนู"></button>':''}${adminSide()}<div class="workspace-main-area">${workspaceHeader('admin')}<main class="dashboard-content workspace-content"><div class="content-heading admin-content-heading"><div><h2>${adminTitle(tab)}</h2></div><button class="btn workspace-refresh-btn" data-action="refresh-admin">↻ รีเฟรชข้อมูล</button></div><div class="workspace-module-content" data-workspace-module-content>${adminModuleContentMarkup()}</div></main></div></div></div>`;}
   function vendorPage(){const a=state.account||{},shop=a.shop||{},tab=state.vendorTab;let body='';
     if(tab==='overview'){let orders=a.orders||[],items=a.products||[],sales=orders.reduce((s,o)=>s+Number(o.total),0);body=statCards([{icon:'💰',label:'ยอดขายรวม',value:cash(sales),note:'ยอดจากคำสั่งซื้อของร้าน'},{icon:'📦',label:'คำสั่งซื้อ',value:fmt(orders.length),note:'รายการทั้งหมด'},{icon:'🛍️',label:'สินค้า',value:fmt(items.length),note:'รายการสินค้าในร้าน'},{icon:'💳',label:'ยอดเงินร้านค้า',value:cash(shop.balance||0),note:'ยอดสุทธิที่ผ่านเงื่อนไขรับเงินแล้ว'}])+`<div class="panel" style="margin-top:14px"><h3 class="panel-title">สถานะร้านค้า</h3><p class="panel-sub">${shop.status==='approved'?'ร้านค้าของคุณได้รับอนุมัติแล้ว สามารถลงขายสินค้าได้':'ร้านค้าของคุณกำลังรอเจ้าของระบบตรวจสอบและอนุมัติ ก่อนเพิ่มสินค้าเพื่อเปิดขาย'}</p><div style="margin-top:12px">${badge(shop.status||'pending')}</div></div>`;}
     if(tab==='products'){body=`<div class="table-panel"><div class="table-top"><div><b>รายการสินค้าของฉัน</b><div class="panel-sub">จัดการราคา รายละเอียด และสต็อกสินค้า</div></div><button class="btn primary" data-action="new-product" ${shop.status==='approved'?'':'disabled'}>＋ เพิ่มสินค้า</button></div>${table(['รูปภาพ','สินค้า','หมวดหมู่','ราคา','สต็อก','สถานะ','จัดการ'],(a.products||[]).map(p=>`<tr><td>${productImageMarkup(p,46)}</td><td class="nova-product-table-name"><button type="button" class="table-text-link" data-action="product-detail" data-id="${esc(p.productId)}">${esc(safeDisplayText(p.name,'ไม่ระบุชื่อสินค้า'))}</button><div class="small muted">${esc(safeDisplayText(p.sku,'ยังไม่มี SKU'))}</div></td><td>${esc(p.categoryName)}</td><td>${cash(p.price)}</td><td>${fmt(p.stock)}</td><td>${badge(p.status)}</td><td><button class="btn sm" data-action="product-detail" data-id="${esc(p.productId)}" title="ดูรายละเอียด">ดูรายละเอียด</button> <button class="btn sm" data-action="edit-product" data-id="${esc(p.productId)}">แก้ไข</button> <button class="btn sm danger" data-action="delete-product" data-id="${esc(p.productId)}">ปิดขาย</button></td></tr>`).join(''))}</div>`;}
@@ -3045,6 +3052,7 @@
       if(b.dataset.authMode){state.authMode=b.dataset.authMode;if(b.dataset.authMode!=='login'){state.authTwoFactorRequired=false;state.authLoginDraft=null;}state.view='auth';render();return}
       if(b.dataset.adminTab){
         
+        if(state.modal)closeModal();
         state.workspacePopover='';state.mobileSidebarOpen=false;state.adminTab=b.dataset.adminTab;if(state.adminTab!=='roles')state.memberDetail=null;
         state.chatThreadId='';state.chatThreadMenuId='';state.chatFilter='all';state.chatPartyFilter='all';state.chatSupportMode=false;state.chatSearch='';state.chatNoteDraft=null;state.chatLastSignature='';
         const cached=state.adminCache[state.adminTab];
