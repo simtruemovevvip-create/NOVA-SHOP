@@ -126,8 +126,11 @@ function doGet(e) {
       ? 'App_Owner'
       : 'App_Customer';
 
+  const serviceUrl = String(ScriptApp.getService().getUrl() || configuredWebAppUrl_() || '').trim();
+  if (!serviceUrl) throw new Error('ยังไม่พบ Web App URL กรุณา Deploy เป็น Web App ก่อนเปิดใช้งาน');
   const template = HtmlService.createTemplateFromFile(viewFile);
   template.appRole = appRole;
+  template.webAppUrl = serviceUrl;
 
   return template.evaluate()
     .setTitle(APP_CONFIG.NAME + ' | ' + (appRole === 'admin' ? 'Owner' : appRole === 'shop' ? 'Shop' : 'Marketplace'))
