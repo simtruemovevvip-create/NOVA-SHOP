@@ -5,7 +5,7 @@
 - App_Customer.html, App_Shop.html และ App_Owner.html เป็นหน้าเริ่มต้นแยกตามบทบาท โดยใช้ include('Style') และ include('Script') ร่วมกัน
 - Style.html เก็บ CSS กลาง ส่วน Script.html เป็นตัวโหลด runtime กลาง; Script_Runtime.html เก็บ JavaScript Marketplace เดิมและให้ doGet ส่งเป็น asset แยก
 - ค่า role เลือกหน้า UI เท่านั้น ไม่ได้ให้สิทธิ์เข้าถึงข้อมูล: APIs ฝั่ง Code.gs ยังคงตรวจสอบ Session และ role ด้วยระบบเดิม
-- หากเปิด /exec โดยไม่ระบุ role จะใช้โหมด auto เพื่อรักษาการเข้าใช้งานเดิม และปรับ URL หลังเข้าสู่ระบบตาม role จริง
+- หากเปิด /exec โดยไม่ระบุ role จะใช้โหมด auto เพื่อรักษาการเข้าใช้งานเดิม และเลือก workspace จาก role จริงหลังเข้าสู่ระบบ โดยไม่บังคับเปลี่ยน URL
 - การเปลี่ยนหน้าและการบันทึกแบบ Optimistic UI เดิมยังทำงานใน SPA; ข้อมูลบัญชีและโมดูลจะโหลดตาม role/หน้าที่เปิด
 - ไฟล์ code, index และ client ที่ไม่มีนามสกุลใน root เป็น Legacy snapshots สำหรับอ้างอิง ไม่ใช่ไฟล์หลักที่ต้องนำเข้า Apps Script เมื่อใช้โครงสร้าง v1.8.0
 
@@ -139,7 +139,7 @@ Script_Runtime.html
 - /exec?role=customer — Marketplace และบัญชีลูกค้า
 - /exec?role=shop — ศูนย์จัดการร้านค้า (internal role: vendor)
 - /exec?role=admin — เจ้าของระบบ / Admin Console
-- /exec — โหมดอัตโนมัติ รองรับ URL เดิมและปรับ role หลังเข้าสู่ระบบ
+- /exec — โหมดอัตโนมัติ รองรับ URL เดิมและเลือก workspace จาก role หลังเข้าสู่ระบบ
 
 ### Shared files
 - Style.html — CSS ที่ใช้ร่วมกันทั้งสามพื้นที่
