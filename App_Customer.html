@@ -25,38 +25,12 @@
   </script>
 </head>
 <body class="nova-entry nova-entry-customer" data-nova-role="customer">
-  <div id="app">
-    <main class="nova-store-skeleton wrap" role="status" aria-label="กำลังโหลดข้อมูลร้านค้า NOVA SHOP">
-      <div class="nova-store-skeleton-top"><span class="nova-skeleton" style="width:145px;height:30px"></span><span class="nova-skeleton" style="width:min(42vw,360px);height:38px"></span><span class="nova-skeleton" style="width:92px;height:34px"></span></div>
-      <section class="nova-skeleton-hero"><div class="nova-skeleton-hero-copy"><span class="nova-skeleton" style="width:38%;height:10px"></span><span class="nova-skeleton" style="width:76%;height:22px"></span><span class="nova-skeleton" style="width:88%;height:10px"></span><span class="nova-skeleton" style="width:28%;height:32px"></span></div></section>
-      <div class="nova-skeleton-section-head"><span class="nova-skeleton" style="width:150px;height:16px"></span><span class="nova-skeleton" style="width:110px;height:28px"></span></div>
-      <div class="nova-skeleton-product-grid">
-        <article class="nova-product-skeleton-card"><div class="nova-skeleton nova-skeleton-product-image"></div><div class="nova-product-skeleton-copy"><span class="nova-skeleton nova-skeleton-line" style="width:88%"></span><span class="nova-skeleton nova-skeleton-line" style="width:58%;height:9px"></span><span class="nova-skeleton nova-skeleton-line" style="width:43%;height:15px"></span><span class="nova-skeleton" style="width:100%;height:30px"></span></div></article>
-        <article class="nova-product-skeleton-card"><div class="nova-skeleton nova-skeleton-product-image"></div><div class="nova-product-skeleton-copy"><span class="nova-skeleton nova-skeleton-line" style="width:77%"></span><span class="nova-skeleton nova-skeleton-line" style="width:61%;height:9px"></span><span class="nova-skeleton nova-skeleton-line" style="width:49%;height:15px"></span><span class="nova-skeleton" style="width:100%;height:30px"></span></div></article>
-        <article class="nova-product-skeleton-card"><div class="nova-skeleton nova-skeleton-product-image"></div><div class="nova-product-skeleton-copy"><span class="nova-skeleton nova-skeleton-line" style="width:91%"></span><span class="nova-skeleton nova-skeleton-line" style="width:52%;height:9px"></span><span class="nova-skeleton nova-skeleton-line" style="width:46%;height:15px"></span><span class="nova-skeleton" style="width:100%;height:30px"></span></div></article>
-        <article class="nova-product-skeleton-card"><div class="nova-skeleton nova-skeleton-product-image"></div><div class="nova-product-skeleton-copy"><span class="nova-skeleton nova-skeleton-line" style="width:83%"></span><span class="nova-skeleton nova-skeleton-line" style="width:63%;height:9px"></span><span class="nova-skeleton nova-skeleton-line" style="width:41%;height:15px"></span><span class="nova-skeleton" style="width:100%;height:30px"></span></div></article>
-        <article class="nova-product-skeleton-card"><div class="nova-skeleton nova-skeleton-product-image"></div><div class="nova-product-skeleton-copy"><span class="nova-skeleton nova-skeleton-line" style="width:89%"></span><span class="nova-skeleton nova-skeleton-line" style="width:55%;height:9px"></span><span class="nova-skeleton nova-skeleton-line" style="width:44%;height:15px"></span><span class="nova-skeleton" style="width:100%;height:30px"></span></div></article>
-        <article class="nova-product-skeleton-card"><div class="nova-skeleton nova-skeleton-product-image"></div><div class="nova-product-skeleton-copy"><span class="nova-skeleton nova-skeleton-line" style="width:75%"></span><span class="nova-skeleton nova-skeleton-line" style="width:57%;height:9px"></span><span class="nova-skeleton nova-skeleton-line" style="width:47%;height:15px"></span><span class="nova-skeleton" style="width:100%;height:30px"></span></div></article>
-        <article class="nova-product-skeleton-card"><div class="nova-skeleton nova-skeleton-product-image"></div><div class="nova-product-skeleton-copy"><span class="nova-skeleton nova-skeleton-line" style="width:86%"></span><span class="nova-skeleton nova-skeleton-line" style="width:59%;height:9px"></span><span class="nova-skeleton nova-skeleton-line" style="width:43%;height:15px"></span><span class="nova-skeleton" style="width:100%;height:30px"></span></div></article>
-        <article class="nova-product-skeleton-card"><div class="nova-skeleton nova-skeleton-product-image"></div><div class="nova-product-skeleton-copy"><span class="nova-skeleton nova-skeleton-line" style="width:82%"></span><span class="nova-skeleton nova-skeleton-line" style="width:62%;height:9px"></span><span class="nova-skeleton nova-skeleton-line" style="width:45%;height:15px"></span><span class="nova-skeleton" style="width:100%;height:30px"></span></div></article>
-      </div>
-    </main>
-  </div>
+  <div id="app"></div>
   <div id="modal-root"></div>
   <div id="toast-root" aria-live="polite" aria-atomic="false"></div>
-  <div id="nova-sync-indicator" aria-live="polite"><i></i><span>กำลังบันทึกข้อมูล…</span></div>
-  <?!= include('FullPageSkeleton'); ?>
   <script>
-    (function(){
-      try{document.body.dataset.theme=localStorage.getItem('nova_theme')==='dark'?'dark':'light';}catch(e){}
-      var role=String(window.NOVA_APP_ROLE||'');var saved={};
-      try{saved=JSON.parse(sessionStorage.getItem('nova_workspace_route')||localStorage.getItem('nova_workspace_route')||'{}')||{};}catch(e){}
-      var resume=role==='auto'&&((saved.role==='admin'&&['admin','account'].includes(saved.view))||(saved.role==='vendor'&&['vendor','account'].includes(saved.view)));
-      var template=document.getElementById('nova-fullpage-dashboard-skeleton-template');var root=document.getElementById('app');
-      if(resume&&template&&root)root.innerHTML=template.innerHTML;
-    })();
-  </script>
-  <script>
+    try{document.body.dataset.theme=localStorage.getItem('nova_theme')==='dark'?'dark':'light';}catch(e){}
+  </script>  <script>
     window.addEventListener('error', function(event) {
       console.error('NOVA SHOP client error:', event.message, event.filename, event.lineno, event.colno, event.error || '');
     });
