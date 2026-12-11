@@ -1,4 +1,4 @@
-# NOVA SHOP v1.5.1
+# NOVA SHOP v1.5.2
 
 Google Apps Script multi-vendor marketplace.
 
@@ -42,7 +42,7 @@ ADMIN primary IDs and legacy API hashes are stored in Apps Script Script Propert
 
 See [API_GUIDE.md](API_GUIDE.md) for setup steps, request examples, slot mapping, responses and security guidance.
 
-## Fixed connection settings by role (v1.5.1)
+## Fixed connection settings by role (v1.5.2)
 
 The **ตั้งค่าระบบ** page displays three fixed role cards:
 - **เจ้าของระบบ (ADMIN)** — primary SHEET ID, FOLDER ID and WEB APP URL.
@@ -77,3 +77,11 @@ The frontend JavaScript is deliberately kept in a separate Apps Script HTML file
 - General settings contains platform identity, language/timezone, commerce rules, support contact, and registration settings.
 - System settings contains the ADMIN, shared CUSTOMER, and per-shop VENDOR database connection cards.
 - Announcements are stored in the ADMIN `Announcements` sheet. Admins can create, edit, activate/deactivate, schedule, and delete notices; active notices in their display window appear on the storefront.
+
+## Announcement manager and role targeting (v1.5.2)
+
+- **ตั้งค่าประกาศ** is a list-first page with a blue **＋ สร้างประกาศใหม่** action, an immediate status switch, and edit/delete controls.
+- The editor opens in a slide-over drawer and supports `Top Announcement Bar`, `Popup Modal`, `Inline Alert`, and `Scrolling Marquee / News Ticker Bar`.
+- Announcement images upload to Google Drive using the existing image upload service. Each notice can include a destination URL, display schedule, and a live preview.
+- Audience options are `all`, `customer`, and `vendor`. Customer notices render on the customer storefront/account pages; vendor notices render in the shop-admin workspace/account pages.
+- New `Announcements` columns are `display_mode`, `image_url`, `target_url`, and `audience`. Existing notice rows are preserved; blank legacy values fall back to Inline Alert and all audiences.
