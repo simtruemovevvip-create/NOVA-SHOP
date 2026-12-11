@@ -5,3 +5,7 @@
     <p>กำลังโหลดบันทึกกิจกรรมจาก Google Sheets…</p>
   </section>
 </template>
+
+<template id="nova-page--activity-shell">
+  <div class="nova-page-shell" data-page-shell="-activity"><div data-page-content></div></div>
+</template>
