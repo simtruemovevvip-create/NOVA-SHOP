@@ -2385,6 +2385,7 @@
   function persistChatWorkspaceCache(scope=activeChatScope()){
     if(!scope||!state.chatData)return false;
     state.chatWorkspaceCache=state.chatWorkspaceCache||{};
+    const lastSyncedAt=Number(state.chatWorkspaceCache[scope]?.lastSyncedAt||0);
     state.chatWorkspaceCache[scope]={
       data:state.chatData,
       threadId:String(state.chatThreadId||''),
@@ -2393,7 +2394,8 @@
       partyFilter:state.chatPartyFilter||'all',
       search:state.chatSearch||'',
       noteDraft:state.chatNoteDraft,
-      savedAt:Date.now()
+      savedAt:Date.now(),
+      lastSyncedAt
     };
     const adminModule=scope==='official'?'official-chats':scope==='all'?'chats':'';
     if(adminModule){
@@ -2523,6 +2525,7 @@
       });
       if(state.view==='admin'&&(state.adminTab==='chats'||state.adminTab==='official-chats')){state.adminData=Object.assign({module:state.adminTab},data);state.adminCache[state.adminTab]=state.adminData;}
       persistChatWorkspaceCache(scope);
+      if(state.chatWorkspaceCache?.[scope])state.chatWorkspaceCache[scope].lastSyncedAt=Date.now();
       const signature=chatDataSignature(data);
       if(options.paint!==false&&signature!==state.chatLastSignature){state.chatLastSignature=signature;renderChatWorkspace({scrollToBottom:!!options.scrollToBottom});}
       const selected=(data.threads||[]).find(t=>String(t.threadId)===String(state.chatThreadId))||(data.supportThread&&String(data.supportThread.threadId)===String(state.chatThreadId)?data.supportThread:null);
@@ -2545,7 +2548,10 @@
     if(state.view==='vendor'&&!state.account)return;
     if(state.chatPollTimer&&state.chatPollScope===scope)return;
     stopChatRealtime();state.chatPollScope=scope;
-    fetchChatWorkspace({paint:true,initial:true});
+    const cached=state.chatWorkspaceCache?.[scope];
+    const recentlySynced=!!cached?.data&&Number(cached.lastSyncedAt||0)>0&&(Date.now()-Number(cached.lastSyncedAt||0))<12000;
+    // Reuse recently loaded messages on quick tab returns; the normal poll will catch up shortly.
+    if(!recentlySynced)fetchChatWorkspace({paint:true,initial:true});
     state.chatPollTimer=setInterval(()=>{if(document.visibilityState==='visible'&&activeChatScope()===scope)fetchChatWorkspace({paint:true});},5000);
   }
   async function sendChatComposer(form){
