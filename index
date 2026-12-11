@@ -2611,6 +2611,6 @@ body[data-theme="dark"] .chat-composer-area .btn.primary{background:#2563eb!impo
 })();
 </script>
 <script src="<?= clientScriptUrl ?>"></script>
-<!-- NOVA SHOP v1.3.45 — Optimistic UI, global state sync and toast feedback. -->
+<!-- NOVA SHOP v1.4.3 — Editable legacy connection IDs for ADMIN, CUSTOMER and each shop. -->
 </body>
 </html>
