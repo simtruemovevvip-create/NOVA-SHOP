@@ -1,4 +1,9 @@
-# NOVA SHOP v1.5.8
+# NOVA SHOP v1.5.9
+
+## v1.5.9
+- The User & Permissions directory now labels the first column **ชื่อ** and shows only the saved member name as a clickable text link.
+- Passwords remain salted/hashed; the existing admin reset flow sets a temporary password and forces the member to change it at next login.
+
 
 Google Apps Script multi-vendor marketplace.
 
