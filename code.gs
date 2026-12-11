@@ -2390,6 +2390,20 @@ function saveTenantConnectionSettings(token,type,tenantId,values) {
     const shop=kind==='vendor'?findBy_(master,'Shops','shop_id',id):null;
     if(kind==='vendor'&&!shop) throw new Error('ไม่พบร้านค้า');
 
+    const folderInput=String(input.folderId||'').trim();
+    let folderId='';
+    if(folderInput) {
+      folderId=normalizeGoogleId_(folderInput,'FOLDER ID');
+      DriveApp.getFolderById(folderId);
+    }
+    const urlInput=String(input.webAppUrl||'').trim();
+    let webAppUrl='';
+    if(urlInput) {
+      webAppUrl=urlInput.replace(/\/+$/,'');
+      if(!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec(?:[?#].*)?$/.test(webAppUrl)) {
+        throw new Error('WEB APP URL ต้องเป็น Google Apps Script Web App URL ที่ลงท้ายด้วย /exec');
+      }
+    }
     const existing=tenantConnection_(master,kind,id);
     const sheetInput=String(input.spreadsheetId||input.sheetId||'').trim();
     let target=null, targetId='', rawApiKey='', copied=0, changed=false;
@@ -2434,20 +2448,6 @@ function saveTenantConnectionSettings(token,type,tenantId,values) {
       changed=true;
     }
 
-    const folderInput=String(input.folderId||'').trim();
-    let folderId='';
-    if(folderInput) {
-      folderId=normalizeGoogleId_(folderInput,'FOLDER ID');
-      DriveApp.getFolderById(folderId);
-    }
-    const urlInput=String(input.webAppUrl||'').trim();
-    let webAppUrl='';
-    if(urlInput) {
-      webAppUrl=urlInput.replace(/\/+$/,'');
-      if(!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec(?:[?#].*)?$/.test(webAppUrl)) {
-        throw new Error('WEB APP URL ต้องเป็น Google Apps Script Web App URL ที่ลงท้ายด้วย /exec');
-      }
-    }
     const profileId=saveRoleConnectionProfile_(master,kind,id,{spreadsheetId:targetId,folderId:folderId,webAppUrl:webAppUrl});
     logActivity_(master,user.user_id,user.role,'SAVE_TENANT_CONNECTION_SETTINGS',{
       tenantType:kind,tenantId:id,spreadsheetId:targetId,folderConfigured:!!folderId,
