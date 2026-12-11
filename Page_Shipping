@@ -5,3 +5,7 @@
     <p>กำลังโหลดการจัดส่งจาก Google Sheets…</p>
   </section>
 </template>
+
+<template id="nova-page--shipping-shell">
+  <div class="nova-page-shell" data-page-shell="-shipping"><div data-page-content></div></div>
+</template>
