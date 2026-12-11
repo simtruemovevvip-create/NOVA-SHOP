@@ -545,7 +545,7 @@
     if(item.displayMode==='top_bar')return '<div class="nova-public-announcement-topbar '+esc(item.type||'info')+'">'+image+'<div class="nova-public-announcement-copy"><b>'+title+'</b><span>'+message+'</span></div>'+link+'<button type="button" data-action="dismiss-announcement" data-id="'+esc(item.id)+'" aria-label="ปิดประกาศ">×</button></div>';
     if(item.displayMode==='marquee')return '<div class="nova-public-announcement-marquee '+esc(item.type||'info')+'"><div class="nova-public-announcement-marquee-track"><span>📣 '+title+'　·　'+message+'　　✦　　</span><span>📣 '+title+'　·　'+message+'　　✦　　</span></div>'+link+'</div>';
     if(item.displayMode==='popup')return '<div class="nova-public-announcement-popup" role="dialog" aria-modal="true"><div class="nova-public-announcement-popup-card '+esc(item.type||'info')+'"><button type="button" class="nova-public-announcement-close" data-action="dismiss-announcement" data-id="'+esc(item.id)+'" aria-label="ปิดประกาศ">×</button>'+image+'<span class="nova-public-announcement-kicker">ประกาศจาก NOVA SHOP</span><b>'+title+'</b><p>'+message+'</p>'+link+'</div></div>';
-    return '<article class="nova-public-announcement-inline '+esc(item.type||'info')+'">'+image+'<div><b>'+title+'</b><p>'+message+'</p>'+link+'</div><button type="button" data-action="dismiss-announcement" data-id="'+esc(item.id)+'" aria-label="ปิดประกาศ">×</button>';
+    return '<article class="nova-public-announcement-inline '+esc(item.type||'info')+'">'+image+'<div><b>'+title+'</b><p>'+message+'</p>'+link+'</div><button type="button" data-action="dismiss-announcement" data-id="'+esc(item.id)+'" aria-label="ปิดประกาศ">×</button></article>';
   }
   function announcementSurfaceMarkup(audience){const items=announcementsForAudience(audience),top=items.filter(x=>x.displayMode==='top_bar'),marquee=items.filter(x=>x.displayMode==='marquee'),inline=items.filter(x=>x.displayMode==='inline'),popups=items.filter(x=>x.displayMode==='popup');return top.map(announcementDisplayItem).join('')+marquee.map(announcementDisplayItem).join('')+inline.map(announcementDisplayItem).join('')+(popups.length?announcementDisplayItem(popups[0]):'');}
   function adminModuleBody(){const d=state.adminData||{};const orders=d.orders||[];const shops=d.shops||[];const products=d.products||[];const users=d.users||[];let body='';
@@ -679,7 +679,6 @@
                   '<button type="button" class="btn" data-action="rotate-tenant-api-key" data-tenant-type="customer" data-tenant-id="CUSTOMER" '+(customerConnected?'':'disabled')+'>สร้าง API ID ใหม่</button>'+
                   (customerStorage.profileId?'<button type="button" class="btn" data-action="test-connection-profile" data-profile-id="'+esc(customerStorage.profileId)+'">ทดสอบการเชื่อมต่อ</button>':'<button type="button" class="btn" disabled>ทดสอบการเชื่อมต่อ</button>')+
                 '</div>'+
-              '</div>'+
               '<div class="nova-tenant-meta"><span>CUSTOMER API ID</span><b>'+(customerStorage.apiConfigured?'เชื่อมต่อแล้ว ····'+esc(customerStorage.last4||''):'ยังไม่มี API ID')+'</b></div>'+
             '</div>'+
           '</article>';
