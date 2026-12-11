@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ee4d2d">
-  <title>NOVA SHOP v1.5.2 | Marketplace</title>
+  <title>NOVA SHOP v1.5.3 | Marketplace</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -2996,6 +2996,6 @@ body[data-theme="dark"] .chat-composer-area .btn.primary{background:#2563eb!impo
 })();
 </script>
 <script src="<?= clientScriptUrl ?>"></script>
-<!-- NOVA SHOP v1.5.2 — Announcement formats, targeting and customer/vendor surfaces. -->
+<!-- NOVA SHOP v1.5.3 — Role-specific announcement modes and page targeting. -->
 </body>
 </html>
