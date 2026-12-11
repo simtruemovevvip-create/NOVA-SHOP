@@ -26,14 +26,31 @@
     if(window.NOVA_RUNTIME_LOADING)return;
     window.NOVA_RUNTIME_LOADING=true;
     if(identity)window.NOVA_PREAUTH_IDENTITY=identity;
-    const url=new URL(String(window.NOVA_WEB_APP_URL||window.location.href));
-    url.searchParams.set('asset','runtime');
-    url.searchParams.set('role',role);
-    const script=document.createElement('script');
-    script.src=url.toString();
-    script.async=false;
-    script.onerror=()=>{window.NOVA_RUNTIME_LOADING=false;setNotice('โหลดระบบหลักไม่สำเร็จ กรุณารีเฟรชหน้านี้','error');render();};
-    document.head.appendChild(script);
+    const base=new URL(String(window.NOVA_WEB_APP_URL||window.location.href));
+    const styleUrl=new URL(base.toString());
+    styleUrl.searchParams.set('asset','stylejs');
+    styleUrl.searchParams.set('role',role);
+    const styleScript=document.createElement('script');
+    styleScript.src=styleUrl.toString();
+    styleScript.async=false;
+    styleScript.onload=()=>{
+      const runtimeUrl=new URL(base.toString());
+      runtimeUrl.searchParams.set('asset','runtime');
+      runtimeUrl.searchParams.set('role',role);
+      const runtimeScript=document.createElement('script');
+      runtimeScript.src=runtimeUrl.toString();
+      runtimeScript.async=false;
+      runtimeScript.onerror=()=>{
+        window.NOVA_RUNTIME_LOADING=false;
+        setNotice('โหลดระบบหลักไม่สำเร็จ กรุณารีเฟรชหน้านี้','error');render();
+      };
+      document.head.appendChild(runtimeScript);
+    };
+    styleScript.onerror=()=>{
+      window.NOVA_RUNTIME_LOADING=false;
+      setNotice('โหลดรูปแบบหน้าระบบไม่สำเร็จ กรุณารีเฟรชหน้านี้','error');render();
+    };
+    document.head.appendChild(styleScript);
   }
 
   function loginMarkup(){
