@@ -42,21 +42,16 @@ Connection IDs and API hashes are stored in Apps Script Script Properties. Do no
 
 See [API_GUIDE.md](API_GUIDE.md) for setup steps, request examples, slot mapping, responses and security guidance.
 
-## Role-specific connection profiles (v1.4.2)
+## Fixed connection settings by role (v1.4.3)
 
-The **ตั้งค่าระบบ** page supports additional connection profiles under:
-- **เจ้าของระบบ (ADMIN)**
-- **ลูกค้า (CUSTOMER)**
-- **ฐานข้อมูลร้านค้าแยกรายร้าน** (each vendor shop has its own profile list)
+The **ตั้งค่าระบบ** page displays three fixed role cards:
+- **เจ้าของระบบ (ADMIN)** — editable primary SHEET ID, FOLDER ID and WEB APP URL.
+- **ลูกค้า (CUSTOMER)** — editable CUSTOMER SHEET ID, FOLDER ID and WEB APP URL.
+- **ฐานข้อมูลร้านค้าแยกรายร้าน** — each shop displays editable SHEET ID, FOLDER ID and WEB APP URL.
 
-Each profile can independently store a Google Sheets `SHEET ID`, Google Drive `FOLDER ID`, and Apps Script `WEB APP URL`. Add, edit, test and remove profiles without overwriting the existing primary database settings. The backend verifies Sheets and Drive access when saving, and checks the Web App endpoint when the profile is tested.
+There is no longer an **เพิ่มการเชื่อมต่อ** action or multiple-profile editor. Replace the old values directly in the inputs and save that role card. For CUSTOMER/VENDOR, changing to a different SHEET ID copies the scoped records into the new sheet and rotates that tenant's API ID; the new API ID is shown once for copying. Leaving the SHEET ID unchanged updates the FOLDER ID and WEB APP URL without rotating the API ID.
 
-Connection profiles are stored in the primary database's `ConnectionProfiles` tab. The tab is created automatically by the schema migration when the updated `code.gs` first opens the database. No manual tab creation or `setupSystem()` rerun is required. Run `authorizeConnectionProfileServices()` once from the Apps Script editor to authorize Drive and external-request checks for the new folder and Web App features.
-
-A profile can be marked **ใช้ FOLDER ID นี้เป็นโฟลเดอร์อัปโหลดหลัก**. New image uploads, payment proof files and chat attachments for that role use the selected folder. If no role-specific folder is selected, the app continues using the existing global `FOLDER_ID`.
-
-Extra `SHEET ID` and `WEB APP URL` values are saved and testable as separate connection profiles. They do not replace the primary ADMIN database or automatically change the existing CUSTOMER/VENDOR tenant database routing. The existing tenant database connections and API IDs remain intact.
-
+The primary database keeps one active ConnectionProfiles row per role, used to store the role-specific folder and Web App URL. The schema migrates automatically when the updated code.gs opens the database. New image uploads, payment proof files and chat attachments use the role's FOLDER ID; ADMIN backups use the ADMIN folder. If no role-specific folder is configured, the global FOLDER_ID remains the fallback.
 
 ## Loading large client-side code
 
