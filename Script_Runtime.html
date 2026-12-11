@@ -273,6 +273,10 @@
   }
   function formLoadingLabel(form){
     const id=String(form?.id||'');
+    if(id==='auth-form')return 'กำลังตรวจสอบสิทธิ์...';
+    if(id==='forgot-request-form')return 'กำลังส่งรหัสยืนยัน...';
+    if(id==='reset-password-form')return 'กำลังเปลี่ยนรหัสผ่าน...';
+    if(id==='newsletter-form')return 'กำลังสมัคร...';
     if(id==='checkout-form')return 'กำลังสั่งซื้อ...';
     if(id==='vendor-chat-form'||id==='admin-chat-form'||id==='chat-composer-form'||id==='customer-chat-composer-form')return 'กำลังส่ง...';
     if(id==='payment-proof-form')return 'กำลังส่งหลักฐาน...';
@@ -3155,9 +3159,7 @@
     f.dataset.novaSubmitting='1';
     const isChatComposer=f.id==='chat-composer-form'||f.id==='customer-chat-composer-form';
     if(isChatComposer){if(f.id==='chat-composer-form')state.chatComposerSending=true;else state.customerChatComposerSending=true;}
-    const hasCentralSubmitHandler=!['auth-form','forgot-request-form','reset-password-form','newsletter-form','chat-composer-form','customer-chat-composer-form'].includes(f.id);
-    const formLoadingButtons=hasCentralSubmitHandler?getFormSubmitButtons(f).map(button=>startInlineButtonLoading(button,formLoadingLabel(f))).filter(Boolean):[];
-    if(hasCentralSubmitHandler)
+    const formLoadingButtons=getFormSubmitButtons(f).map(button=>startInlineButtonLoading(button,formLoadingLabel(f))).filter(Boolean);
     try{
       await waitForImageUploads(f);
       const fd=new FormData(f);
