@@ -4,6 +4,8 @@
 - Code.gs route ผ่าน doGet(e) ตาม URL Parameter: ?role=customer, ?role=shop และ ?role=admin
 - App_Customer.html, App_Shop.html และ App_Owner.html เป็นหน้าเริ่มต้นแยกตามบทบาท โดยใช้ include('Style') และ include('Script') ร่วมกัน
 - Style.html เก็บ CSS กลาง โดยหน้า Customer include CSS ตั้งแต่เริ่ม ส่วน Shop/Owner โหลด CSS ผ่าน asset stylejs หลังตรวจ Session หรือ Login ผ่านแล้ว; Script.html เลือกตัวโหลด Pre-Auth หรือ runtime ตามบทบาท; Script_PreAuth.html เป็น Login/Session bundle ขนาดเล็ก และ Script_Runtime.html เป็น SPA หลัก
+- Shop/Owner initial HTML no longer embeds the 350 KB shared stylesheet or downloads the 450 KB SPA runtime before login. The initial path loads the small Pre-Auth bundle; the shared stylesheet and SPA runtime load only after a valid session or successful login.
+- CUSTOMER keeps the public storefront-first experience and still loads the shared storefront CSS/runtime and public catalogue during initial startup. Further customer storefront code-splitting remains a separate optimization.
 - ค่า role เลือกหน้า UI เท่านั้น ไม่ได้ให้สิทธิ์เข้าถึงข้อมูล: APIs ฝั่ง Code.gs ยังคงตรวจสอบ Session และ role ด้วยระบบเดิม
 - หากเปิด /exec โดยไม่ระบุ role จะใช้โหมด auto เพื่อรักษาการเข้าใช้งานเดิม และเลือก workspace จาก role จริงหลังเข้าสู่ระบบ โดยไม่บังคับเปลี่ยน URL
 - การเปลี่ยนหน้าและการบันทึกแบบ Optimistic UI เดิมยังทำงานใน SPA; ข้อมูลบัญชีและโมดูลจะโหลดตาม role/หน้าที่เปิด
