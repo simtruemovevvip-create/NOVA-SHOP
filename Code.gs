@@ -29,7 +29,7 @@ function invalidateRequestRecordCache_(ss, table) {
 
 const APP_CONFIG = {
   NAME: 'NOVA SHOP',
-  APP_VERSION: '1.8.5',
+  APP_VERSION: '1.8.6',
   VERSION: '1.5.8', // Table detail links and password messaging polish.
   SESSION_HOURS: 24,
   MAX_IMAGE_BYTES: 3 * 1024 * 1024,
@@ -735,6 +735,52 @@ function getAccountData(token) {
   } catch(err) { return fail_(err); }
 }
 
+
+/**
+ * Load only the selected Vendor workspace module after a refresh.
+ * This avoids reading products, orders, chats and payouts together on every tab.
+ */
+function getVendorModuleData(token,module){
+  resetRequestRecordCache_();
+  try{
+    const ss=db_(),user=auth_(token);
+    requireRole_(user,['vendor']);
+    const shop=findBy_(ss,'Shops','owner_user_id',user.user_id);
+    // Preserve legacy role repair for accounts whose shop is missing or not approved.
+    if(!shop||['pending','rejected'].includes(String(shop.status||'')))return getAccountData(token);
+    const mod=String(module||'overview');
+    const data={user:publicUser_(user),shop:adminShop_(shop)};
+    const shopProducts=()=>records_(ss,'Products').filter(p=>String(p.shop_id)===String(shop.shop_id)).sort(descDate_).map(publicProductBasic_);
+    const shopOrders=()=>{
+      const rows=records_(ss,'Orders').filter(o=>String(o.shop_id)===String(shop.shop_id)).sort(descDate_);
+      const ids=new Set(rows.map(o=>String(o.order_id)));
+      const items=records_(ss,'OrderItems').filter(x=>ids.has(String(x.order_id)));
+      const payments=records_(ss,'Payments').filter(x=>ids.has(String(x.order_id)));
+      return publicOrders_(rows,ss,items,[shop],payments);
+    };
+    switch(mod){
+      case 'overview':
+        data.products=shopProducts();
+        data.orders=shopOrders();
+        break;
+      case 'products':
+        data.products=shopProducts();
+        break;
+      case 'orders':
+        data.orders=shopOrders();
+        break;
+      case 'payouts':
+        data.payouts=records_(ss,'Payouts').filter(p=>String(p.shop_id)===String(shop.shop_id)).sort(descDate_);
+        break;
+      case 'shop':
+      case 'chats':
+        break;
+      default:
+        throw new Error('ไม่พบหน้าร้านค้าที่ต้องการโหลด');
+    }
+    return ok_({data});
+  }catch(err){return fail_(err);}
+}
 
 function accountPreferenceStore_(ss,user){
   const customerDb=user.role==='customer'?customerStorageForUser_(ss,user):ss;
