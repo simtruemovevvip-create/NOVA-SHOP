@@ -20,12 +20,20 @@
   </script>
 </head>
 <body class="nova-entry nova-entry-shop" data-nova-role="shop">
-  <div id="app">
-    <div class="loading"><div class="loading-card"><div class="spinner"></div>กำลังเปิดศูนย์จัดการร้านค้า...</div></div>
-  </div>
-  <div id="modal-root"></div>
+  <div id="app"></div>
+  <div id="modal-root"></div>  <div id="modal-root"></div>
   <div id="toast-root" aria-live="polite" aria-atomic="false"></div>
   <div id="nova-sync-indicator" aria-live="polite"><i></i><span>กำลังบันทึกข้อมูล…</span></div>
+  <?!= include('FullPageSkeleton'); ?>
+  <script>
+    (function(){
+      try{document.body.dataset.theme=localStorage.getItem('nova_theme')==='dark'?'dark':'light';}catch(e){}
+      var role=String(window.NOVA_APP_ROLE||'');var saved={};
+      try{saved=JSON.parse(sessionStorage.getItem('nova_workspace_route')||localStorage.getItem('nova_workspace_route')||'{}')||{};}catch(e){}
+      var resume=role==='admin'||role==='shop'||(role==='auto'&&((saved.role==='admin'&&['admin','account'].includes(saved.view))||(saved.role==='vendor'&&['vendor','account'].includes(saved.view))));var template=document.getElementById('nova-fullpage-dashboard-skeleton-template');var root=document.getElementById('app');
+      if(resume&&template&&root)root.innerHTML=template.innerHTML;
+    })();
+  </script>
   <script>
     window.addEventListener('error', function(event) {
       console.error('NOVA SHOP client error:', event.message, event.filename, event.lineno, event.colno, event.error || '');
