@@ -2136,21 +2136,31 @@ function customerWishlistProductIds_(master,user) {
   return records_(customerDb,'WishlistItems').filter(row=>String(row.user_id)===String(user.user_id)).map(row=>String(row.product_id||'')).filter(Boolean);
 }
 function upsertCustomerDefaultAddress_(master,user,address) {
-  const connection=tenantConnection_(master,'customer','CUSTOMER');
-  if(!connection)return false;
-  const customerDb=customerStorageForUser_(master,user),value=address||{};
-  let row=records_(customerDb,'CustomerAddresses').find(item=>String(item.user_id)===String(user.user_id)&&String(item.is_default)==='true');
-  const patch={label:'ที่อยู่หลัก',recipient_name:clean_(value.recipient_name||user.name,120),phone:normalizePhone_(value.phone||user.phone||''),address_line:clean_(value.address_line,1000),is_default:true,updated_at:now_()};
-  if(row)updateById_(customerDb,'CustomerAddresses','address_id',row.address_id,patch);
-  else append_(customerDb,'CustomerAddresses',Object.assign({address_id:id_('ADDR'),user_id:user.user_id,created_at:now_()},patch));
-  return true;
+  try{
+    const connection=tenantConnection_(master,'customer','CUSTOMER');
+    if(!connection)return false;
+    const customerDb=customerStorageForUser_(master,user),value=address||{};
+    let row=records_(customerDb,'CustomerAddresses').find(item=>String(item.user_id)===String(user.user_id)&&String(item.is_default)==='true');
+    const patch={label:'ที่อยู่หลัก',recipient_name:clean_(value.recipient_name||user.name,120),phone:normalizePhone_(value.phone||user.phone||''),address_line:clean_(value.address_line,1000),is_default:true,updated_at:now_()};
+    if(row)updateById_(customerDb,'CustomerAddresses','address_id',row.address_id,patch);
+    else append_(customerDb,'CustomerAddresses',Object.assign({address_id:id_('ADDR'),user_id:user.user_id,created_at:now_()},patch));
+    return true;
+  }catch(err){
+    try{PropertiesService.getScriptProperties().setProperty('NOVA_CUSTOMER_ADDRESS_SYNC_ERROR',String(err&&err.message||err).slice(0,300));}catch(ignore){}
+    return false;
+  }
 }
 function createCustomerNotification_(master,userId,type,title,message,referenceType,referenceId) {
-  const connection=tenantConnection_(master,'customer','CUSTOMER');
-  if(!connection)return false;
-  const customerDb=customerStorageForUser_(master,userId);
-  append_(customerDb,'CustomerNotifications',{notification_id:id_('NTF'),user_id:String(userId),notification_type:clean_(type,60),title:clean_(title,160),message:clean_(message,1000),reference_type:clean_(referenceType,40),reference_id:clean_(referenceId,120),is_read:false,created_at:now_()});
-  return true;
+  try{
+    const connection=tenantConnection_(master,'customer','CUSTOMER');
+    if(!connection)return false;
+    const customerDb=customerStorageForUser_(master,userId);
+    append_(customerDb,'CustomerNotifications',{notification_id:id_('NTF'),user_id:String(userId),notification_type:clean_(type,60),title:clean_(title,160),message:clean_(message,1000),reference_type:clean_(referenceType,40),reference_id:clean_(referenceId,120),is_read:false,created_at:now_()});
+    return true;
+  }catch(err){
+    try{PropertiesService.getScriptProperties().setProperty('NOVA_CUSTOMER_NOTIFICATION_SYNC_ERROR',String(err&&err.message||err).slice(0,300));}catch(ignore){}
+    return false;
+  }
 }
 function markCustomerNotificationRead(token,notificationId) {
   try{
@@ -2408,7 +2418,8 @@ function tenantSnapshotRows_(master,type,tenantId) {
 
   // When replacing an existing CUSTOMER spreadsheet, migrate from that database first.
   // For a first-time setup, migrate legacy cart/wishlist/preferences data from ADMIN.
-  const currentConnection=tenantConnection_(master,'customer','CUSTOMER');
+  const currentConnection=tenantConnection_(master,'customer','CUSTOMER')||
+    records_(master,'TenantConnections').filter(row=>String(row.tenant_type)==='customer'&&String(row.tenant_id)==='CUSTOMER').sort((a,b)=>String(b.updated_at||b.created_at||'').localeCompare(String(a.updated_at||a.created_at||'')))[0]||null;
   let source=master;
   if(currentConnection&&String(currentConnection.spreadsheet_id)!==String(master.getId())){
     try{source=SpreadsheetApp.openById(currentConnection.spreadsheet_id);ensureTenantSchema_(source,'customer');}
