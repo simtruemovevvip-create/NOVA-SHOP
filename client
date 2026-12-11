@@ -334,6 +334,7 @@
   }
 
   function store(){if(state.data?.maintenanceMode&&state.user?.role!=='admin')return `<main class="maintenance-screen"><div class="maintenance-card"><div class="maintenance-icon">${lineIcon('wrench',30)}</div><span class="account-eyebrow">NOVA SHOP</span><h1>ระบบอยู่ระหว่างปรับปรุง</h1><p>ขณะนี้ทีมงานกำลังปรับปรุงระบบ กรุณากลับมาใช้งานอีกครั้งภายหลัง</p></div></main>`;const products=getFilteredProducts();const cats=['ทั้งหมด',...(state.data?.categories||[]).map(c=>c.name)];return `<main class="wrap" style="padding-top:20px"><section class="hero"><div class="hero-copy"><div class="hero-eyebrow">NOVA SHOP MARKETPLACE</div><h1>ทุกสิ่งที่คุณต้องการ<br>อยู่ที่นี่แล้ว</h1><p>${esc(state.data?.settings?.store_announcement||'รวมสินค้าหลากหลายประเภทจากร้านค้าคุณภาพ ช้อปง่าย สะดวก ครบ จบในที่เดียว')}</p><button class="btn" data-action="browse" style="background:white;color:#ee4d2d;border-color:white">เลือกซื้อสินค้า →</button></div><div class="hero-art">🛍️</div></section>
+    ${(state.data?.announcements||[]).length?`<section class="section home-announcements" aria-label="ประกาศจากแพลตฟอร์ม">${(state.data.announcements||[]).map(a=>`<article class="home-announcement ${esc(a.type||'info')}"><span class="home-announcement-mark">!</span><div><b>${esc(a.title)}</b><p>${esc(a.message)}</p></div></article>`).join('')}</section>`:''}
     ${(state.data?.banners||[]).filter(x=>x.imageUrl||x.title).length?`<section class="section home-banners">${(state.data.banners||[]).filter(x=>x.imageUrl||x.title).map(x=>`<a class="home-banner" href="${esc(isHttpUrl(x.targetUrl||'')?x.targetUrl:'#products-section')}" target="${x.targetUrl?'_blank':'_self'}" rel="noopener"><div class="home-banner-copy"><b>${esc(x.title)}</b><span>${esc(x.subtitle||'')}</span></div>${x.imageUrl?`<img src="${esc(x.imageUrl)}" alt="${esc(x.title)}" loading="lazy">`:''}</a>`).join('')}</section>`:''}${(state.data?.promotions||[]).length?`<section class="section"><div class="section-head"><div><h2 class="section-title">โปรโมชั่นพิเศษ</h2><div class="section-subtitle">แคมเปญและข้อเสนอจาก NOVA SHOP</div></div></div><div class="promo-grid">${state.data.promotions.map(x=>`<div class="promo-card"><span>🎯</span><div><b>${esc(x.name)}</b><p>${esc(x.description||'')}</p>${x.discountType==='percent'?`<strong>ส่วนลด ${fmt(x.discountValue)}%</strong>`:x.discountType==='fixed'?`<strong>ส่วนลด ${cash(x.discountValue)}</strong>`:''}</div></div>`).join('')}</div></section>`:''}
     <section class="section"><div class="section-head"><div><h2 class="section-title">เลือกซื้อสินค้าตามหมวดหมู่</h2><div class="section-subtitle">ค้นพบสินค้าที่ใช่สำหรับคุณ</div></div></div><div class="categories">${cats.map(c=>`<button class="category ${state.category===c?'active':''}" data-category="${esc(c)}"><span class="category-icon">${categoryIcons[c]||'📦'}</span><span class="category-name">${esc(c)}</span></button>`).join('')}</div></section>
     <section class="section"><div class="benefits"><div class="benefit"><span class="benefit-icon">🚚</span><div><b>จัดส่งสะดวก</b><p>ติดตามสถานะคำสั่งซื้อ</p></div></div><div class="benefit"><span class="benefit-icon">🔒</span><div><b>ช้อปอย่างมั่นใจ</b><p>ข้อมูลบัญชีแยกตามสิทธิ์</p></div></div><div class="benefit"><span class="benefit-icon">🏪</span><div><b>ร้านค้าหลากหลาย</b><p>เลือกซื้อจากผู้ขายหลายร้าน</p></div></div></div></section>
@@ -2369,6 +2370,33 @@
       if(a==='delete-flash-deal'){if(await showConfirmDialog({title:'ลบแฟลชดีล',description:'ลบแฟลชดีลนี้ใช่หรือไม่?',confirmLabel:'ลบแฟลชดีล',danger:true})){await run('deleteFlashDeal',state.token,id);await loadAdminModule('flash-deals');render();toast('ลบแฟลชดีลแล้ว')}return}
       if(a==='delete-promotion'){if(await showConfirmDialog({title:'ลบโปรโมชั่น',description:'ลบโปรโมชั่นนี้ใช่หรือไม่?',confirmLabel:'ลบโปรโมชั่น',danger:true})){await run('deletePromotion',state.token,id);await loadAdminModule('promotions');render();toast('ลบโปรโมชั่นแล้ว')}return}
       if(a==='delete-coupon'){if(await showConfirmDialog({title:'ลบคูปอง',description:'ลบคูปองนี้ใช่หรือไม่?',confirmLabel:'ลบคูปอง',danger:true})){await run('deleteCoupon',state.token,id);await loadAdminModule('coupons');render();toast('ลบคูปองแล้ว')}return}
+      if(a==='edit-announcement'){
+        const item=(state.adminData?.announcements||[]).find(x=>String(x.announcement_id)===String(id));
+        const form=$('#announcement-form');
+        if(!item||!form)throw new Error('ไม่พบประกาศที่ต้องการแก้ไข');
+        const localDate=value=>{if(!value)return '';const date=new Date(value);if(!isFinite(date.getTime()))return '';return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16)};
+        form.elements.announcementId.value=item.announcement_id||'';
+        form.elements.title.value=item.title||'';
+        form.elements.type.value=item.type||'info';
+        form.elements.message.value=item.message||'';
+        form.elements.startAt.value=localDate(item.start_at);
+        form.elements.endAt.value=localDate(item.end_at);
+        form.elements.sortOrder.value=Number(item.sort_order)||0;
+        form.elements.status.value=item.status||'draft';
+        form.scrollIntoView({behavior:'smooth',block:'center'});
+        form.elements.title.focus();toast('เปิดประกาศสำหรับแก้ไขแล้ว','info');return;
+      }
+      if(a==='reset-announcement-form'){const form=$('#announcement-form');if(form){form.reset();form.elements.announcementId.value='';form.elements.sortOrder.value='1';}return}
+      if(a==='announcement-status'){
+        const next=String(b.dataset.status||'inactive');
+        await run('setAnnouncementStatus',state.token,id,next);
+        await finishWorkspaceSave({moduleId:'announcements',refreshPublicData:true,message:next==='active'?'เปิดประกาศแล้ว':'ปิดประกาศแล้ว'});return;
+      }
+      if(a==='delete-announcement'){
+        if(!await showConfirmDialog({title:'ลบประกาศ',description:'ลบประกาศนี้ใช่หรือไม่? การลบจะนำประกาศออกจากหน้าร้าน',confirmLabel:'ลบประกาศ',danger:true}))return;
+        await run('deleteAnnouncement',state.token,id);
+        await finishWorkspaceSave({moduleId:'announcements',refreshPublicData:true,message:'ลบประกาศแล้ว'});return;
+      }
       if(a==='delete-banner'){if(await showConfirmDialog({title:'ลบแบนเนอร์',description:'ลบแบนเนอร์นี้ใช่หรือไม่?',confirmLabel:'ลบแบนเนอร์',danger:true})){await run('deleteBanner',state.token,id);await loadAdminModule('banners');render();toast('ลบแบนเนอร์แล้ว')}return}
       if(a==='create-demo-data'){await run('createDemoData',state.token);await loadAdminModule('demo-data');render();toast('สร้างสินค้าเดโมเป็นแบบร่างแล้ว');return}
       if(a==='clear-demo-data'){if(await showConfirmDialog({title:'ลบข้อมูลตัวอย่าง',description:'ลบเฉพาะสินค้าที่ทำเครื่องหมายว่าเป็นข้อมูลตัวอย่างทั้งหมดใช่หรือไม่?',confirmLabel:'ลบข้อมูลตัวอย่าง',danger:true})){await run('clearDemoData',state.token);await loadAdminModule('demo-data');render();toast('ลบข้อมูลตัวอย่างแล้ว')}return}
@@ -2508,9 +2536,10 @@
       if(f.id==='promotion-form'){await run('savePromotion',state.token,Object.fromEntries(fd.entries()));await finishWorkspaceSave({moduleId:'promotions',message:'บันทึกโปรโมชั่นแล้ว'});return}
       if(f.id==='coupon-form'){await run('saveCoupon',state.token,Object.fromEntries(fd.entries()));await finishWorkspaceSave({moduleId:'coupons',message:'บันทึกคูปองแล้ว'});return}
       if(f.id==='banner-form'){await run('saveBanner',state.token,Object.fromEntries(fd.entries()));await finishWorkspaceSave({moduleId:'banners',refreshPublicData:true,message:'บันทึกแบนเนอร์แล้ว'});return}
+      if(f.id==='announcement-form'){const data=Object.fromEntries(fd.entries());await run('saveAnnouncement',state.token,data);await finishWorkspaceSave({moduleId:'announcements',refreshPublicData:true,message:data.announcementId?'แก้ไขประกาศแล้ว':'สร้างประกาศแล้ว'});return}
       if(f.id==='connection-settings-form'){const data=Object.fromEntries(fd.entries());await run('saveConnectionSettings',state.token,data);await loadAdminModule('store-settings',true);replaceWorkspaceModuleOnly();toast('บันทึกการเชื่อมต่อ Google Sheets และ Web App แล้ว');return}
        if(f.id==='admin-password-settings-form'){const data=Object.fromEntries(fd.entries());if(data.newPassword!==data.confirmPassword)throw new Error('ยืนยันรหัสผ่านใหม่ไม่ตรงกัน');await run('changePassword',state.token,data.currentPassword,data.newPassword);f.reset();toast('เปลี่ยน ADMIN_PASSWORD เรียบร้อย');return}
-       if(f.id==='settings-form'){const data=Object.fromEntries(fd.entries());data.allow_vendor_registration=f.elements.allow_vendor_registration.checked;data.allow_customer_registration=f.elements.allow_customer_registration.checked;await run('updatePlatformSettings',state.token,data);await finishWorkspaceSave({moduleId:'store-settings',refreshAccountData:true,refreshPublicData:true,message:'บันทึกการตั้งค่าระบบแล้ว'});return}
+       if(f.id==='general-settings-form'){const data=Object.fromEntries(fd.entries());data.allow_vendor_registration=f.elements.allow_vendor_registration.checked;data.allow_customer_registration=f.elements.allow_customer_registration.checked;await run('updatePlatformSettings',state.token,data);await finishWorkspaceSave({moduleId:'general-settings',refreshAccountData:true,refreshPublicData:true,message:'บันทึกการตั้งค่าทั่วไปแล้ว'});return}
       if(f.id==='shop-profile-form'){await run('updateShopProfile',state.token,Object.fromEntries(fd.entries()));await finishWorkspaceSave({refreshAccountData:true,refreshPublicData:true,message:'บันทึกข้อมูลร้านค้าแล้ว'});return}
       if(f.id==='password-form'){const data=Object.fromEntries(fd.entries());await run('changePassword',state.token,data.currentPassword,data.newPassword);closeModal();toast('เปลี่ยนรหัสผ่านเรียบร้อย');return}
       if(f.id==='disable-two-factor-form'){const data=Object.fromEntries(fd.entries());await run('disableTwoFactor',state.token,data.password,data.code);await refreshAccount();closeModal();replaceAccountContentOnly();toast('ปิด 2FA แล้ว');return}
