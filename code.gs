@@ -20,7 +20,7 @@ const FOLDER_ID = '';
 
 const APP_CONFIG = {
   NAME: 'NOVA SHOP',
-  APP_VERSION: '1.6.0',
+  APP_VERSION: '1.7.0',
   VERSION: '1.5.8', // Table detail links and password messaging polish.
   SESSION_HOURS: 24,
   MAX_IMAGE_BYTES: 3 * 1024 * 1024,
@@ -90,21 +90,29 @@ const DEFAULT_SETTINGS = {
  * This keeps HtmlService's HTML payload below the size that can trigger
  * userCodeAppPanel document.write/SyntaxError regressions.
  */
+function include(filename){
+  const name=String(filename||'').trim();
+  if(!/^(Style|Page_[A-Za-z0-9_]+)$/.test(name))throw new Error('ไม่อนุญาตให้ include ไฟล์นี้');
+  return HtmlService.createHtmlOutputFromFile(name).getContent();
+}
+
+/**
+ * Serve the main HTML shell and the JavaScript runtime separately.
+ * Script.html remains an external asset to keep the initial HtmlService document small.
+ */
 function doGet(e) {
-  const asset = String(e && e.parameter && e.parameter.asset || '').trim().toLowerCase();
-  if (asset === 'client') {
-    const source = HtmlService.createTemplateFromFile('client').getRawContent();
+  const asset=String(e&&e.parameter&&e.parameter.asset||'').trim().toLowerCase();
+  if(asset==='script'||asset==='client'){
+    const source=HtmlService.createTemplateFromFile('Script').getRawContent();
     return ContentService.createTextOutput(source).setMimeType(ContentService.MimeType.JAVASCRIPT);
   }
-
-  const serviceUrl = String(ScriptApp.getService().getUrl() || configuredWebAppUrl_() || '').trim();
-  if (!serviceUrl) throw new Error('ยังไม่พบ Web App URL กรุณา Deploy เป็น Web App ก่อนเปิดใช้งาน');
-  const template = HtmlService.createTemplateFromFile('index');
-  template.clientScriptUrl = serviceUrl + '?asset=client';
-
+  const serviceUrl=String(ScriptApp.getService().getUrl()||configuredWebAppUrl_()||'').trim();
+  if(!serviceUrl)throw new Error('ยังไม่พบ Web App URL กรุณา Deploy เป็น Web App ก่อนเปิดใช้งาน');
+  const template=HtmlService.createTemplateFromFile('Index');
+  template.scriptUrl=serviceUrl+'?asset=script';
   return template.evaluate()
-    .setTitle(APP_CONFIG.NAME + ' | Marketplace')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1');
+    .setTitle(APP_CONFIG.NAME+' | Marketplace')
+    .addMetaTag('viewport','width=device-width, initial-scale=1, maximum-scale=1');
 }
 
 /** Authenticated webhook router. Each tenant API key can write only to its assigned spreadsheet. */
@@ -536,6 +544,53 @@ function authorizePasswordResetMail() {
   return 'อนุญาตสิทธิ์ส่งอีเมลสำหรับการกู้คืนรหัสผ่านแล้ว';
 }
 
+/** Minimal authenticated shell: no product/order/member lists are queried here. */
+function getWorkspaceBootstrap(token){
+  try{
+    const ss=db_(),user=auth_(token);
+    if(!['admin','vendor'].includes(String(user.role)))throw new Error('บัญชีนี้ไม่ได้ใช้ Workspace');
+    const settings=settingsObject_(ss),now=Date.now();
+    const categories=records_(ss,'Categories').filter(x=>x.status==='active').sort((a,b)=>Number(a.sort_order)-Number(b.sort_order)).map(c=>({id:c.category_id,name:c.name}));
+    const audience=user.role==='vendor'?'vendor':'customer';
+    const allowedModes=audience==='vendor'?['inline','marquee']:['top_bar','popup'];
+    const announcements=records_(ss,'Announcements').filter(a=>a.status==='active'&&(!a.start_at||new Date(a.start_at).getTime()<=now)&&(!a.end_at||new Date(a.end_at).getTime()>=now)&&(String(a.audience||'all')==='all'||String(a.audience||'all')===audience)&&allowedModes.includes(String(a.display_mode||'inline'))).sort((a,b)=>Number(a.sort_order)-Number(b.sort_order)).map(a=>({id:a.announcement_id,title:a.title,message:a.message,type:a.type||'info',displayMode:a.display_mode||'inline',imageUrl:a.image_url||'',targetUrl:a.target_url||'',audience:a.audience||'all',pageTarget:a.page_target||'all',startAt:a.start_at||'',endAt:a.end_at||''}));
+    return ok_({
+      workspaceBootstrap:true,
+      settings:{platform_name:settings.platform_name||APP_CONFIG.NAME,currency:settings.currency||'THB',locale:settings.locale||'th-TH',timezone:settings.timezone||'Asia/Bangkok',store_announcement:settings.store_announcement||''},
+      categories,products:[],shops:[],banners:[],promotions:[],announcements,
+      user:publicUser_(user),
+      maintenanceMode:String(settings.maintenance_mode||'false')==='true',
+      webAppUrl:configuredWebAppUrl_()
+    });
+  }catch(err){return fail_(err);}
+}
+
+/** Load only one vendor workspace module at a time. */
+function getVendorModuleData(token,module){
+  try{
+    const ss=db_(),user=auth_(token);requireRole_(user,['vendor']);
+    const mod=String(module||'overview'),shop=findBy_(ss,'Shops','owner_user_id',user.user_id);
+    if(!shop)throw new Error('ไม่พบข้อมูลร้านค้าของบัญชีนี้');
+    const data={module:mod,shop:adminShop_(shop)};
+    if(mod==='overview'){
+      const orders=records_(ss,'Orders').filter(o=>String(o.shop_id)===String(shop.shop_id));
+      const products=records_(ss,'Products').filter(p=>String(p.shop_id)===String(shop.shop_id));
+      data.summary={sales:orders.reduce((sum,o)=>sum+(Number(o.total_amount)||0),0),orders:orders.length,products:products.length};
+    }else if(mod==='products'){
+      data.products=records_(ss,'Products').filter(p=>String(p.shop_id)===String(shop.shop_id)).sort(descDate_).map(publicProductBasic_);
+    }else if(mod==='orders'||mod==='chats'){
+      const orders=records_(ss,'Orders').filter(o=>String(o.shop_id)===String(shop.shop_id)).sort(descDate_);
+      const items=records_(ss,'OrderItems'),payments=records_(ss,'Payments');
+      data.orders=orders.map(o=>publicOrder_(o,ss,items,[shop],payments));
+    }else if(mod==='payouts'){
+      data.payouts=records_(ss,'Payouts').filter(p=>String(p.shop_id)===String(shop.shop_id)).sort(descDate_);
+    }else if(mod!=='shop'){
+      throw new Error('ไม่พบโมดูลร้านค้าที่ร้องขอ');
+    }
+    return ok_({data});
+  }catch(err){return fail_(err);}
+}
+
 function getAccountData(token) {
   try {
     const ss = db_(), user = auth_(token);
@@ -556,7 +611,11 @@ function getAccountData(token) {
     const prefs = getAccountPreferences_(ss,user);
     const data = {user:publicUser_(user),orders:[],cart:[],wishlist:[],preferences:publicAccountPreferences_(prefs,user),sessions:accountSessions_(ss,user,token,user.role==='admin'),twoFactorEnabled:String(user.two_factor_enabled||'false')==='true'};
     if (user.role==='admin') { const props=PropertiesService.getScriptProperties(); const hash=props.getProperty('NOVA_API_KEY_HASH')||''; const last4=props.getProperty('NOVA_API_KEY_LAST4')||''; data.systemAccess={apiKeyConfigured:!!hash,apiKeyLast4:last4,webhookUrl:configuredWebAppUrl_(),maintenanceMode:String(settingsObject_(ss).maintenance_mode||'false')==='true'}; }
-    const allOrders=records_(ss,'Orders'), allItems=records_(ss,'OrderItems'), allShops=records_(ss,'Shops'), allPayments=records_(ss,'Payments');
+    const isCustomer=String(user.role)==='customer';
+    const allOrders=isCustomer?records_(ss,'Orders'):[];
+    const allItems=isCustomer?records_(ss,'OrderItems'):[];
+    const allShops=isCustomer?records_(ss,'Shops'):[];
+    const allPayments=isCustomer?records_(ss,'Payments'):[];
     const mapOrder=o=>publicOrder_(o,ss,allItems,allShops,allPayments);
     if (user.role === 'customer') {
       const application=allShops.find(shop=>String(shop.owner_user_id)===String(user.user_id)&&!chatBool_(shop.is_official))||null;
@@ -572,23 +631,11 @@ function getAccountData(token) {
       data.addresses=customerDb.getId()===ss.getId()?[]:records_(customerDb,'CustomerAddresses').filter(a=>String(a.user_id)===String(user.user_id)).sort((a,b)=>Number(String(b.is_default)==='true')-Number(String(a.is_default)==='true'));
       data.notifications=customerDb.getId()===ss.getId()?[]:records_(customerDb,'CustomerNotifications').filter(n=>String(n.user_id)===String(user.user_id)).sort(descDate_).slice(0,50);
     } else if (user.role === 'vendor') {
-      const shop = findBy_(ss,'Shops','owner_user_id',user.user_id);
-      data.shop = shop ? adminShop_(shop) : null;
-      if (shop) {
-        data.products = records_(ss,'Products').filter(p=>p.shop_id===shop.shop_id).sort(descDate_).map(publicProductBasic_);
-        data.orders = allOrders.filter(o=>o.shop_id===shop.shop_id).sort(descDate_).map(mapOrder);
-        const messages=chatMessagesVisibleToAccount_(ss,user,shop);
-        const people=records_(ss,'Users');data.chats=messages.map(m=>Object.assign({},m,{customerName:(people.find(x=>String(x.user_id)===String(m.customer_id))||{}).name||(m.conversation_type==='vendor_admin'?'ฝ่ายดูแล NOVA SHOP':'ลูกค้า')}));
-        data.payouts=records_(ss,'Payouts').filter(p=>p.shop_id===shop.shop_id).sort(descDate_);
-      }
+      const shop=findBy_(ss,'Shops','owner_user_id',user.user_id);
+      data.shop=shop?adminShop_(shop):null;
     } else if (user.role === 'admin') {
-      data.stats = adminStats_(ss);
-      data.shops = records_(ss,'Shops').sort(descDate_).map(adminShop_);
-      data.orders = allOrders.sort(descDate_).slice(0,100).map(mapOrder);
-      data.users = records_(ss,'Users').map(publicUser_);
-      data.products = records_(ss,'Products').sort(descDate_).map(publicProductBasic_);
-      data.settings = settingsObject_(ss);
-      data.adminModules = true;
+      data.settings=settingsObject_(ss);
+      data.adminModules=true;
     }
     return ok_(data);
   } catch(err) { return fail_(err); }
