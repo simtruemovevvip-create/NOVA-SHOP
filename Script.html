@@ -1,10 +1,12 @@
 <script>
 (function () {
   'use strict';
-  // The Marketplace runtime stays separate so the initial HtmlService response remains lighter.
-  var runtimeUrl = new URL(window.location.href);
-  runtimeUrl.searchParams.delete('asset');
+  // Use the canonical /exec URL passed by Code.gs, not the HtmlService iframe URL.
+  var baseUrl = String(window.NOVA_WEB_APP_URL || window.location.href);
+  var runtimeUrl = new URL(baseUrl);
   runtimeUrl.searchParams.set('asset', 'runtime');
+  runtimeUrl.searchParams.set('role', String(window.NOVA_APP_ROLE || 'auto'));
+
   var script = document.createElement('script');
   script.src = runtimeUrl.toString();
   script.async = false;
