@@ -200,6 +200,10 @@
     [...new Set(buttons)].forEach(button=>setButtonBusy(button,busy,'กำลังบันทึก...'));
     form.setAttribute('aria-busy',busy?'true':'false');
   }
+  function syncChatComposerBusy(){
+    const pairs=[['#chat-composer-form','chatComposerSending'],['#customer-chat-composer-form','customerChatComposerSending']];
+    pairs.forEach(([selector,key])=>{const form=document.querySelector(selector);if(!form)return;form.setAttribute('aria-busy',state[key]?'true':'false');const button=form.querySelector('button[type=submit]');if(button)setButtonBusy(button,!!state[key],'กำลังส่ง...');});
+  }
 
   const NOVA_OPTIMISTIC_ACTIONS=new Set(['wishlist','add-cart','cart-qty','cart-remove','cart-remove-selected','delete-product','approve-shop','reject-shop','toggle-shop','toggle-user','shop-follow','chat-set-status','toggle-chat-contact-block','confirm-contact-block','confirm-chat-contact-block','customer-chat-toggle-muted','customer-chat-toggle-block','customer-chat-buy-product']);
   function shouldShowActionSpinner(action,button){return button?.dataset?.loadingMode!=='none'&&!NOVA_OPTIMISTIC_ACTIONS.has(String(action||''));}
@@ -1545,6 +1549,7 @@
     const activeId=activeElement?.id||'';const selectionStart=activeElement&&typeof activeElement.selectionStart==='number'?activeElement.selectionStart:null;
     const data=state.chatData||{};const scope=activeChatScope()||data.scope||'all';
     host.innerHTML=chatWorkspaceMarkup(data,scope);
+    syncChatComposerBusy();
     const nextTextarea=host.querySelector('.chat-compose-input');if(nextTextarea&&draft){nextTextarea.value=draft;if(activeId==='chat-compose-input'||activeElement?.classList.contains('chat-compose-input')){nextTextarea.focus();if(selectionStart!==null)nextTextarea.setSelectionRange(selectionStart,selectionStart);}}
     if(nextTextarea&&draft)updateChatQuickAutocomplete(nextTextarea);else closeChatQuickAutocomplete();
     const nextNote=host.querySelector('#chat-note-input');if(nextNote&&noteDraft!==undefined&&activeElement===oldNote)nextNote.value=noteDraft;
@@ -1950,6 +1955,7 @@
     const wasNearBottom=messageBox?messageBox.scrollHeight-messageBox.scrollTop-messageBox.clientHeight<70:false;
     if(existing)existing.outerHTML=customerChatWidgetMarkup();else if(state.user?.role==='customer')app.insertAdjacentHTML('beforeend',customerChatWidgetMarkup());
     const root=$('#nova-customer-chat-root');
+    syncChatComposerBusy();
     if(root){const list=root.querySelector('.nova-customer-chat-thread-list');if(list)list.scrollTop=listScroll;const box=root.querySelector('#nova-customer-chat-messages');if(box){if(options.scrollToBottom||wasNearBottom)box.scrollTop=box.scrollHeight;else box.scrollTop=messageScroll;}}
     if(hadFocus){const next=focusId?$('#'+focusId):focusClass?$('.'+focusClass):null;if(next){next.focus();if(selectionStart!==null&&typeof next.setSelectionRange==='function'){const pos=Math.min(selectionStart,next.value.length);next.setSelectionRange(pos,Math.min(selectionEnd??pos,next.value.length));}}}
   }
@@ -2903,7 +2909,7 @@
   document.addEventListener('submit',async e=>{
     e.preventDefault();const f=e.target;
     if(f.dataset.novaSubmitting==='1')return;
-    f.dataset.novaSubmitting='1';const isChatComposer=f.id==='chat-composer-form'||f.id==='customer-chat-composer-form';const chatSendButton=isChatComposer?f.querySelector('button[type=submit]'):null;if(!isChatComposer)setFormBusy(f,true);else setButtonBusy(chatSendButton,true,'กำลังส่ง...');if(!['auth-form','forgot-request-form','reset-password-form','newsletter-form','chat-composer-form','customer-chat-composer-form'].includes(f.id))toast('กำลังบันทึกข้อมูล…','info');
+    f.dataset.novaSubmitting='1';const isChatComposer=f.id==='chat-composer-form'||f.id==='customer-chat-composer-form';const chatSendButton=isChatComposer?f.querySelector('button[type=submit]'):null;if(!isChatComposer)setFormBusy(f,true);else{if(f.id==='chat-composer-form')state.chatComposerSending=true;else state.customerChatComposerSending=true;syncChatComposerBusy();}if(!['auth-form','forgot-request-form','reset-password-form','newsletter-form','chat-composer-form','customer-chat-composer-form'].includes(f.id))toast('กำลังบันทึกข้อมูล…','info');
     try{
       await waitForImageUploads(f);
       const fd=new FormData(f);
@@ -2958,7 +2964,7 @@
       if(f.id==='password-form'){const data=Object.fromEntries(fd.entries());await run('changePassword',state.token,data.currentPassword,data.newPassword);closeModal();toast('เปลี่ยนรหัสผ่านเรียบร้อย');return}
       if(f.id==='disable-two-factor-form'){const data=Object.fromEntries(fd.entries());await run('disableTwoFactor',state.token,data.password,data.code);await refreshAccount();closeModal();replaceAccountContentOnly();toast('ปิด 2FA แล้ว');return}
     }catch(err){toast(err.message||'บันทึกไม่สำเร็จ','error')}
-    finally{if(!isChatComposer)setFormBusy(f,false);else setButtonBusy(chatSendButton,false);delete f.dataset.novaSubmitting;}
+    finally{if(!isChatComposer)setFormBusy(f,false);else{if(f.id==='chat-composer-form')state.chatComposerSending=false;else state.customerChatComposerSending=false;syncChatComposerBusy();setButtonBusy(chatSendButton,false);}delete f.dataset.novaSubmitting;}
   });
   // Clicking empty workspace areas never clears the selected conversation.
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&activeChatScope())fetchChatWorkspace({paint:true});});
