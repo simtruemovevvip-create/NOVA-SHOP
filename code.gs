@@ -20,8 +20,8 @@ const FOLDER_ID = '';
 
 const APP_CONFIG = {
   NAME: 'NOVA SHOP',
-  APP_VERSION: '1.5.3',
-  VERSION: '1.5.3', // Role-specific announcement display modes and page targets.
+  APP_VERSION: '1.5.4',
+  VERSION: '1.5.4', // Member Detail 360° admin workspace.
   SESSION_HOURS: 24,
   MAX_IMAGE_BYTES: 3 * 1024 * 1024,
   DEFAULT_COMMISSION: 5,
@@ -1241,7 +1241,7 @@ function getAdminModuleData(token, module) {
       case 'general-settings': data.settings=settingsObject_(ss);break;
       case 'reports': data.reports=buildReports_(ss);break;
       case 'store-settings': data.settings=settingsObject_(ss);data.shop=official?adminShop_(official):null;data.shops=shops.filter(s=>String(s.is_official)!=='true').map(adminShop_);data.connectionSettings=connectionSettingsObject_(ss);break;
-      case 'roles': data.users=users.slice().sort(descDate_).map(publicUser_);break;
+      case 'roles': data.users=users.slice().sort(descDate_).map(x=>Object.assign(publicUser_(x),{createdAt:x.created_at||'',updatedAt:x.updated_at||''}));break;
       case 'activity': data.logs=records_(ss,'ActivityLogs').sort(descDate_).slice(0,500).map(x=>Object.assign({},x,{userName:(users.find(u=>u.user_id===x.user_id)||{}).name||'บัญชีที่ไม่พบ'}));break;
       case 'subscribers': data.subscribers=records_(ss,'Subscribers').sort(descDate_);break;
       case 'demo-data': data.products=products.filter(p=>String(p.is_demo)==='true').map(p=>Object.assign(publicProductBasic_(p),{shopName:(shops.find(s=>s.shop_id===p.shop_id)||{}).shop_name||''}));data.counts={products:data.products.length,shops:shops.filter(s=>String(s.is_demo)==='true').length};break;
@@ -1344,6 +1344,67 @@ function deleteAnnouncement(token, announcementId) {
 function saveBanner(token,form){try{const ss=db_(),u=auth_(token);requireRole_(u,['admin']);const title=clean_(form.title,120);if(!title)throw new Error('กรุณาระบุชื่อแบนเนอร์');const imageUrl=clean_(form.imageUrl,1500),targetUrl=clean_(form.targetUrl,1500);if(imageUrl&&!/^https:\/\//i.test(imageUrl))throw new Error('URL รูปภาพต้องเริ่มด้วย https://');if(targetUrl&&!/^https?:\/\//i.test(targetUrl))throw new Error('ลิงก์ปลายทางต้องเป็น http:// หรือ https://');const obj={title,subtitle:clean_(form.subtitle,300),image_url:imageUrl,target_url:targetUrl,position:clean_(form.position,30)||'home',sort_order:Number(form.sortOrder)||0,start_at:form.startAt?new Date(form.startAt).toISOString():'',end_at:form.endAt?new Date(form.endAt).toISOString():'',status:form.status==='inactive'?'inactive':'active',updated_at:now_()};const id=String(form.bannerId||'');if(id)updateById_(ss,'Banners','banner_id',id,obj);else append_(ss,'Banners',Object.assign({banner_id:id_('BAN'),created_at:now_()},obj));logActivity_(ss,u.user_id,u.role,'SAVE_BANNER',{title});return ok_({});}catch(e){return fail_(e);}}
 function deleteBanner(token,id){try{const ss=db_(),u=auth_(token);requireRole_(u,['admin']);deleteById_(ss,'Banners','banner_id',String(id));return ok_({});}catch(e){return fail_(e);}}
 function updateUserRole(token,userId,role){try{const ss=db_(),u=auth_(token);requireRole_(u,['admin']);if(!['customer','vendor'].includes(role))throw new Error('กำหนดได้เฉพาะบทบาทลูกค้าหรือผู้ขาย');const target=findBy_(ss,'Users','user_id',String(userId));if(!target||target.role==='admin')throw new Error('ไม่สามารถแก้ไขบัญชีเจ้าของระบบ');if(role==='vendor'&&!findBy_(ss,'Shops','owner_user_id',target.user_id))throw new Error('ผู้ใช้นี้ยังไม่มีข้อมูลร้านค้า');updateById_(ss,'Users','user_id',target.user_id,{role,updated_at:now_()});logActivity_(ss,u.user_id,u.role,'CHANGE_USER_ROLE',{targetUserId:userId,role});return ok_({});}catch(e){return fail_(e);}}
+
+/** Admin-only member profile, activity and commerce history. Credentials are never returned. */
+function getMemberDetail(token,userId){
+  try{
+    const ss=db_(),admin=auth_(token);requireRole_(admin,['admin']);const id=String(userId||''),target=findBy_(ss,'Users','user_id',id);
+    if(!target)throw new Error('ไม่พบข้อมูลผู้ใช้งาน');
+    const users=records_(ss,'Users'),shops=records_(ss,'Shops'),products=records_(ss,'Products');
+    const orders=records_(ss,'Orders'),items=records_(ss,'OrderItems'),payments=records_(ss,'Payments'),sessions=records_(ss,'Sessions'),logs=records_(ss,'ActivityLogs'),messages=records_(ss,'ChatMessages');
+    const isVendor=String(target.role)==='vendor',isCustomer=String(target.role)==='customer',shop=shops.find(s=>String(s.owner_user_id)===id)||null;
+    const memberOrders=orders.filter(o=>isVendor?!!shop&&String(o.shop_id)===String(shop.shop_id):String(o.customer_id)===id),orderIds=new Set(memberOrders.map(o=>String(o.order_id)));
+    const memberItems=items.filter(x=>orderIds.has(String(x.order_id))),memberPayments=payments.filter(x=>orderIds.has(String(x.order_id)));
+    const memberSessions=sessions.filter(x=>String(x.user_id)===id).sort((a,b)=>String(b.last_seen_at||b.created_at||'').localeCompare(String(a.last_seen_at||a.created_at||'')));
+    const latest=memberSessions[0]||null,now=Date.now(),activity=logs.filter(x=>String(x.user_id)===id).sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||'')));
+    const reviews=records_(ss,'Reviews').filter(x=>String(x.customer_id)===id);
+    const memberMessages=messages.filter(m=>isVendor?!!shop&&String(m.shop_id)===String(shop.shop_id):String(m.customer_id)===id);
+    const official=shops.find(s=>chatBool_(s.is_official));let chatThread=null;
+    if(isVendor&&shop){const m=memberMessages.filter(x=>chatConversationType_(x)==='vendor_admin'&&String(x.customer_id)===id).sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||'')))[0];if(m)chatThread={threadId:String(m.thread_id),shopId:String(shop.shop_id),customerId:id};}
+    if(isCustomer&&official){const m=memberMessages.filter(x=>String(x.shop_id)===String(official.shop_id)&&chatConversationType_(x)==='customer_shop').sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||'')))[0];if(m)chatThread={threadId:String(m.thread_id),shopId:String(official.shop_id),customerId:id};}
+    const preference=records_(ss,'AccountPreferences').find(x=>String(x.user_id)===id)||{},history=[];
+    memberSessions.forEach(x=>history.push({kind:'login',kindLabel:'การเข้าสู่ระบบ',date:x.last_seen_at||x.created_at||'',title:'เซสชันการใช้งาน',description:String(x.device_label||'อุปกรณ์ไม่ระบุ')+' · สร้างเมื่อ '+String(x.created_at||'-'),reference:String(x.session_id||''),amount:0,status:String(x.status)==='revoked'?'revoked':new Date(x.expires_at||0).getTime()<=now?'expired':'active',detail:'User-Agent: '+String(x.user_agent||'-')+'\nหมดอายุ: '+String(x.expires_at||'-')}));
+    memberOrders.forEach(o=>{const names=memberItems.filter(x=>String(x.order_id)===String(o.order_id)).map(x=>String(x.product_name||'สินค้า')+' × '+(Number(x.quantity)||0));const counterpart=isVendor?(users.find(u=>String(u.user_id)===String(o.customer_id))||{}).name||o.shipping_name||'ลูกค้า':(shops.find(s=>String(s.shop_id)===String(o.shop_id))||{}).shop_name||'ร้านค้า';history.push({kind:'orders',kindLabel:'คำสั่งซื้อ',date:o.created_at||'',title:'คำสั่งซื้อ '+String(o.order_id||''),description:counterpart+' · '+(names.join(', ')||'ไม่มีรายละเอียดสินค้า'),reference:String(o.order_id||''),amount:Number(o.total_amount)||0,status:String(o.status||''),detail:'ยอดสินค้า: '+String(o.subtotal||0)+'\nค่าจัดส่ง: '+String(o.shipping_fee||0)+'\nยอดสุทธิ: '+String(o.total_amount||0)+'\nการชำระเงิน: '+String(o.payment_status||'-')});});
+    memberPayments.forEach(p=>history.push({kind:'payments',kindLabel:'การชำระเงิน',date:p.updated_at||p.created_at||'',title:'รายการชำระเงิน '+String(p.payment_id||''),description:String(p.method||'-')+' · คำสั่งซื้อ '+String(p.order_id||''),reference:String(p.reference||p.order_id||''),amount:Number(p.amount)||0,status:String(p.status||''),detail:'Payment ID: '+String(p.payment_id||'-')+'\nคำสั่งซื้อ: '+String(p.order_id||'-')}));
+    activity.slice(0,250).forEach(x=>history.push({kind:'activity',kindLabel:'กิจกรรมในระบบ',date:x.created_at||'',title:String(x.action||'กิจกรรม'),description:String(x.role||target.role||'')+' · '+String(x.details_json||''),reference:String(x.log_id||''),amount:0,status:'',detail:String(x.details_json||'{}')}));
+    memberMessages.slice().sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||''))).slice(0,100).forEach(m=>history.push({kind:'chats',kindLabel:'ประวัติแชท',date:m.created_at||'',title:String(m.sender_role||'')==='admin'?'ข้อความจากเจ้าหน้าที่':String(m.sender_role||'')==='vendor'?'ข้อความจากร้านค้า':'ข้อความจากลูกค้า',description:String(m.message||'').slice(0,220)||(m.attachment_url?'ส่งไฟล์แนบ':''),reference:String(m.thread_id||''),amount:0,status:'',detail:'ผู้ส่ง: '+String(m.sender_id||'-')+'\nข้อความ: '+String(m.message||'')}));
+    reviews.forEach(r=>{const p=products.find(x=>String(x.product_id)===String(r.product_id))||{};history.push({kind:'reviews',kindLabel:'รีวิว',date:r.created_at||'',title:'รีวิว '+String(p.name||r.product_id||'สินค้า'),description:'คะแนน '+String(r.rating||0)+'/5 · '+String(r.comment||''),reference:String(r.review_id||''),amount:0,status:String(r.status||''),detail:String(r.comment||'')});});
+    history.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+    const valid=memberOrders.filter(o=>String(o.status)!=='cancelled'),stats={orders:memberOrders.length,items:memberItems.reduce((n,x)=>n+(Number(x.quantity)||0),0),spent:isCustomer?valid.reduce((n,x)=>n+(Number(x.total_amount)||0),0):0,sales:isVendor?valid.reduce((n,x)=>n+(Number(x.total_amount)||0),0):0,products:isVendor&&shop?products.filter(p=>String(p.shop_id)===String(shop.shop_id)).length:0,messages:memberMessages.length,reviews:reviews.length};
+    const safeUser=Object.assign(publicUser_(target),{createdAt:target.created_at||'',updatedAt:target.updated_at||'',avatarUrl:String(preference.avatar_url||'')});
+    return ok_({data:{user:safeUser,shop:shop?{shopId:String(shop.shop_id),name:String(shop.shop_name||''),status:String(shop.status||''),balance:Number(shop.balance)||0}:null,stats,createdAt:target.created_at||'',updatedAt:target.updated_at||'',twoFactorEnabled:String(target.two_factor_enabled||'false')==='true',lastLoginAt:latest?(latest.last_seen_at||latest.created_at||''):'',lastLoginDevice:latest?String(latest.device_label||'อุปกรณ์ไม่ระบุ'):'',activeSessions:memberSessions.filter(x=>String(x.status)==='active'&&new Date(x.expires_at||0).getTime()>now).length,chatThread,history:history.slice(0,500)}});
+  }catch(err){return fail_(err);}
+}
+function adminUpdateMember(token,userId,form){
+  try{
+    const ss=db_(),admin=auth_(token);requireRole_(admin,['admin']);const id=String(userId||''),target=findBy_(ss,'Users','user_id',id);
+    if(!target||String(target.role)==='admin')throw new Error('ไม่สามารถแก้ไขบัญชีเจ้าของระบบ');
+    const name=clean_(form&&form.name,100),email=clean_(form&&form.email,160).toLowerCase(),phone=normalizePhone_(form&&form.phone);
+    if(!name)throw new Error('กรุณาระบุชื่อผู้ใช้งาน');if(!/^\S+@\S+\.\S+$/.test(email))throw new Error('กรุณากรอกอีเมลให้ถูกต้อง');
+    if(records_(ss,'Users').some(x=>String(x.user_id)!==id&&String(x.email||'').toLowerCase()===email))throw new Error('อีเมลนี้ถูกใช้งานแล้ว');
+    updateById_(ss,'Users','user_id',id,{name,email,phone,updated_at:now_()});
+    const pref=records_(ss,'AccountPreferences').find(x=>String(x.user_id)===id);if(pref)updateById_(ss,'AccountPreferences','preference_id',pref.preference_id,{display_name:name,phone,updated_at:now_()});
+    logActivity_(ss,admin.user_id,admin.role,'ADMIN_UPDATE_MEMBER',{targetUserId:id,fields:['name','email','phone']});return ok_({message:'บันทึกข้อมูลผู้ใช้งานแล้ว'});
+  }catch(err){return fail_(err);}
+}
+function archiveMemberAccount(token,userId){
+  try{
+    const ss=db_(),admin=auth_(token);requireRole_(admin,['admin']);const id=String(userId||''),target=findBy_(ss,'Users','user_id',id);
+    if(!target||String(target.role)==='admin')throw new Error('ไม่สามารถลบบัญชีเจ้าของระบบ');if(String(target.status)==='deleted')throw new Error('บัญชีนี้ถูกลบแล้ว');
+    const salt=randomToken_();updateById_(ss,'Users','user_id',id,{status:'deleted',salt,password_hash:passwordHash_(randomToken_(),salt),updated_at:now_()});
+    records_(ss,'Sessions').filter(x=>String(x.user_id)===id&&String(x.status)==='active').forEach(x=>updateById_(ss,'Sessions','session_id',x.session_id,{status:'revoked',last_seen_at:now_()}));
+    logActivity_(ss,admin.user_id,admin.role,'ARCHIVE_MEMBER_ACCOUNT',{targetUserId:id,role:target.role});return ok_({message:'ลบบัญชีผู้ใช้งานแล้ว'});
+  }catch(err){return fail_(err);}
+}
+function adminSendMemberPasswordReset(token,userId){
+  try{
+    const ss=db_(),admin=auth_(token);requireRole_(admin,['admin']);const target=findBy_(ss,'Users','user_id',String(userId||''));
+    if(!target||String(target.role)==='admin')throw new Error('ไม่สามารถรีเซ็ตรหัสผ่านบัญชีเจ้าของระบบจากเมนูนี้');if(String(target.status)!=='active')throw new Error('ต้องเปิดใช้งานบัญชีก่อนส่งอีเมลรีเซ็ตรหัสผ่าน');if(!target.email)throw new Error('บัญชีนี้ไม่มีอีเมลที่ลงทะเบียนไว้');
+    const result=requestPasswordReset(target.username||target.email);if(!result||!result.ok)throw new Error(result?.message||'ส่งอีเมลรีเซ็ตไม่สำเร็จ');
+    logActivity_(ss,admin.user_id,admin.role,'ADMIN_REQUEST_MEMBER_PASSWORD_RESET',{targetUserId:target.user_id});return ok_({message:'ส่งคำขอรีเซ็ตรหัสผ่านไปยังอีเมลของสมาชิกแล้ว'});
+  }catch(err){return fail_(err);}
+}
+
 
 function chatMessagesVisibleToAccount_(ss,user,shopScope){
   const allowedShopId=user.role==='vendor'&&shopScope?String(shopScope.shop_id):'';
