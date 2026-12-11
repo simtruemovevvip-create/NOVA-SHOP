@@ -1929,31 +1929,9 @@
   }
   function closeModal(){if(activeInputDialogResolve){const done=activeInputDialogResolve;activeInputDialogResolve=null;done(null);}if(activeConfirmDialogResolve){const done=activeConfirmDialogResolve;activeConfirmDialogResolve=null;done(false);}$('#modal-root').innerHTML='';state.modal=null;document.body.classList.remove('drawer-open','center-modal-open')}
   function enhanceDrawerFields(){
+    // Forms intentionally show only the field label and its input control.
     const root=$('#modal-root');if(!root)return;
-    const helpMap=[
-      [/email|อีเมล/i,'ใช้อีเมลที่สามารถติดต่อและรับการแจ้งเตือนได้'],
-      [/phone|โทรศัพท์|เบอร์/i,'ระบุหมายเลขที่ติดต่อได้สะดวก'],
-      [/price|amount|ยอดเงิน|ราคา/i,'กรอกเป็นตัวเลข ไม่ต้องใส่เครื่องหมายสกุลเงิน'],
-      [/stock|quantity|จำนวน|สต็อก/i,'ระบุจำนวนสินค้าตามหน่วยที่ระบบกำหนด'],
-      [/sku|รหัสสินค้า/i,'ใช้รหัสนี้สำหรับค้นหาและติดตามสินค้า'],
-      [/password|รหัสผ่าน/i,'ควรใช้รหัสผ่านที่คาดเดาได้ยาก'],
-      [/address|ที่อยู่/i,'ระบุรายละเอียดสถานที่จัดส่งให้ครบถ้วน'],
-      [/tracking|พัสดุ/i,'กรอกเลขติดตามหลังส่งสินค้าแล้ว'],
-      [/date|วันที่|เวลา/i,'เลือกวันที่และเวลาตามข้อมูลจริง'],
-      [/message|ข้อความ/i,'ข้อความนี้จะแสดงให้คู่สนทนาเห็นในระบบ'],
-      [/name|ชื่อ/i,'ใช้ชื่อที่ต้องการให้แสดงในระบบ']
-    ];
-    root.querySelectorAll('.form-drawer-body input:not([type="hidden"]):not([type="file"]),.form-drawer-body select,.form-drawer-body textarea').forEach(field=>{
-      if(field.dataset.helpAdded==='1')return;
-      const group=field.closest('.form-group')||field.parentElement;
-      if(!group)return;
-      const existing=field.nextElementSibling;
-      if(existing?.classList?.contains('field-help')){field.dataset.helpAdded='1';return;}
-      const key=[field.name||'',field.id||'',group.querySelector('.field-label,label')?.textContent||''].join(' ');
-      const entry=helpMap.find(([re])=>re.test(key));
-      const hint=document.createElement('small');hint.className='field-help';hint.textContent=entry?entry[1]:(field.required?'จำเป็นต้องกรอกข้อมูลนี้':'ข้อมูลนี้ใช้ประกอบการจัดการรายการ');
-      field.insertAdjacentElement('afterend',hint);field.dataset.helpAdded='1';
-    });
+    root.querySelectorAll('.field-help').forEach(node=>node.remove());
   }
   function novaActionIcon(kind){
     const paths={
@@ -1990,7 +1968,8 @@
       const statusIndex=headers.findIndex(h=>/สถานะ|ผลการดำเนินการ/i.test(h));
       const dateIndex=headers.findIndex(h=>/วันที่|วันเวลา|เวลา|สร้างเมื่อ|อัปเดต/i.test(h));
       const actionIndex=headers.findIndex(h=>/จัดการ|การจัดการ|เครื่องมือ/i.test(h));
-      const numericIndexes=headers.map((h,i)=>({h,i})).filter(x=>/(ยอด|เงิน|โบนัส|ฝาก|ถอน|ราคา|จำนวน|คงเหลือ|ต้นทุน|ค่าธรรมเนียม|รวม)/i.test(x.h)&&!/(รหัส|เลขที่|ลำดับ|จัดการ)/i.test(x.h)).map(x=>x.i);
+      const numericIndexes=headers.map((h,i)=>({h,i})).filter(x=>/(ยอด|เงิน|โบนัส|ฝาก|ถอน|ราคา|จำนวน|คงเหลือ|ต้นทุน|ค่าธรรมเนียม|มูลค่า|ค่าจัดส่ง|รวม)/i.test(x.h)&&!/(รหัส|เลขที่|ลำดับ|จัดการ)/i.test(x.h)).map(x=>x.i);
+      const moneyIndexes=headers.map((h,i)=>({h,i})).filter(x=>/(ยอด|เงิน|โบนัส|ฝาก|ถอน|ราคา|คงเหลือ|ต้นทุน|ค่าธรรมเนียม|มูลค่า|ค่าจัดส่ง|รวม)/i.test(x.h)&&!/(รหัส|เลขที่|ลำดับ|จัดการ|จำนวน)/i.test(x.h)).map(x=>x.i);
       const statusValues=[...new Set(dataRows.map(r=>statusIndex>=0?(r.cells[statusIndex]?.innerText||'').trim():'').filter(Boolean))];
       const toolbar=document.createElement('div');toolbar.className='nova-table-toolbar';
       const options=statusValues.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');
@@ -2006,12 +1985,19 @@
       wrapper.insertBefore(toolbar,scroll);
       const pagination=document.createElement('div');pagination.className='nova-table-pagination';pagination.innerHTML='<span class="nova-table-count">แสดง 0–0 จาก 0 รายการ</span><div class="nova-page-buttons"><button type="button" class="nova-page-prev" aria-label="หน้าก่อนหน้า">‹</button><div class="nova-page-numbers"></div><button type="button" class="nova-page-next" aria-label="หน้าถัดไป">›</button></div>';
       wrapper.appendChild(pagination);
-      const topSummary=document.createElement('tr');topSummary.className='nova-summary-row nova-summary-top';
-      const bottomSummary=document.createElement('tr');bottomSummary.className='nova-summary-row nova-summary-bottom';
+      // Summary rows are useful only when a table contains money/price columns.
+      // Count-only and quantity-only tables do not display "ผลรวม N รายการ".
+      const hasMoneyColumns=moneyIndexes.length>0;
+      const topSummary=hasMoneyColumns?document.createElement('tr'):null;
+      const bottomSummary=hasMoneyColumns?document.createElement('tr'):null;
       const summaryCells=()=>headers.map((h,i)=>`<td data-summary-col="${i}"></td>`).join('');
-      topSummary.innerHTML=summaryCells();bottomSummary.innerHTML=summaryCells();
-      tbody.insertBefore(topSummary,tbody.firstChild);tbody.appendChild(bottomSummary);
-      wrapper._novaTable={table,tbody,rows:dataRows,headers,statusIndex,dateIndex,actionIndex,numericIndexes,page:1,pageSize:10,topSummary,bottomSummary};
+      if(topSummary&&bottomSummary){
+        topSummary.className='nova-summary-row nova-summary-top';
+        bottomSummary.className='nova-summary-row nova-summary-bottom';
+        topSummary.innerHTML=summaryCells();bottomSummary.innerHTML=summaryCells();
+        tbody.insertBefore(topSummary,tbody.firstChild);tbody.appendChild(bottomSummary);
+      }
+      wrapper._novaTable={table,tbody,rows:dataRows,headers,statusIndex,dateIndex,actionIndex,numericIndexes,moneyIndexes,page:1,pageSize:10,topSummary,bottomSummary};
       // Right-align amounts/counts and keep action controls at the far right.
       headers.forEach((h,i)=>{
         if(numericIndexes.includes(i)){
@@ -2136,6 +2122,7 @@
     if(cfg.rows.length===0){let empty=cfg.tbody.querySelector('.nova-empty-row');if(!empty){empty=document.createElement('tr');empty.className='nova-empty-row';empty.innerHTML=`<td colspan="${cfg.headers.length}">ไม่พบข้อมูลที่ตรงกับเงื่อนไข</td>`;cfg.tbody.insertBefore(empty,cfg.bottomSummary);}empty.style.display='';}
     else{cfg.tbody.querySelector('.nova-empty-row')?.remove();}
     const summarize=row=>{
+      if(!row)return;
       const n=filtered.length;
       [...row.cells].forEach((cell,i)=>{
         cell.textContent='';cell.className='';
