@@ -3,6 +3,14 @@
   'use strict';
   var role = String(window.NOVA_APP_ROLE || 'auto').trim().toLowerCase();
   var workspaceRole = role === 'shop' || role === 'admin';
+  if(role==='auto'){
+    try{
+      var token=window.sessionStorage.getItem('nova_token')||'';
+      var raw=window.sessionStorage.getItem('nova_workspace_route')||window.localStorage.getItem('nova_workspace_route')||'{}';
+      var route=JSON.parse(raw)||null;
+      if(token&&route&&route.userId&&['admin','vendor'].includes(String(route.role||''))&&['admin','vendor'].includes(String(route.view||'')))workspaceRole=true;
+    }catch(e){}
+  }
   var baseUrl = String(window.NOVA_WEB_APP_URL || window.location.href);
   var assetUrl = new URL(baseUrl);
   assetUrl.searchParams.set('asset', workspaceRole ? 'preauth' : 'runtime');
