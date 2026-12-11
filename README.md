@@ -1,4 +1,9 @@
-# NOVA SHOP v1.8.4 — Unified Loading States
+# NOVA SHOP v1.8.5 — Refresh Resume & Unified Loading UX
+
+## v1.8.5 — Resume current page after refresh
+- Persist the authenticated user's current view, selected Admin/Vendor tab, and active chat context before page refresh or unload.
+- Restore the same view and workspace panel after session validation and data loading, including the previous scroll position where available.
+- Resume data is scoped to the matching user ID and role; logout and expired sessions continue to clear the saved route.
 
 ## v1.8.4 — Unified Loading States
 - Skeleton shimmer covers the customer product catalogue, admin tables/dashboard panels, and initial shop/admin/customer chat loads.
