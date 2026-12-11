@@ -2,7 +2,7 @@
 
 คู่มือนี้อธิบายการเชื่อมต่อระบบภายนอกกับ NOVA SHOP ผ่าน Google Apps Script Web App และการแยกฐานข้อมูลสำหรับเจ้าของระบบ ลูกค้า และร้านค้า
 
-## 1. โครงสร้างฐานข้อมูลแยกตามบทบาท (v1.5.2)
+## 1. โครงสร้างฐานข้อมูลแยกตามบทบาท (v1.5.3)
 
 NOVA SHOP ใช้ฐานข้อมูล 3 ประเภท:
 
@@ -227,10 +227,17 @@ function sendEventToNovaShop() {
 
 ไฟล์ JavaScript ฝั่ง Browser อยู่ใน Apps Script HTML file ชื่อ `client` แยกจาก `index` และ Backend จะส่งเป็น `ContentService.MimeType.JAVASCRIPT` ผ่าน `/exec?asset=client`. ต้องคัดลอกไฟล์ `client` ไปใส่ใน Apps Script ด้วย ห้ามเอา JavaScript ทั้งก้อนไปวางกลับใน `index` เพราะจะทำให้ HTML payload กลับมามีขนาดใหญ่และอาจเกิดปัญหาจากตัวโหลด HtmlService ของ Google อีกครั้ง
 
-## 1.1 ประกาศแพลตฟอร์ม (v1.5.2)
+## 1.1 ประกาศแพลตฟอร์ม (v1.5.3)
 
-ระบบสร้างแท็บ `Announcements` ในฐานข้อมูล ADMIN โดยอัตโนมัติเมื่อเปิดระบบหลังอัปเดต `code.gs` มีคอลัมน์ `announcement_id`, `title`, `message`, `type`, `display_mode`, `image_url`, `target_url`, `audience`, `sort_order`, `start_at`, `end_at`, `status`, `created_at`, `updated_at`
+ระบบสร้างแท็บ `Announcements` ในฐานข้อมูล ADMIN โดยอัตโนมัติเมื่อเปิดระบบหลังอัปเดต `code.gs` มีคอลัมน์ `announcement_id`, `title`, `message`, `type`, `display_mode`, `image_url`, `target_url`, `audience`, `page_target`, `sort_order`, `start_at`, `end_at`, `status`, `created_at`, `updated_at`
 
-เจ้าของระบบจัดการประกาศได้จากเมนู **การตั้งค่า > ตั้งค่าประกาศ** หน้าแรกเป็นตารางรายการประกาศพร้อมปุ่มสร้างใหม่ สวิตช์เปิด/ปิดทันที และปุ่มแก้ไข/ลบ ส่วนการสร้างและแก้ไขเปิดใน Slide-over Drawer รองรับ 4 รูปแบบ (`top_bar`, `popup`, `inline`, `marquee`), อัปโหลดภาพไป Google Drive, URL ปลายทาง, Live Preview, กลุ่มเป้าหมาย (`all`, `customer`, `vendor`) และช่วงเวลาแสดงผล ประกาศที่มี `status=active` และอยู่ในช่วงวันที่กำหนดจะถูกส่งไปยังหน้า Marketplace ผ่าน `getAppData()` โดยคัดกรองตามบทบาทผู้ใช้งาน: `customer` แสดงบนหน้าลูกค้า และ `vendor` แสดงบนหน้าแอดมินร้านค้า
+เจ้าของระบบจัดการประกาศได้จากเมนู **การตั้งค่า > ตั้งค่าประกาศ** หน้าแรกเป็นตารางรายการประกาศพร้อมปุ่มสร้างใหม่ สวิตช์เปิด/ปิดทันที และปุ่มแก้ไข/ลบ ส่วนการสร้างและแก้ไขเปิดใน Slide-over Drawer อัปโหลดภาพไป Google Drive, URL ปลายทาง, Live Preview, กลุ่มเป้าหมาย (`customer` หรือ `vendor`), ตำแหน่งหน้า (`page_target`) และช่วงเวลาแสดงผล โดย CUSTOMER ใช้ได้เฉพาะ `top_bar` และ `popup`; VENDOR ใช้ได้เฉพาะ `inline` และ `marquee` ประกาศที่มี `status=active` และอยู่ในช่วงวันที่กำหนดจะถูกส่งไปยังหน้า Marketplace ผ่าน `getAppData()` โดยคัดกรองตามบทบาทผู้ใช้งาน: `customer` แสดงบนหน้าลูกค้า และ `vendor` แสดงบนหน้าแอดมินร้านค้า
 
-ค่ารูปแบบเดิมที่ไม่มี `display_mode` จะถูกแสดงเป็น `inline`; ค่า `audience` ที่ว่างจะถือเป็น `all` เพื่อรักษาการแสดงผลของข้อมูลประกาศเดิม การอัปเดต Schema จะเพิ่มคอลัมน์ใหม่โดยไม่ลบแถวเก่า
+ค่ารูปแบบเดิมที่ไม่มี `display_mode` จะถูกตีความเป็น `inline`; ค่า `audience` ที่ว่างจะถือเป็น `all` สำหรับการอ่านข้อมูลเก่าเท่านั้น และฝั่งแสดงผลยังกรองตามรูปแบบที่อนุญาตของแต่ละบทบาท การอัปเดต Schema จะเพิ่มคอลัมน์ใหม่โดยไม่ลบแถวเก่า
+
+รูปแบบ `page_target` ที่รองรับ:
+
+- CUSTOMER: `all`, `home`, `account`, `orders`.
+- VENDOR: `all`, `overview`, `products`, `orders`, `chats`, `payouts`, `shop`, `account`.
+
+ระบบเพิ่มคอลัมน์ `page_target` เข้าใน `Announcements` โดยไม่ลบแถวประกาศเดิม เมื่อเปิดระบบด้วย Backend v1.5.3.
