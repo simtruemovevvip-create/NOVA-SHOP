@@ -1199,9 +1199,9 @@
   const adminTitle=id=>adminTabs.find(x=>x.id===id)?.label||'แดชบอร์ด';
   // Full-page skeleton used only while the first Admin / Shop dashboard payload is loading.
   function workspaceDashboardSkeletonMarkup(role){
-    const menuRows=Array.from({length:6},(_,i)=>'<div class="nova-skeleton-menu-row"><span class="nova-skeleton-block nova-skeleton-menu-icon"></span><span class="nova-skeleton-block nova-skeleton-menu-label"></span></div>').join('');
+    const menuRows=Array.from({length:8},(_,i)=>'<div class="nova-skeleton-menu-row"><span class="nova-skeleton-block nova-skeleton-menu-icon"></span><span class="nova-skeleton-block nova-skeleton-menu-label"></span></div>').join('');
     const cards=Array.from({length:8},()=>'<article class="nova-skeleton-stat-card"><div class="nova-skeleton-stat-top"><span class="nova-skeleton-block nova-skeleton-stat-icon"></span><span class="nova-skeleton-block nova-skeleton-stat-label"></span></div><span class="nova-skeleton-block nova-skeleton-stat-value"></span><span class="nova-skeleton-block nova-skeleton-stat-note"></span></article>').join('');
-    const tableRows=Array.from({length:6},()=>'<div class="nova-skeleton-table-row"><span class="nova-skeleton-block"></span><span class="nova-skeleton-block"></span><span class="nova-skeleton-block"></span><span class="nova-skeleton-block"></span></div>').join('');
+    const tableRows=Array.from({length:5},()=>'<div class="nova-skeleton-table-row"><span class="nova-skeleton-block"></span><span class="nova-skeleton-block"></span><span class="nova-skeleton-block"></span><span class="nova-skeleton-block"></span></div>').join('');
     return '<div class="workspace-page nova-dashboard-skeleton" data-skeleton-role="'+esc(role||'')+'" role="status" aria-live="polite" aria-busy="true" aria-label="กำลังเตรียมแดชบอร์ด '+esc(role==='admin'?'เจ้าของระบบ':'ร้านค้า')+'">'+
       '<div class="workspace-layout nova-skeleton-layout">'+
         '<aside class="workspace-side nova-skeleton-sidebar" aria-hidden="true">'+
@@ -1212,11 +1212,10 @@
         '</aside>'+
         '<div class="workspace-main-area nova-skeleton-main">'+
           '<header class="workspace-header-wrap nova-skeleton-header" aria-hidden="true"><div class="workspace-topbar nova-skeleton-topbar">'+
-            '<div class="nova-skeleton-header-left"><span class="nova-skeleton-block nova-skeleton-header-menu"></span><span class="nova-skeleton-block nova-skeleton-search"></span></div>'+
-            '<div class="nova-skeleton-header-right"><span class="nova-skeleton-block nova-skeleton-header-circle"></span><span class="nova-skeleton-block nova-skeleton-header-circle"></span><span class="nova-skeleton-block nova-skeleton-header-avatar"></span></div>'+
+            '<div class="nova-skeleton-header-left"><span class="nova-skeleton-block nova-skeleton-search"></span></div>'+
+            '<div class="nova-skeleton-header-right"><span class="nova-skeleton-block nova-skeleton-header-circle"></span><span class="nova-skeleton-block nova-skeleton-header-circle"></span><span class="nova-skeleton-block nova-skeleton-header-circle"></span><span class="nova-skeleton-block nova-skeleton-header-circle"></span><span class="nova-skeleton-block nova-skeleton-header-pill"></span></div>'+
           '</div></header>'+
           '<main class="dashboard-content workspace-content nova-skeleton-content" aria-hidden="true">'+
-            '<div class="nova-skeleton-page-heading"><span class="nova-skeleton-block nova-skeleton-heading-title"></span></div>'+
             '<section class="nova-skeleton-kpi-grid">'+cards+'</section>'+
             '<section class="nova-skeleton-table-card"><div class="nova-skeleton-table-heading"><span class="nova-skeleton-block nova-skeleton-table-title"></span>'+
               '<div class="nova-skeleton-table-toolbar"><span class="nova-skeleton-block"></span><span class="nova-skeleton-block"></span><span class="nova-skeleton-block"></span></div></div>'+
