@@ -1,4 +1,4 @@
-# NOVA SHOP v1.5.6
+# NOVA SHOP v1.5.7
 
 Google Apps Script multi-vendor marketplace.
 
@@ -11,7 +11,8 @@ Google Apps Script multi-vendor marketplace.
 - Shopee-inspired light storefront with navy shop identity panel and six store statistics.
 - Horizontal category tabs with an overflow menu.
 - Full public shop storefront with six shop metrics, follow/chat actions, and six-column product cards.
-- Member detail cards with tinted headers, aligned key-value rows, quick actions, and order-first history filters.
+- Member detail cards have no internal separator rules, aligned key-value rows and quick actions; user, customer, seller and product names open their relevant detail views.
+- Admin password reset sets `aa123456`, revokes existing sessions and forces the member to choose a new password at next login. Passwords remain salted hashes and are never stored or displayed as plaintext.
 - Shop follows are stored in the `ShopFollows` Google Sheets tab; schema updates are created automatically by the backend version migration.
 - Product cards support optional HTTPS video URLs; the product editor stores them in the `Products.video_url` column.
 - Six-column desktop product cards, responsive tablet/mobile layout.
