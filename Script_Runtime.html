@@ -1802,6 +1802,39 @@
     openChatQuickReplyCenterDialog('ยืนยันการส่งบรอดแคสต์','ตรวจสอบจำนวนผู้รับและตัวอย่างก่อนส่งจริง',body,footer);
     const dialog=$('#modal-root .chat-quick-center-dialog');if(dialog)dialog.classList.add('chat-broadcast-confirm-dialog');
   }
+  function openChatBroadcastProgressModal(total){
+    const root=$('#modal-root');if(!root)return false;
+    const count=Math.max(1,Number(total)||1);
+    root.innerHTML='<div class="nova-center-dialog-backdrop chat-broadcast-progress-backdrop"><section class="nova-center-dialog chat-broadcast-progress-dialog" role="dialog" aria-modal="true" aria-labelledby="chat-broadcast-progress-title" aria-describedby="chat-broadcast-progress-status"><header class="nova-center-dialog-head"><div><h2 id="chat-broadcast-progress-title">กำลังส่งบรอดแคสต์</h2><p id="chat-broadcast-progress-status">กำลังเตรียมรายการผู้รับ...</p></div></header><div class="nova-center-dialog-body chat-broadcast-progress-body"><div class="chat-broadcast-progress-count" id="chat-broadcast-progress-count">ดำเนินการแล้ว 0 / '+count+' คน (0%)</div><div class="chat-broadcast-progress-track" role="progressbar" aria-label="ความคืบหน้าการส่งบรอดแคสต์" aria-valuemin="0" aria-valuemax="'+count+'" aria-valuenow="0" aria-valuetext="0 เปอร์เซ็นต์"><div class="chat-broadcast-progress-bar" id="chat-broadcast-progress-bar" style="width:0%"></div></div><div class="chat-broadcast-progress-stats"><span><b id="chat-broadcast-progress-sent">0</b> สำเร็จ</span><i aria-hidden="true">•</i><span><b id="chat-broadcast-progress-failed">0</b> ไม่สำเร็จ</span></div></div></section></div>';
+    state.modal='chat-broadcast-progress';
+    document.body.classList.add('center-modal-open');
+    updateChatBroadcastProgressModal({total:count,processed:0,sent:0,failed:0,status:'กำลังเตรียมรายการผู้รับ...'});
+    return true;
+  }
+  function updateChatBroadcastProgressModal(progress){
+    const root=$('#modal-root');if(!root)return;
+    const total=Math.max(1,Number(progress?.total)||1);
+    const processed=Math.max(0,Math.min(total,Number(progress?.processed)||0));
+    const sent=Math.max(0,Number(progress?.sent)||0);
+    const failed=Math.max(0,Number(progress?.failed)||0);
+    const percent=Math.max(0,Math.min(100,Math.round(processed/total*100)));
+    const count=root.querySelector('#chat-broadcast-progress-count');
+    const success=root.querySelector('#chat-broadcast-progress-sent');
+    const failure=root.querySelector('#chat-broadcast-progress-failed');
+    const bar=root.querySelector('#chat-broadcast-progress-bar');
+    const track=root.querySelector('.chat-broadcast-progress-track');
+    const status=root.querySelector('#chat-broadcast-progress-status');
+    if(count)count.textContent='ดำเนินการแล้ว '+fmt(processed)+' / '+fmt(total)+' คน ('+percent+'%)';
+    if(success)success.textContent=fmt(sent);
+    if(failure)failure.textContent=fmt(failed);
+    if(bar)bar.style.width=percent+'%';
+    if(track){
+      track.setAttribute('aria-valuemax',String(total));
+      track.setAttribute('aria-valuenow',String(processed));
+      track.setAttribute('aria-valuetext',percent+' เปอร์เซ็นต์');
+    }
+    if(status)status.textContent=String(progress?.status||'กำลังส่งข้อความ...');
+  }
   async function executeChatBroadcast(){
     const d=state.chatBroadcastState;if(!d||d.sending)return;
     const threadIds=[...(d.selected||new Set())].map(String);
@@ -1810,13 +1843,17 @@
     if(threadIds.length>200)throw new Error('บรอดแคสต์ได้ครั้งละไม่เกิน 200 คน');
     d.sending=true;closeModal();
     let attachmentUrl='',sent=0,failed=0,processed=0;const errors=[];
+    openChatBroadcastProgressModal(threadIds.length);
     try{
       if(d.attachment){
+        updateChatBroadcastProgressModal({total:threadIds.length,processed,sent,failed,status:'กำลังอัปโหลดรูปภาพสำหรับบรอดแคสต์...'});
         const uploaded=await run('uploadChatAttachment',state.token,d.attachment.dataUrl,d.attachment.name||'broadcast-image');
         attachmentUrl=String(uploaded.url||'');
         if(!attachmentUrl)throw new Error('อัปโหลดรูปภาพบรอดแคสต์ไม่สำเร็จ');
       }
-      for(const threadId of threadIds){
+      for(let index=0;index<threadIds.length;index++){
+        const threadId=threadIds[index];
+        updateChatBroadcastProgressModal({total:threadIds.length,processed,sent,failed,status:'กำลังส่งข้อความถึงผู้รับคนที่ '+(index+1)+' จาก '+threadIds.length+' คน...'});
         try{
           const result=await run('sendChatBroadcast',state.token,{threadIds:[threadId],message,attachmentUrl,scope:activeChatScope()});
           const count=Math.max(0,Math.min(1,Number(result.sentCount)||0));
@@ -1826,15 +1863,29 @@
           if(errors.length<5)errors.push(String(singleError.message||singleError).slice(0,180));
         }
         processed++;
+        // Paint the completed recipient result before starting the next server request.
+        updateChatBroadcastProgressModal({
+          total:threadIds.length,processed,sent,failed,
+          status:'ดำเนินการผู้รับคนที่ '+processed+' จาก '+threadIds.length+' คนแล้ว'
+        });
       }
     }catch(error){
       const remaining=Math.max(0,threadIds.length-processed);
       failed+=remaining;processed+=remaining;
       errors.push(String(error.message||error).slice(0,180));
+      updateChatBroadcastProgressModal({
+        total:threadIds.length,processed,sent,failed,
+        status:'หยุดดำเนินการ: '+String(error.message||error).slice(0,160)
+      });
     }
     d.sending=false;d.lastResult={sent,failed,total:threadIds.length};
+    updateChatBroadcastProgressModal({
+      total:threadIds.length,processed:threadIds.length,sent,failed,
+      status:'ดำเนินการครบแล้ว · ส่งสำเร็จ '+fmt(sent)+' คน · ไม่สำเร็จ '+fmt(failed)+' คน'
+    });
     state.chatBroadcastState=null;state.chatRailTab='chat';clearChatSelection();
     await fetchChatWorkspace({paint:true}).catch(()=>{});
+    closeModal();
     const summary='บรอดแคสต์เสร็จแล้ว · ส่งสำเร็จ '+fmt(sent)+' คน · ไม่สำเร็จ '+fmt(failed)+' คน';
     toast(summary+(errors.length?' · '+errors[0]:''),failed?'info':'success');
   }
@@ -2840,7 +2891,7 @@
       requestAnimationFrame(()=>root.querySelector('[data-action="nova-confirm-accept"]')?.focus());
     });
   }
-  function closeModal(){if(state.passwordChangeRequired)return;if(activeInputDialogResolve){const done=activeInputDialogResolve;activeInputDialogResolve=null;done(null);}if(activeConfirmDialogResolve){const done=activeConfirmDialogResolve;activeConfirmDialogResolve=null;done(false);}$('#modal-root').innerHTML='';state.modal=null;document.body.classList.remove('drawer-open','center-modal-open')}
+  function closeModal(){if(state.passwordChangeRequired||(state.modal==='chat-broadcast-progress'&&state.chatBroadcastState?.sending))return;if(activeInputDialogResolve){const done=activeInputDialogResolve;activeInputDialogResolve=null;done(null);}if(activeConfirmDialogResolve){const done=activeConfirmDialogResolve;activeConfirmDialogResolve=null;done(false);}$('#modal-root').innerHTML='';state.modal=null;document.body.classList.remove('drawer-open','center-modal-open')}
   function enhanceDrawerFields(){
     // Forms intentionally show only the field label and its input control.
     const root=$('#modal-root');if(!root)return;
