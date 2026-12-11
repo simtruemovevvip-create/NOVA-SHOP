@@ -2767,6 +2767,50 @@ body[data-theme="dark"] .chat-composer-area .btn.primary{background:#2563eb!impo
       border-bottom-color:#30363d;
     }
 
+  
+    /* Fixed equal-height database role cards: ADMIN defines the reference height */
+    .nova-tenant-storage-grid{
+      align-items:stretch;
+    }
+    .nova-tenant-storage-grid>.nova-tenant-role-card{
+      box-sizing:border-box;
+      height:var(--nova-role-card-height,auto)!important;
+      min-height:0;
+      max-height:var(--nova-role-card-height,none);
+      overflow:hidden;
+    }
+    .nova-customer-tenant-card .nova-customer-storage-content{
+      flex:1 1 auto;
+      min-height:0;
+      overflow-x:hidden;
+      overflow-y:auto;
+      overscroll-behavior:contain;
+      padding-right:3px;
+    }
+    .nova-vendor-tenant-card .nova-tenant-vendor-list{
+      flex:1 1 0;
+      min-height:0;
+      height:auto!important;
+      max-height:none!important;
+      overflow-x:hidden!important;
+      overflow-y:auto!important;
+      overscroll-behavior:contain;
+      padding:0 4px 0 0;
+    }
+    .nova-vendor-tenant-card .nova-tenant-store-card{
+      min-width:0;
+      overflow:visible;
+    }
+    @media(max-width:700px){
+      .nova-tenant-storage-grid>.nova-tenant-role-card{
+        height:var(--nova-role-card-height,auto)!important;
+      }
+      .nova-customer-tenant-card .nova-customer-storage-content,
+      .nova-vendor-tenant-card .nova-tenant-vendor-list{
+        min-height:0;
+      }
+    }
+
   </style>
 </head>
 <body>
