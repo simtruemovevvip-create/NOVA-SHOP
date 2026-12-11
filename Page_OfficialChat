@@ -6,6 +6,6 @@
   </section>
 </template>
 
-<template id="nova-page-official-chat-shell">
-  <div class="nova-page-shell" data-page-shell="official-chat"><div data-page-content></div></div>
+<template id="nova-page-official-chats-shell">
+  <div class="nova-page-shell" data-page-shell="official-chats"><div data-page-content></div></div>
 </template>
