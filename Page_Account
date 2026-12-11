@@ -1,0 +1,7 @@
+<template id="nova-page-account-loading">
+  <section class="nova-page-loading nova-page-loading-cards" data-page-loading="account" role="status" aria-busy="true">
+    <div class="nova-page-loading-title" aria-hidden="true"></div>
+    <div class="nova-page-loading-grid"><i></i><i></i><i></i></div><div class="nova-page-loading-table"><i></i><i></i><i></i><i></i></div>
+    <p>กำลังโหลดบัญชีของฉันจาก Google Sheets…</p>
+  </section>
+</template>
