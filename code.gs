@@ -20,8 +20,8 @@ const FOLDER_ID = '';
 
 const APP_CONFIG = {
   NAME: 'NOVA SHOP',
-  APP_VERSION: '1.5.2',
-  VERSION: '1.5.2', // Announcement formats, audiences and dedicated vendor/customer surfaces.
+  APP_VERSION: '1.5.3',
+  VERSION: '1.5.3', // Role-specific announcement display modes and page targets.
   SESSION_HOURS: 24,
   MAX_IMAGE_BYTES: 3 * 1024 * 1024,
   DEFAULT_COMMISSION: 5,
@@ -54,7 +54,7 @@ const TABLES = {
   Promotions: ['promotion_id','name','description','discount_type','discount_value','start_at','end_at','status','created_at','updated_at'],
   FlashDeals: ['deal_id','product_id','discount_type','discount_value','start_at','end_at','quota','sold','status','created_at','updated_at'],
   Banners: ['banner_id','title','subtitle','image_url','target_url','position','sort_order','start_at','end_at','status','created_at','updated_at'],
-  Announcements: ['announcement_id','title','message','type','display_mode','image_url','target_url','audience','sort_order','start_at','end_at','status','created_at','updated_at'],
+  Announcements: ['announcement_id','title','message','type','display_mode','image_url','target_url','audience','page_target','sort_order','start_at','end_at','status','created_at','updated_at'],
   Subscribers: ['subscriber_id','email','status','source','created_at','updated_at'],
   Backups: ['backup_id','file_id','file_name','size_bytes','created_at','created_by','status'],
   AccountPreferences: ['preference_id','user_id','role','display_name','phone','avatar_url','position_label','chat_available','sound_notifications','primary_address','bank_name','bank_account_name','bank_account_number','updated_at'],
@@ -312,8 +312,9 @@ function getAppData(token) {
     }
     const now=Date.now();
     const banners=records_(ss,'Banners').filter(b=>b.status==='active'&&(!b.start_at||new Date(b.start_at).getTime()<=now)&&(!b.end_at||new Date(b.end_at).getTime()>=now)).sort((a,b)=>Number(a.sort_order)-Number(b.sort_order)).map(b=>({title:b.title,subtitle:b.subtitle,imageUrl:b.image_url,targetUrl:b.target_url}));
-    const viewerAudience=user&&user.role==='vendor'?'vendor':user&&user.role==='admin'?'all':'customer';
-    const announcements=records_(ss,'Announcements').filter(a=>a.status==='active'&&(!a.start_at||new Date(a.start_at).getTime()<=now)&&(!a.end_at||new Date(a.end_at).getTime()>=now)&&(String(a.audience||'all')==='all'||String(a.audience||'all')===viewerAudience)).sort((a,b)=>Number(a.sort_order)-Number(b.sort_order)).map(a=>({id:a.announcement_id,title:a.title,message:a.message,type:a.type||'info',displayMode:a.display_mode||'inline',imageUrl:a.image_url||'',targetUrl:a.target_url||'',audience:a.audience||'all',startAt:a.start_at||'',endAt:a.end_at||''}));
+    const viewerAudience=user&&user.role==='vendor'?'vendor':'customer';
+    const allowedAnnouncementModes=viewerAudience==='vendor'?['inline','marquee']:['top_bar','popup'];
+    const announcements=records_(ss,'Announcements').filter(a=>a.status==='active'&&(!a.start_at||new Date(a.start_at).getTime()<=now)&&(!a.end_at||new Date(a.end_at).getTime()>=now)&&(String(a.audience||'all')==='all'||String(a.audience||'all')===viewerAudience)&&allowedAnnouncementModes.includes(String(a.display_mode||'inline'))).sort((a,b)=>Number(a.sort_order)-Number(b.sort_order)).map(a=>({id:a.announcement_id,title:a.title,message:a.message,type:a.type||'info',displayMode:a.display_mode||'inline',imageUrl:a.image_url||'',targetUrl:a.target_url||'',audience:a.audience||'all',pageTarget:a.page_target||'all',startAt:a.start_at||'',endAt:a.end_at||''}));
     const promotions=records_(ss,'Promotions').filter(x=>x.status==='active'&&(!x.start_at||new Date(x.start_at).getTime()<=now)&&(!x.end_at||new Date(x.end_at).getTime()>=now)).map(x=>({name:x.name,description:x.description,discountType:x.discount_type,discountValue:Number(x.discount_value)||0}));
     return ok_({settings, categories: categories.map(c => ({id:c.category_id,name:c.name})), products, shops:shops.map(publicShop_), banners, announcements, promotions, user, maintenanceMode:String(settings.maintenance_mode||'false')==='true', webAppUrl: configuredWebAppUrl_()});
   } catch (err) { return fail_(err); }
@@ -1296,20 +1297,25 @@ function saveAnnouncement(token, form) {
   try {
     const ss=db_(),user=auth_(token);requireRole_(user,['admin']);
     const title=clean_(form.title,120),message=cleanAnnouncementMessage_(form.message),type=String(form.type||'info'),status=String(form.status||'draft');
-    const displayMode=String(form.displayMode||'inline'),audience=String(form.audience||'all');
+    const audience=String(form.audience||'customer');
+    const displayMode=String(form.displayMode||(audience==='vendor'?'inline':'top_bar'));
+    const pageTarget=String(form.pageTarget||'all');
     const imageUrl=clean_(form.imageUrl,1500),targetUrl=clean_(form.targetUrl,1500);
     const start=form.startAt?new Date(form.startAt):null,end=form.endAt?new Date(form.endAt):null;
     if(!title)throw new Error('กรุณาระบุหัวข้อประกาศ');
     if(!message)throw new Error('กรุณาระบุข้อความประกาศ');
     if(!['info','success','warning','urgent'].includes(type))throw new Error('ประเภทประกาศไม่ถูกต้อง');
-    if(!['top_bar','popup','inline','marquee'].includes(displayMode))throw new Error('รูปแบบการแสดงประกาศไม่ถูกต้อง');
-    if(!['all','customer','vendor'].includes(audience))throw new Error('กลุ่มเป้าหมายไม่ถูกต้อง');
+    if(!['customer','vendor'].includes(audience))throw new Error('กลุ่มเป้าหมายไม่ถูกต้อง');
+    const allowedModes=audience==='vendor'?['inline','marquee']:['top_bar','popup'];
+    const allowedPages=audience==='vendor'?['all','overview','products','orders','chats','payouts','shop','account']:['all','home','account','orders'];
+    if(!allowedModes.includes(displayMode))throw new Error('รูปแบบประกาศไม่สามารถใช้กับกลุ่มเป้าหมายนี้ได้');
+    if(!allowedPages.includes(pageTarget))throw new Error('ตำแหน่งหน้าที่แสดงไม่ถูกต้องสำหรับกลุ่มเป้าหมายนี้');
     if(imageUrl&&!/^https:\/\//i.test(imageUrl))throw new Error('URL รูปภาพต้องเป็น HTTPS และมาจาก Google Drive');
     if(targetUrl&&!/^https?:\/\//i.test(targetUrl))throw new Error('ลิงก์ปลายทางต้องขึ้นต้นด้วย http:// หรือ https://');
     if(!['active','inactive','draft'].includes(status))throw new Error('สถานะประกาศไม่ถูกต้อง');
     if((start&&!isFinite(start.getTime()))||(end&&!isFinite(end.getTime()))||(start&&end&&start>=end))throw new Error('ช่วงเวลาแสดงประกาศไม่ถูกต้อง');
     const now=now_(),id=String(form.announcementId||'');
-    const item={title,message,type,display_mode:displayMode,image_url:imageUrl,target_url:targetUrl,audience,sort_order:Math.max(0,Number(form.sortOrder)||0),start_at:start?start.toISOString():'',end_at:end?end.toISOString():'',status,updated_at:now};
+    const item={title,message,type,display_mode:displayMode,image_url:imageUrl,target_url:targetUrl,audience,page_target:pageTarget,sort_order:Math.max(0,Number(form.sortOrder)||0),start_at:start?start.toISOString():'',end_at:end?end.toISOString():'',status,updated_at:now};
     if(id){if(!findBy_(ss,'Announcements','announcement_id',id))throw new Error('ไม่พบประกาศที่ต้องการแก้ไข');updateById_(ss,'Announcements','announcement_id',id,item);}
     else append_(ss,'Announcements',Object.assign({announcement_id:id_('ANN'),created_at:now},item));
     logActivity_(ss,user.user_id,user.role,id?'UPDATE_ANNOUNCEMENT':'CREATE_ANNOUNCEMENT',{title,type,status});
