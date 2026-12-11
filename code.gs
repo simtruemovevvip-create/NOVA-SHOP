@@ -548,6 +548,18 @@ function authorizePasswordResetMail() {
 function getWorkspaceBootstrap(token){
   try{
     const ss=db_(),user=auth_(token);
+    const ownedShop=records_(ss,'Shops').find(shop=>String(shop.owner_user_id)===String(user.user_id)&&!chatBool_(shop.is_official))||null;
+    if(user.role==='vendor'&&(!ownedShop||['pending','rejected'].includes(String(ownedShop.status)))){
+      updateById_(ss,'Users','user_id',user.user_id,{role:'customer',updated_at:now_()});
+      user.role='customer';
+      logActivity_(ss,user.user_id,'customer','SHOP_ROLE_AUTO_REVERTED',{shopId:ownedShop?ownedShop.shop_id:''});
+    }
+    if(user.role==='customer'&&ownedShop&&String(ownedShop.status)==='approved'){
+      updateById_(ss,'Users','user_id',user.user_id,{role:'vendor',updated_at:now_()});
+      user.role='vendor';
+      ensureVendorSupportThread_(ss,user,ownedShop);
+      logActivity_(ss,user.user_id,'vendor','SHOP_ROLE_AUTO_PROMOTED',{shopId:ownedShop.shop_id});
+    }
     if(!['admin','vendor'].includes(String(user.role)))throw new Error('บัญชีนี้ไม่ได้ใช้ Workspace');
     const settings=settingsObject_(ss),now=Date.now();
     const categories=records_(ss,'Categories').filter(x=>x.status==='active').sort((a,b)=>Number(a.sort_order)-Number(b.sort_order)).map(c=>({id:c.category_id,name:c.name}));
