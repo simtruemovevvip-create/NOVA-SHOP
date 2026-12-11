@@ -2189,7 +2189,8 @@ function chatThreadMessages_(ss,user,threadId,scope){
   }
   return rows;
 }
-function getChatWorkspaceData(token,scope,selectedThreadId){
+function getChatWorkspaceData(token,scope,selectedThreadId,historyBefore,historyLimit){
+  resetRequestRecordCache_();
   try{
     const ss=db_(),u=auth_(token);requireRole_(u,['admin','vendor']);
     ensureChatCRMFields_(ss);
@@ -2199,23 +2200,57 @@ function getChatWorkspaceData(token,scope,selectedThreadId){
       const ownShop=findBy_(ss,'Shops','owner_user_id',u.user_id);
       if(ownShop)ensureVendorSupportThread_(ss,u,ownShop);
     }
+
     const context=chatScopeForUser_(ss,u,mode);
-    const allMessages=records_(ss,'ChatMessages').filter(m=>!context.allowedShopIds||context.allowedShopIds.has(String(m.shop_id))).sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||'')));
+    const messageRows=records_(ss,'ChatMessages').filter(m=>!context.allowedShopIds||context.allowedShopIds.has(String(m.shop_id)));
     const users=records_(ss,'Users'),shops=records_(ss,'Shops');
-    const groups={};allMessages.forEach(m=>{const key=String(m.thread_id||('CHAT-'+m.customer_id+'-'+m.shop_id));(groups[key]||(groups[key]=[])).push(m);});
-    const userById={};users.forEach(x=>{userById[String(x.user_id)]=x;});
-    const shopById={};shops.forEach(x=>{shopById[String(x.shop_id)]=x;});
-    const products=records_(ss,'Products'),productById={};products.forEach(x=>{productById[String(x.product_id)]=x;});
-    // AccountPreferences is the canonical place where profile-page avatar URLs are saved.
-    // Merge it into chat contacts so customers and vendors do not lose their profile photos.
+    const userById=Object.create(null),shopById=Object.create(null);
+    users.forEach(person=>{userById[String(person.user_id)]=person;});
+    shops.forEach(shop=>{shopById[String(shop.shop_id)]=shop;});
+
+    // Group messages once. Sorting only within each conversation avoids sorting the whole
+    // ChatMessages sheet on every 5–8 second refresh.
+    const groups=Object.create(null);
+    messageRows.forEach(message=>{
+      const key=String(message.thread_id||('CHAT-'+message.customer_id+'-'+message.shop_id));
+      (groups[key]||(groups[key]=[])).push(message);
+    });
+    Object.keys(groups).forEach(key=>{
+      groups[key].sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||'')));
+    });
+
+    const products=records_(ss,'Products'),productById=Object.create(null);
+    products.forEach(product=>{productById[String(product.product_id)]=product;});
     const accountPreferences=records_(ss,'AccountPreferences');
-    const preferenceByUserId={};accountPreferences.forEach(x=>{preferenceByUserId[String(x.user_id)]=x;});
-    const notes=records_(ss,'ChatNotes');
-    const crmRows=records_(ss,'ChatCRM').filter(x=>String(x.owner_user_id)===String(u.user_id)&&String(x.owner_role)===String(u.role));
-    const quickReplies=records_(ss,'ChatQuickReplies').filter(q=>String(q.owner_user_id)===String(u.user_id)&&String(q.owner_role)===String(u.role)&&String(q.shop_id||'')===(u.role==='vendor'?context.shopId:'')).sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0)||String(a.created_at).localeCompare(String(b.created_at))).map(q=>({quickReplyId:q.quick_reply_id,title:q.title||q.keyword||'',keyword:chatQuickReplyKeyword_(q.keyword||q.title||''),category:String(q.category||'ทั่วไป'),message:q.message,sortOrder:Number(q.sort_order)||0,updatedAt:q.updated_at||''}));
-    const validGroups={};
+    const preferenceByUserId=Object.create(null);
+    accountPreferences.forEach(pref=>{preferenceByUserId[String(pref.user_id)]=pref;});
+
+    // Index CRM and notes once instead of scanning their complete sheets for every thread.
+    const crmRows=records_(ss,'ChatCRM').filter(row=>
+      String(row.owner_user_id)===String(u.user_id)&&String(row.owner_role)===String(u.role));
+    const crmByThreadShop=Object.create(null);
+    crmRows.forEach(row=>{
+      crmByThreadShop[String(row.thread_id)+'|'+String(row.shop_id)]=row;
+    });
+    const notesByThreadShop=Object.create(null);
+    records_(ss,'ChatNotes').forEach(note=>{
+      if(String(note.updated_by)!==String(u.user_id))return;
+      const key=String(note.thread_id)+'|'+String(note.shop_id);
+      (notesByThreadShop[key]||(notesByThreadShop[key]=[])).push(note);
+    });
+    Object.keys(notesByThreadShop).forEach(key=>{
+      notesByThreadShop[key].sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||'')));
+    });
+
+    const quickReplies=records_(ss,'ChatQuickReplies')
+      .filter(q=>String(q.owner_user_id)===String(u.user_id)&&String(q.owner_role)===String(u.role)&&String(q.shop_id||'')===(u.role==='vendor'?context.shopId:''))
+      .sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0)||String(a.created_at).localeCompare(String(b.created_at)))
+      .map(q=>({quickReplyId:q.quick_reply_id,title:q.title||q.keyword||'',keyword:chatQuickReplyKeyword_(q.keyword||q.title||''),category:String(q.category||'ทั่วไป'),message:q.message,sortOrder:Number(q.sort_order)||0,updatedAt:q.updated_at||''}));
+
+    const validGroups=Object.create(null),threads=[];
     Object.keys(groups).forEach(threadId=>{
-      const rows=groups[threadId],first=rows[0],type=chatConversationType_(first),shopId=String(first.shop_id);
+      const rows=groups[threadId],first=rows[0],last=rows[rows.length-1];
+      const type=chatConversationType_(first),shopId=String(first.shop_id);
       const shop=shopById[shopId],peer=userById[String(first.customer_id)];
       if(!shop||!peer)return;
       const consistent=chatRowsConsistent_(rows);
@@ -2228,60 +2263,138 @@ function getChatWorkspaceData(token,scope,selectedThreadId){
         if(!isCustomer||!isOfficial||!context.allowedShopIds||!context.allowedShopIds.has(shopId))return;
       }
       if(context.role==='admin'&&mode==='all'&&!isVendorSupport)return;
+
       validGroups[threadId]=rows;
-    });
-    const threads=Object.keys(validGroups).map(threadId=>{
-      const rows=validGroups[threadId],first=rows[0],last=rows[rows.length-1],type=chatConversationType_(first),shop=shops.find(x=>String(x.shop_id)===String(first.shop_id))||{};
-      const peer=users.find(x=>String(x.user_id)===String(first.customer_id))||{};
       const participantRole=type==='vendor_admin'?'vendor':'customer';
       const peerPreferences=preferenceByUserId[String(peer.user_id)]||{};
-      // For vendor support threads prefer the shop logo; for customer chats prefer
-      // the customer's own profile image. Fall back through AccountPreferences and
-      // legacy user image columns so old accounts remain compatible.
       const avatarUrl=participantRole==='vendor'
-        ? chatFirstProfileImage_(shop.logo_url,peerPreferences.avatar_url,peer.avatar_url,peer.avatarUrl,peer.profile_image,peer.profile_image_url,peer.photo_url,peer.photoUrl,peer.image_url,peer.imageUrl,peer.picture_url,peer.picture)
-        : chatFirstProfileImage_(peerPreferences.avatar_url,peer.avatar_url,peer.avatarUrl,peer.profile_image,peer.profile_image_url,peer.photo_url,peer.photoUrl,peer.image_url,peer.imageUrl,peer.picture_url,peer.picture);
-      const unread=rows.filter(m=>{
-        if(u.role==='admin')return (type==='vendor_admin'?m.sender_role==='vendor':m.sender_role==='customer')&&!chatBool_(m.read_by_admin);
-        if(type==='vendor_admin')return m.sender_role==='admin'&&!chatBool_(m.read_by_vendor);
-        return m.sender_role==='customer'&&!chatBool_(m.read_by_vendor);
-      }).length;
-      const ownNotes=notes.filter(n=>String(n.thread_id)===threadId&&String(n.shop_id)===String(first.shop_id)&&String(n.updated_by)===String(u.user_id)).sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||''))).map(n=>({noteId:n.note_id,note:String(n.note||''),updatedAt:n.updated_at||''}));
+        ?chatFirstProfileImage_(shop.logo_url,peerPreferences.avatar_url,peer.avatar_url,peer.avatarUrl,peer.profile_image,peer.profile_image_url,peer.photo_url,peer.photoUrl,peer.image_url,peer.imageUrl,peer.picture_url,peer.picture)
+        :chatFirstProfileImage_(peerPreferences.avatar_url,peer.avatar_url,peer.avatarUrl,peer.profile_image,peer.profile_image_url,peer.photo_url,peer.photoUrl,peer.image_url,peer.imageUrl,peer.picture_url,peer.picture);
+
+      let unread=0;
+      const staffParticipantIds=new Set();
+      rows.forEach(message=>{
+        if(u.role==='admin'){
+          if((type==='vendor_admin'?message.sender_role==='vendor':message.sender_role==='customer')&&!chatBool_(message.read_by_admin))unread++;
+        }else if(type==='vendor_admin'){
+          if(message.sender_role==='admin'&&!chatBool_(message.read_by_vendor))unread++;
+        }else if(message.sender_role==='customer'&&!chatBool_(message.read_by_vendor))unread++;
+        if(['admin','vendor'].includes(String(message.sender_role))&&message.sender_id)staffParticipantIds.add(String(message.sender_id));
+      });
+
+      const noteKey=threadId+'|'+shopId;
+      const ownNotes=(notesByThreadShop[noteKey]||[]).map(note=>({noteId:note.note_id,note:String(note.note||''),updatedAt:note.updated_at||''}));
       const wallet=participantRole==='vendor'?Number(shop.balance||0):Number(peer.wallet_balance||0);
-      const crm=crmRows.find(x=>String(x.thread_id)===threadId&&String(x.shop_id)===String(first.shop_id))||{};
-      let tags=[];try{tags=JSON.parse(String(crm.tags_json||'[]'));}catch(e){tags=[];}if(!Array.isArray(tags))tags=[];
-      // CRM assignment options are limited to active admin/vendor accounts that actually sent a message in this thread.
-      // Do not add the current user implicitly; the displayed choices must match real conversation participants.
-      const staffParticipantIds=new Set(rows.filter(m=>['admin','vendor'].includes(String(m.sender_role))).map(m=>String(m.sender_id||'' )).filter(Boolean));
-      const threadAssignees=Array.from(staffParticipantIds).map(id=>userById[id]).filter(person=>person&&person.status==='active'&&['admin','vendor'].includes(String(person.role))&&(person.role!=='vendor'||String(person.user_id)===String(shop.owner_user_id))).map(person=>({userId:String(person.user_id),name:person.name||person.username||person.email,role:String(person.role)}));
-      const assignee=threadAssignees.find(x=>String(x.userId)===String(crm.assignee_id))||null;
-      return {threadId,customerId:first.customer_id,shopId:first.shop_id,shopName:shop.shop_name||'ร้านค้า',customerName:participantRole==='vendor'?(shop.shop_name||peer.name||'ผู้ขาย'):(peer.name||'ลูกค้า'),displayName:String(crm.display_name||''),crm:{displayName:String(crm.display_name||''),tags:tags.map(x=>String(x)),assigneeId:String(crm.assignee_id||''),assigneeName:assignee?.name||'',status:String(crm.status||''),rank:String(crm.rank||peer.rank||peer.customer_rank||''),promotionStatus:String(crm.promotion_status||''),blocked:chatBool_(crm.blocked),pinned:chatBool_(crm.pinned),hidden:chatBool_(crm.hidden),updatedAt:crm.updated_at||''},assignees:threadAssignees,username:String(peer.username||peer.email||''),rank:String(peer.rank||peer.customer_rank||crm.rank||''),customerPhone:peer.phone||'',customerEmail:peer.email||'',customerBalance:isFinite(wallet)?wallet:0,avatarUrl,participantRole,conversationType:type,latestText:String(last.message||'').trim()||(last.attachment_url?'ส่งรูปภาพ':'ข้อความ'),latestAttachment:last.attachment_url||'',latestAt:last.created_at||'',latestSenderRole:last.sender_role||'',unreadCount:unread,messageCount:rows.length,orderId:last.order_id||'',notes:ownNotes};
-    }).filter(t=>!t.crm.hidden).sort((a,b)=>(Number(!!b.crm.pinned)-Number(!!a.crm.pinned))||String(b.latestAt).localeCompare(String(a.latestAt)));
-    // Vendor support is kept separate from customer conversations and is never shown as a customer thread.
+      const crm=crmByThreadShop[noteKey]||{};
+      let tags=[];try{tags=JSON.parse(String(crm.tags_json||'[]'));}catch(ignore){tags=[];}
+      if(!Array.isArray(tags))tags=[];
+      const threadAssignees=Array.from(staffParticipantIds)
+        .map(id=>userById[id])
+        .filter(person=>person&&person.status==='active'&&['admin','vendor'].includes(String(person.role))&&(person.role!=='vendor'||String(person.user_id)===String(shop.owner_user_id)))
+        .map(person=>({userId:String(person.user_id),name:person.name||person.username||person.email,role:String(person.role)}));
+      const assignee=threadAssignees.find(item=>String(item.userId)===String(crm.assignee_id))||null;
+      const item={
+        threadId,customerId:first.customer_id,shopId:first.shop_id,
+        shopName:shop.shop_name||'ร้านค้า',
+        customerName:participantRole==='vendor'?(shop.shop_name||peer.name||'ผู้ขาย'):(peer.name||'ลูกค้า'),
+        displayName:String(crm.display_name||''),
+        crm:{
+          displayName:String(crm.display_name||''),tags:tags.map(x=>String(x)),
+          assigneeId:String(crm.assignee_id||''),assigneeName:assignee?.name||'',
+          status:String(crm.status||''),rank:String(crm.rank||peer.rank||peer.customer_rank||''),
+          promotionStatus:String(crm.promotion_status||''),blocked:chatBool_(crm.blocked),
+          pinned:chatBool_(crm.pinned),hidden:chatBool_(crm.hidden),updatedAt:crm.updated_at||''
+        },
+        assignees:threadAssignees,username:String(peer.username||peer.email||''),
+        rank:String(peer.rank||peer.customer_rank||crm.rank||''),customerPhone:peer.phone||'',
+        customerEmail:peer.email||'',customerBalance:isFinite(wallet)?wallet:0,avatarUrl,
+        participantRole,conversationType:type,
+        latestText:String(last.message||'').trim()||(last.attachment_url?'ส่งรูปภาพ':'ข้อความ'),
+        latestAttachment:last.attachment_url||'',latestAt:last.created_at||'',
+        latestSenderRole:last.sender_role||'',unreadCount:unread,messageCount:rows.length,
+        orderId:last.order_id||'',notes:ownNotes
+      };
+      if(!item.crm.hidden)threads.push(item);
+    });
+    threads.sort((a,b)=>
+      (Number(!!b.crm.pinned)-Number(!!a.crm.pinned))||
+      String(b.latestAt||'').localeCompare(String(a.latestAt||'')));
+
+    // Vendor support stays separate from customer conversations.
     let supportThread=null;
     if(u.role==='vendor'){
-      const supportEntry=Object.keys(groups).find(threadId=>{const rows=groups[threadId],shop=shopById[String(rows[0].shop_id)]||{},peer=userById[String(rows[0].customer_id)]||{};return chatThreadIsVendorSupport_(rows)&&chatThreadSendersMatchMap_(rows,shop,peer,userById)&&String(rows[0].shop_id)===context.shopId&&String(rows[0].customer_id)===context.vendorUserId;});
+      const supportEntry=Object.keys(groups).find(threadId=>{
+        const rows=groups[threadId],shop=shopById[String(rows[0].shop_id)]||{},peer=userById[String(rows[0].customer_id)]||{};
+        return chatThreadIsVendorSupport_(rows)&&chatThreadSendersMatchMap_(rows,shop,peer,userById)&&
+          String(rows[0].shop_id)===context.shopId&&String(rows[0].customer_id)===context.vendorUserId;
+      });
       if(supportEntry){
-        const rows=groups[supportEntry],last=rows[rows.length-1],admin=users.find(x=>x.role==='admin')||{};
+        const rows=groups[supportEntry],last=rows[rows.length-1];
+        const admin=users.find(person=>person.role==='admin')||{};
         const adminPreferences=preferenceByUserId[String(admin.user_id)]||{};
         const adminAvatar=chatFirstProfileImage_(adminPreferences.avatar_url,admin.avatar_url,admin.avatarUrl,admin.profile_image,admin.profile_image_url,admin.photo_url,admin.photoUrl,admin.image_url,admin.imageUrl,admin.picture_url,admin.picture);
-        supportThread={threadId:supportEntry,customerId:u.user_id,shopId:context.shopId,shopName:'ฝ่ายดูแล NOVA SHOP',customerName:admin.name||'ฝ่ายดูแล NOVA SHOP',customerPhone:'',customerEmail:'',customerBalance:0,avatarUrl:adminAvatar,participantRole:'admin',conversationType:'vendor_admin',latestText:String(last.message||'').trim()||(last.attachment_url?'ส่งรูปภาพ':'ข้อความ'),latestAttachment:last.attachment_url||'',latestAt:last.created_at||'',latestSenderRole:last.sender_role||'',unreadCount:rows.filter(m=>m.sender_role==='admin'&&!chatBool_(m.read_by_vendor)).length,messageCount:rows.length,orderId:''};
+        let unread=0;rows.forEach(message=>{if(message.sender_role==='admin'&&!chatBool_(message.read_by_vendor))unread++;});
+        supportThread={
+          threadId:supportEntry,customerId:u.user_id,shopId:context.shopId,
+          shopName:'ฝ่ายดูแล NOVA SHOP',customerName:admin.name||'ฝ่ายดูแล NOVA SHOP',
+          customerPhone:'',customerEmail:'',customerBalance:0,avatarUrl:adminAvatar,
+          participantRole:'admin',conversationType:'vendor_admin',
+          latestText:String(last.message||'').trim()||(last.attachment_url?'ส่งรูปภาพ':'ข้อความ'),
+          latestAttachment:last.attachment_url||'',latestAt:last.created_at||'',
+          latestSenderRole:last.sender_role||'',unreadCount:unread,messageCount:rows.length,orderId:''
+        };
       }
     }
+
     let selected=String(selectedThreadId||'');
     let selectedGroup=validGroups[selected]||null;
     if(!selectedGroup&&supportThread&&selected===supportThread.threadId)selectedGroup=groups[selected];
-    const selectedCRM=crmRows.find(x=>String(x.thread_id)===selected);
+    const selectedFirst=selectedGroup&&selectedGroup[0];
+    const selectedCRM=selectedFirst?crmByThreadShop[selected+'|'+String(selectedFirst.shop_id)]:null;
     if(chatBool_(selectedCRM&&selectedCRM.hidden)){selected='';selectedGroup=null;}
     if(!selectedGroup)selected='';
-    const selectedMessages=selectedGroup?selectedGroup.map(m=>{
-      const sender=userById[String(m.sender_id)]||{};
-      const fallbackName=m.sender_role==='admin'?'เจ้าหน้าที่':m.sender_role==='vendor'?'ร้านค้า':'ลูกค้า';
-      const linked=productById[String(m.product_id||'')];return {messageId:m.message_id,threadId:m.thread_id,shopId:m.shop_id,customerId:m.customer_id,orderId:m.order_id||'',productId:String(m.product_id||''),product:linked?Object.assign(publicProductBasic_(linked),{shopName:shopById[String(linked.shop_id)]?.shop_name||''}):null,senderId:m.sender_id,senderRole:m.sender_role,senderName:String(sender.name||sender.username||sender.email||fallbackName),message:String(m.message||''),attachmentUrl:m.attachment_url||'',conversationType:chatConversationType_(m),readByAdmin:chatBool_(m.read_by_admin),readByVendor:chatBool_(m.read_by_vendor),readByCustomer:chatBool_(m.read_by_customer),createdAt:m.created_at||''};
-    }):[];
-    const thread=threads.find(t=>t.threadId===selected)||(supportThread&&supportThread.threadId===selected?supportThread:null);
-    const selectedNotes=thread&&thread.participantRole==='customer'?notes.filter(n=>String(n.thread_id)===selected&&String(n.shop_id)===String(thread.shopId)&&String(n.updated_by)===String(u.user_id)).sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||''))).map(n=>({noteId:n.note_id,note:String(n.note||''),updatedAt:n.updated_at||''})):[];
-    return ok_({data:{scope:mode,currentUserId:u.user_id,currentUserRole:u.role,currentShopId:context.shopId||'',threads,supportThread,quickReplies,assignees:thread?.assignees||[],selectedThreadId:selected,selectedMessages,customer:thread?{userId:thread.customerId,name:thread.customerName,displayName:thread.displayName||'',phone:thread.customerPhone,email:thread.customerEmail,balance:thread.customerBalance,avatarUrl:thread.avatarUrl,participantRole:thread.participantRole,shopName:thread.shopName,crm:thread.crm}:null,notes:selectedNotes,unreadTotal:threads.reduce((sum,t)=>sum+t.unreadCount,0),serverTime:now_()}});
+
+    const selectedThread=threads.find(item=>item.threadId===selected)||
+      (supportThread&&supportThread.threadId===selected?supportThread:null);
+    const pageSize=Math.max(10,Math.min(100,Number(historyLimit)||50));
+    const before=String(historyBefore||'');
+    let messageCandidates=selectedGroup||[];
+    if(before)messageCandidates=messageCandidates.filter(message=>String(message.created_at||'')<before);
+    const hasMoreMessages=messageCandidates.length>pageSize;
+    const selectedPage=hasMoreMessages?messageCandidates.slice(-pageSize):messageCandidates.slice();
+    const selectedMessages=selectedPage.map(message=>{
+      const sender=userById[String(message.sender_id)]||{};
+      const fallbackName=message.sender_role==='admin'?'เจ้าหน้าที่':message.sender_role==='vendor'?'ร้านค้า':'ลูกค้า';
+      const linked=productById[String(message.product_id||'')];
+      return {
+        messageId:message.message_id,threadId:message.thread_id,shopId:message.shop_id,
+        customerId:message.customer_id,orderId:message.order_id||'',
+        productId:String(message.product_id||''),
+        product:linked?Object.assign(publicProductBasic_(linked),{shopName:shopById[String(linked.shop_id)]?.shop_name||''}):null,
+        senderId:message.sender_id,senderRole:message.sender_role,
+        senderName:String(sender.name||sender.username||sender.email||fallbackName),
+        message:String(message.message||''),attachmentUrl:message.attachment_url||'',
+        conversationType:chatConversationType_(message),
+        readByAdmin:chatBool_(message.read_by_admin),readByVendor:chatBool_(message.read_by_vendor),
+        readByCustomer:chatBool_(message.read_by_customer),createdAt:message.created_at||''
+      };
+    });
+    const selectedNotes=selectedThread&&selectedThread.participantRole==='customer'
+      ?(selectedThread.notes||[]):[];
+    const selectedAssignees=selectedThread?.assignees||[];
+    return ok_({data:{
+      scope:mode,currentUserId:u.user_id,currentUserRole:u.role,currentShopId:context.shopId||'',
+      threads,supportThread,quickReplies,assignees:selectedAssignees,
+      selectedThreadId:selected,selectedMessages,hasMoreMessages,notes:selectedNotes,
+      customer:selectedThread?{
+        userId:selectedThread.customerId,name:selectedThread.customerName,
+        displayName:selectedThread.displayName||'',phone:selectedThread.customerPhone,
+        email:selectedThread.customerEmail,balance:selectedThread.customerBalance,
+        avatarUrl:selectedThread.avatarUrl,participantRole:selectedThread.participantRole,
+        shopName:selectedThread.shopName,crm:selectedThread.crm
+      }:null,
+      unreadTotal:threads.reduce((sum,thread)=>sum+thread.unreadCount,0),serverTime:now_()
+    }});
   }catch(e){return fail_(e);}
 }
 /** Customer-owned chat inbox for the storefront docked chat widget. Uses the existing ChatMessages sheet. */
