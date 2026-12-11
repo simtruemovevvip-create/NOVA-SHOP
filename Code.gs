@@ -3448,7 +3448,8 @@ function append_(ss,table,obj) {
 function findBy_(ss,table,key,value){
   const cacheKey=String(ss.getId())+'::'+String(table);
   if(Object.prototype.hasOwnProperty.call(NOVA_REQUEST_RECORD_CACHE,cacheKey)){
-    return NOVA_REQUEST_RECORD_CACHE[cacheKey].find(row=>String(row[key])===String(value))||null;
+    const wanted=String(value).toLowerCase();
+    return NOVA_REQUEST_RECORD_CACHE[cacheKey].find(row=>String(row[key]).toLowerCase()===wanted)||null;
   }
   const sh=ss.getSheetByName(table);
   if(!sh||sh.getLastRow()<2)return null;
@@ -3477,14 +3478,21 @@ function updateById_(ss,table,key,id,patch){
   const match=sh.getRange(2,keyIndex+1,sh.getLastRow()-1,1)
     .createTextFinder(String(id)).matchEntireCell(true).matchCase(false).findNext();
   if(!match)return false;
-  const rowNumber=match.getRow(),range=sh.getRange(rowNumber,1,1,lastCol),updated=range.getValues()[0];
+  const rowNumber=match.getRow(),range=sh.getRange(rowNumber,1,1,lastCol);
   Object.keys(patch).forEach(k=>{
     const col=headers.indexOf(k);
-    if(col>=0)updated[col]=isPhoneColumn_(headers[col])?normalizePhone_(patch[k]):patch[k];
+    if(col>=0){
+      const cell=sh.getRange(rowNumber,col+1);
+      if(isPhoneColumn_(headers[col])){
+        cell.setNumberFormat('@');
+        cell.setValue(normalizePhone_(patch[k]));
+      }else{
+        cell.setValue(patch[k]);
+      }
+    }
   });
-  range.setValues([updated]);
-  headers.forEach((h,i)=>{if(isPhoneColumn_(h))sh.getRange(rowNumber,i+1).setNumberFormat('@');});
-  const record={};
+  // Read back only the changed row for the tenant mirror; unrelated formulas stay intact.
+  const updated=range.getValues()[0],record={};
   headers.forEach((h,i)=>record[h]=updated[i] instanceof Date?updated[i].toISOString():updated[i]);
   invalidateRequestRecordCache_(ss,table);
   mirrorTenantRecord_(ss,table,record);
