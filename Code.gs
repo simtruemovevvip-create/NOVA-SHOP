@@ -3539,7 +3539,7 @@ function findBy_(ss,table,key,value){
   const lastCol=sh.getLastColumn(),headers=sh.getRange(1,1,1,lastCol).getDisplayValues()[0].map(String),keyIndex=headers.indexOf(key);
   if(keyIndex<0)return null;
   const match=sh.getRange(2,keyIndex+1,sh.getLastRow()-1,1)
-    .createTextFinder(String(value)).matchEntireCell(true).matchCase(false).findNext();
+    .createTextFinder(String(value)).matchEntireCell(true).matchCase(true).findNext();
   if(!match)return null;
   const values=sh.getRange(match.getRow(),1,1,lastCol).getValues()[0],record={};
   headers.forEach((h,i)=>{
@@ -3550,7 +3550,26 @@ function findBy_(ss,table,key,value){
 }
 
 function findUserForLogin_(ss,identifier){
-  return findBy_(ss,'Users','username',identifier)||findBy_(ss,'Users','email',identifier);
+  const sh=ss.getSheetByName('Users');
+  if(!sh||sh.getLastRow()<2)return null;
+  const lastCol=sh.getLastColumn();
+  const headers=sh.getRange(1,1,1,lastCol).getDisplayValues()[0].map(String);
+  // Username and email are intentionally searched case-insensitively. Session
+  // tokens and all other record keys remain case-sensitive in findBy_().
+  for(const key of ['username','email']){
+    const col=headers.indexOf(key);
+    if(col<0)continue;
+    const match=sh.getRange(2,col+1,sh.getLastRow()-1,1)
+      .createTextFinder(String(identifier)).matchEntireCell(true).matchCase(false).findNext();
+    if(!match)continue;
+    const values=sh.getRange(match.getRow(),1,1,lastCol).getValues()[0],record={};
+    headers.forEach((header,index)=>{
+      const value=values[index] instanceof Date?values[index].toISOString():values[index];
+      record[header]=isPhoneColumn_(header)?normalizePhone_(value):value;
+    });
+    return record;
+  }
+  return null;
 }
 function updateById_(ss,table,key,id,patch){
   const sh=ss.getSheetByName(table);
@@ -3559,7 +3578,7 @@ function updateById_(ss,table,key,id,patch){
   const keyIndex=headers.indexOf(key);
   if(keyIndex<0)return false;
   const match=sh.getRange(2,keyIndex+1,sh.getLastRow()-1,1)
-    .createTextFinder(String(id)).matchEntireCell(true).matchCase(false).findNext();
+    .createTextFinder(String(id)).matchEntireCell(true).matchCase(true).findNext();
   if(!match)return false;
   const rowNumber=match.getRow(),range=sh.getRange(rowNumber,1,1,lastCol);
   Object.keys(patch).forEach(k=>{
@@ -3588,7 +3607,7 @@ function deleteById_(ss,table,key,id){
   const keyIndex=headers.indexOf(key);
   if(keyIndex<0)return false;
   const match=sh.getRange(2,keyIndex+1,sh.getLastRow()-1,1)
-    .createTextFinder(String(id)).matchEntireCell(true).matchCase(false).findNext();
+    .createTextFinder(String(id)).matchEntireCell(true).matchCase(true).findNext();
   if(!match)return false;
   const rowNumber=match.getRow(),values=sh.getRange(rowNumber,1,1,lastCol).getValues()[0],record={};
   headers.forEach((h,i)=>record[h]=values[i] instanceof Date?values[i].toISOString():values[i]);
