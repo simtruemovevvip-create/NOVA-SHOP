@@ -20,7 +20,7 @@ const FOLDER_ID = '';
 
 const APP_CONFIG = {
   NAME: 'NOVA SHOP',
-  APP_VERSION: '1.5.9',
+  APP_VERSION: '1.6.0',
   VERSION: '1.5.8', // Table detail links and password messaging polish.
   SESSION_HOURS: 24,
   MAX_IMAGE_BYTES: 3 * 1024 * 1024,
@@ -402,39 +402,31 @@ function registerUser(form) {
     const name = clean_(form && form.name, 100);
     const email = clean_(form && form.email, 160).toLowerCase();
     const password = String((form && form.password) || '');
-    const role = String((form && form.role) || 'customer');
+    const requestedRole = String((form && form.role) || 'customer');
     if (!name || !/^\S+@\S+\.\S+$/.test(email)) throw new Error('กรุณากรอกชื่อและอีเมลให้ถูกต้อง');
     if (password.length < 8) throw new Error('รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร');
-    if (!['customer','vendor'].includes(role)) throw new Error('ประเภทบัญชีไม่ถูกต้อง');
+    if (!['customer','vendor'].includes(requestedRole)) throw new Error('ประเภทบัญชีไม่ถูกต้อง');
     const settings = settingsObject_(ss);
     if (String(settings.maintenance_mode||'false')==='true') throw new Error('ระบบอยู่ระหว่างปรับปรุงชั่วคราว กรุณาลองใหม่ภายหลัง');
-    if (role === 'vendor' && settings.allow_vendor_registration !== 'true') throw new Error('ขณะนี้ปิดรับสมัครร้านค้า');
-    const shopName = role === 'vendor' ? clean_(form && form.shopName, 120) : '';
-    if (role === 'vendor' && !shopName) throw new Error('กรุณาระบุชื่อร้านค้า');
-    if (role === 'customer' && settings.allow_customer_registration !== 'true') throw new Error('ขณะนี้ปิดรับสมัครสมาชิก');
+    if (requestedRole === 'vendor' && settings.allow_vendor_registration !== 'true') throw new Error('ขณะนี้ปิดรับสมัครร้านค้า');
+    const shopName = requestedRole === 'vendor' ? clean_(form && form.shopName, 120) : '';
+    if (requestedRole === 'vendor' && !shopName) throw new Error('กรุณาระบุชื่อร้านค้า');
+    if (requestedRole === 'customer' && settings.allow_customer_registration !== 'true') throw new Error('ขณะนี้ปิดรับสมัครสมาชิก');
     const users = records_(ss, 'Users');
     if (users.some(u => String(u.email).toLowerCase() === email)) throw new Error('อีเมลนี้มีบัญชีอยู่แล้ว');
     const username = generateUsername_(email, users);
     const now = now_(), userId = id_('USR'), salt = randomToken_();
-    const user = {user_id:userId,email,username,password_hash:passwordHash_(password,salt),salt,name,phone:normalizePhone_(form.phone),role,status:'active',created_at:now,updated_at:now};
+    // Every public signup starts as a customer. Seller access is granted only after admin approval.
+    const user = {user_id:userId,email,username,password_hash:passwordHash_(password,salt),salt,name,phone:normalizePhone_(form.phone),role:'customer',status:'active',created_at:now,updated_at:now};
     append_(ss, 'Users', user);
-    if (role === 'vendor') {
+    if (requestedRole === 'vendor') {
       const shopId=id_('SHP');
-      append_(ss, 'Shops', {shop_id:shopId,owner_user_id:userId,shop_name:shopName,slug:slug_(shopName)+'-'+userId.slice(-5),description:clean_(form.description,1000),logo_url:'',cover_url:'',commission_rate:'',balance:0,status:'pending',created_at:now,updated_at:now});
-      // Create a first-party support conversation so every new shop appears in the owner's
-      // "แชทกับร้านค้า" inbox immediately after registration.
-      const supportThreadId='SUPPORT-'+shopId+'-'+userId;
-      append_(ss,'ChatMessages',{
-        message_id:id_('MSG'),thread_id:supportThreadId,shop_id:shopId,customer_id:userId,
-        order_id:'',sender_id:userId,sender_role:'vendor',
-        message:'ระบบได้เปิดห้องติดต่อเจ้าของระบบให้ร้านค้าแล้ว สามารถใช้ห้องนี้สอบถามและติดต่อทีมงานได้',
-        attachment_url:'',read_by_admin:false,read_by_vendor:true,read_by_customer:true,
-        created_at:now,conversation_type:'vendor_admin'
-      });
+      append_(ss, 'Shops', {shop_id:shopId,owner_user_id:userId,shop_name:shopName,slug:slug_(shopName)+'-'+userId.slice(-5),description:clean_(form.description,1000),logo_url:'',cover_url:'',commission_rate:'',balance:0,status:'pending',is_official:false,created_at:now,updated_at:now});
+      logActivity_(ss,userId,'customer','APPLY_FOR_SHOP',{shopId,shopName,source:'public_signup'});
     }
-    logActivity_(ss, userId, role, 'REGISTER', {email, username, role});
+    logActivity_(ss, userId, 'customer', 'REGISTER', {email, username, requestedRole});
     const token = createSession_(ss, userId, form && form.userAgent);
-    return ok_({token,user:publicUser_(user),message:role==='vendor'?'สร้างบัญชีร้านค้าสำเร็จ':'สมัครสมาชิกสำเร็จ'});
+    return ok_({token,user:publicUser_(user),message:requestedRole==='vendor'?'ส่งคำขอสมัครร้านค้าแล้ว บัญชีจะเปลี่ยนเป็นผู้ขายเมื่อได้รับอนุมัติ':'สมัครสมาชิกสำเร็จ'});
   } catch (err) { return fail_(err); } finally { try { lock.releaseLock(); } catch(e) {} }
 }
 
@@ -547,12 +539,25 @@ function authorizePasswordResetMail() {
 function getAccountData(token) {
   try {
     const ss = db_(), user = auth_(token);
+    // Safety migration: if an older customer account already owns an approved shop, promote it.
+    if(user.role==='customer'){
+      const approvedShop=records_(ss,'Shops').find(shop=>String(shop.owner_user_id)===String(user.user_id)&&!chatBool_(shop.is_official)&&String(shop.status)==='approved');
+      if(approvedShop){
+        updateById_(ss,'Users','user_id',user.user_id,{role:'vendor',updated_at:now_()});
+        user.role='vendor';
+        ensureVendorSupportThread_(ss,user,approvedShop);
+        logActivity_(ss,user.user_id,'vendor','SHOP_ROLE_AUTO_PROMOTED',{shopId:approvedShop.shop_id});
+      }
+    }
     const prefs = getAccountPreferences_(ss,user);
     const data = {user:publicUser_(user),orders:[],cart:[],wishlist:[],preferences:publicAccountPreferences_(prefs,user),sessions:accountSessions_(ss,user,token,user.role==='admin'),twoFactorEnabled:String(user.two_factor_enabled||'false')==='true'};
     if (user.role==='admin') { const props=PropertiesService.getScriptProperties(); const hash=props.getProperty('NOVA_API_KEY_HASH')||''; const last4=props.getProperty('NOVA_API_KEY_LAST4')||''; data.systemAccess={apiKeyConfigured:!!hash,apiKeyLast4:last4,webhookUrl:configuredWebAppUrl_(),maintenanceMode:String(settingsObject_(ss).maintenance_mode||'false')==='true'}; }
     const allOrders=records_(ss,'Orders'), allItems=records_(ss,'OrderItems'), allShops=records_(ss,'Shops'), allPayments=records_(ss,'Payments');
     const mapOrder=o=>publicOrder_(o,ss,allItems,allShops,allPayments);
     if (user.role === 'customer') {
+      const application=allShops.find(shop=>String(shop.owner_user_id)===String(user.user_id)&&!chatBool_(shop.is_official))||null;
+      data.shopApplication=application?{shopId:String(application.shop_id),name:String(application.shop_name||''),description:String(application.description||''),status:String(application.status||''),createdAt:String(application.created_at||''),updatedAt:String(application.updated_at||'')}:null;
+      data.canApplyShop=String(settingsObject_(ss).allow_vendor_registration)==='true';
       data.orders = allOrders.filter(o=>o.customer_id===user.user_id).sort(descDate_).map(mapOrder);
       data.returns = records_(ss,'ReturnRequests').filter(r=>r.customer_id===user.user_id).sort(descDate_);
       // Customer messages are marked read only when the matching conversation is opened in the chat widget.
@@ -1098,15 +1103,65 @@ function processCancelledOrderRefund(token, orderId, note) {
   finally { try { lock.releaseLock(); } catch(e) {} }
 }
 
+
+/** Customer applies for a shop. Vendor role is assigned only when an admin approves the application. */
+function applyForShop(token,form){
+  const lock=LockService.getScriptLock();let locked=false;
+  try{
+    lock.waitLock(12000);locked=true;
+    const ss=db_(),user=auth_(token);requireRole_(user,['customer']);
+    const settings=settingsObject_(ss);
+    if(settings.allow_vendor_registration!=='true')throw new Error('ขณะนี้ปิดรับสมัครร้านค้า');
+    const shopName=clean_(form&&form.shopName,120);
+    if(!shopName)throw new Error('กรุณาระบุชื่อร้านค้า');
+    const description=clean_(form&&form.description,1000),now=now_();
+    const existing=records_(ss,'Shops').find(shop=>String(shop.owner_user_id)===String(user.user_id)&&!chatBool_(shop.is_official));
+    let shopId='';
+    if(existing){
+      if(String(existing.status)==='pending')throw new Error('คำขอเปิดร้านค้าของคุณอยู่ระหว่างรออนุมัติ');
+      if(String(existing.status)==='approved')throw new Error('บัญชีนี้มีร้านค้าที่ได้รับอนุมัติแล้ว');
+      if(String(existing.status)!=='rejected')throw new Error('ไม่สามารถส่งคำขอใหม่ได้ กรุณาติดต่อผู้ดูแลระบบ');
+      shopId=String(existing.shop_id);
+      updateById_(ss,'Shops','shop_id',shopId,{shop_name:shopName,slug:slug_(shopName)+'-'+String(user.user_id).slice(-5),description,status:'pending',updated_at:now});
+    }else{
+      shopId=id_('SHP');
+      append_(ss,'Shops',{shop_id:shopId,owner_user_id:user.user_id,shop_name:shopName,slug:slug_(shopName)+'-'+String(user.user_id).slice(-5),description,logo_url:'',cover_url:'',commission_rate:'',balance:0,status:'pending',is_official:false,created_at:now,updated_at:now});
+    }
+    logActivity_(ss,user.user_id,'customer','APPLY_FOR_SHOP',{shopId,shopName,source:'account'});
+    return ok_({shopApplication:{shopId,name:shopName,description,status:'pending'},message:'ส่งคำขอเปิดร้านค้าแล้ว รอผู้ดูแลอนุมัติ'});
+  }catch(err){return fail_(err);}
+  finally{if(locked)lock.releaseLock();}
+}
+
 function approveShop(token, shopId, status) {
+  const lock=LockService.getScriptLock();let locked=false;
   try {
+    lock.waitLock(12000);locked=true;
     const ss=db_(),user=auth_(token);requireRole_(user,['admin']);
     if(!['approved','rejected','suspended','pending'].includes(status))throw new Error('สถานะไม่ถูกต้อง');
     const shop=findBy_(ss,'Shops','shop_id',String(shopId));if(!shop)throw new Error('ไม่พบร้านค้า');
+    if(chatBool_(shop.is_official))throw new Error('ร้านค้าทางการไม่สามารถเปลี่ยนสถานะจากเมนูนี้');
+    const previousStatus=String(shop.status||'');
     updateById_(ss,'Shops','shop_id',shop.shop_id,{status,updated_at:now_()});
+    const owner=findBy_(ss,'Users','user_id',shop.owner_user_id);
+    if(owner&&String(owner.role)!=='admin'){
+      if(status==='approved'&&String(owner.role)!=='vendor'){
+        updateById_(ss,'Users','user_id',owner.user_id,{role:'vendor',updated_at:now_()});
+        owner.role='vendor';
+      }else if(status==='rejected'&&previousStatus==='pending'&&String(owner.role)==='vendor'){
+        updateById_(ss,'Users','user_id',owner.user_id,{role:'customer',updated_at:now_()});
+        owner.role='customer';
+      }
+      if(status==='approved'){
+        ensureVendorSupportThread_(ss,Object.assign({},owner,{role:'vendor'}),findBy_(ss,'Shops','shop_id',shop.shop_id));
+        logActivity_(ss,owner.user_id,'vendor','SHOP_ROLE_AUTO_PROMOTED',{shopId:shop.shop_id});
+      }
+      if(status==='rejected')logActivity_(ss,owner.user_id,owner.role,'SHOP_APPLICATION_REJECTED',{shopId:shop.shop_id});
+    }
     logActivity_(ss,user.user_id,user.role,'SHOP_STATUS',{shopId,status});
-    return ok_({message:'บันทึกสถานะร้านค้าแล้ว'});
+    return ok_({message:status==='approved'?'อนุมัติร้านค้าแล้ว บทบาทสมาชิกเปลี่ยนเป็นผู้ขายอัตโนมัติ':'บันทึกสถานะร้านค้าแล้ว'});
   }catch(err){return fail_(err);}
+  finally{if(locked)lock.releaseLock();}
 }
 
 function updatePlatformSettings(token, values) {
@@ -1393,7 +1448,12 @@ function deleteAnnouncement(token, announcementId) {
 }
 function saveBanner(token,form){try{const ss=db_(),u=auth_(token);requireRole_(u,['admin']);const title=clean_(form.title,120);if(!title)throw new Error('กรุณาระบุชื่อแบนเนอร์');const imageUrl=clean_(form.imageUrl,1500),targetUrl=clean_(form.targetUrl,1500);if(imageUrl&&!/^https:\/\//i.test(imageUrl))throw new Error('URL รูปภาพต้องเริ่มด้วย https://');if(targetUrl&&!/^https?:\/\//i.test(targetUrl))throw new Error('ลิงก์ปลายทางต้องเป็น http:// หรือ https://');const obj={title,subtitle:clean_(form.subtitle,300),image_url:imageUrl,target_url:targetUrl,position:clean_(form.position,30)||'home',sort_order:Number(form.sortOrder)||0,start_at:form.startAt?new Date(form.startAt).toISOString():'',end_at:form.endAt?new Date(form.endAt).toISOString():'',status:form.status==='inactive'?'inactive':'active',updated_at:now_()};const id=String(form.bannerId||'');if(id)updateById_(ss,'Banners','banner_id',id,obj);else append_(ss,'Banners',Object.assign({banner_id:id_('BAN'),created_at:now_()},obj));logActivity_(ss,u.user_id,u.role,'SAVE_BANNER',{title});return ok_({});}catch(e){return fail_(e);}}
 function deleteBanner(token,id){try{const ss=db_(),u=auth_(token);requireRole_(u,['admin']);deleteById_(ss,'Banners','banner_id',String(id));return ok_({});}catch(e){return fail_(e);}}
-function updateUserRole(token,userId,role){try{const ss=db_(),u=auth_(token);requireRole_(u,['admin']);if(!['customer','vendor'].includes(role))throw new Error('กำหนดได้เฉพาะบทบาทลูกค้าหรือผู้ขาย');const target=findBy_(ss,'Users','user_id',String(userId));if(!target||target.role==='admin')throw new Error('ไม่สามารถแก้ไขบัญชีเจ้าของระบบ');if(role==='vendor'&&!findBy_(ss,'Shops','owner_user_id',target.user_id))throw new Error('ผู้ใช้นี้ยังไม่มีข้อมูลร้านค้า');updateById_(ss,'Users','user_id',target.user_id,{role,updated_at:now_()});logActivity_(ss,u.user_id,u.role,'CHANGE_USER_ROLE',{targetUserId:userId,role});return ok_({});}catch(e){return fail_(e);}}
+function updateUserRole(token,userId,role){
+  try{
+    const ss=db_(),u=auth_(token);requireRole_(u,['admin']);
+    throw new Error('ไม่สามารถเปลี่ยนบทบาทด้วยตนเองได้ บทบาทผู้ขายจะเปลี่ยนอัตโนมัติเมื่ออนุมัติคำขอเปิดร้านค้าเท่านั้น');
+  }catch(e){return fail_(e);}
+}
 
 /** Admin-only member profile, activity and commerce history. Credentials are never returned. */
 function getMemberDetail(token,userId){
