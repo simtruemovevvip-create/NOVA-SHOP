@@ -68,3 +68,6 @@ The primary database keeps one active ConnectionProfiles row per role, used to s
 ## Loading large client-side code
 
 The frontend JavaScript is deliberately kept in a separate Apps Script HTML file named `client`. The web app's `doGet(e)` returns this file as JavaScript through ContentService when requested with `?asset=client`. This keeps the main HtmlService document substantially smaller and avoids known Google Apps Script `userCodeAppPanel` syntax errors reported with large HTML payloads. Do not paste the client code back into the large inline script block in `index`.
+
+
+**Legacy data note:** If older CUSTOMER/VENDOR spreadsheets already contain `Orders`, `OrderItems`, `Payments`, `ReturnRequests` or `Reviews` tabs from the previous mirror design, version 1.5.0 leaves those tabs untouched to avoid deleting historical data. They are no longer authoritative or updated by the new flow. After taking a backup and confirming ADMIN contains the full transaction history, an administrator may archive those old tabs manually.
