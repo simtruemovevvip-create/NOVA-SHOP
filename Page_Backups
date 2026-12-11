@@ -5,3 +5,7 @@
     <p>กำลังโหลดสำรองข้อมูลจาก Google Sheets…</p>
   </section>
 </template>
+
+<template id="nova-page--backups-shell">
+  <div class="nova-page-shell" data-page-shell="-backups"><div data-page-content></div></div>
+</template>
