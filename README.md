@@ -3,9 +3,9 @@
 ## v1.7.0 — Modular HTML + Lazy Loading
 - The active Apps Script entry point is now `Index.html`, with CSS in `Style.html` and the JavaScript runtime in `Script.html`.
 - `Code.gs` provides `include(filename)` and serves `Script.html` as a separate JavaScript asset to keep the initial HTML response small.
-- Each workspace menu has a `Page_*.html` loading template. The page shell renders immediately and shows the matching template while its data is being retrieved.
+- Each menu has a `Page_*.html` file with a page-shell template and a matching loading template. The ADMIN/VENDOR/customer account/public storefront render through those per-page shells, then the module renderer fills the page when data arrives.
 - ADMIN modules use the existing per-module client cache. VENDOR modules now use a matching `getVendorModuleData(token, module)` endpoint and per-module client cache.
-- ADMIN/VENDOR startup uses `getWorkspaceBootstrap(token)` and a slim account response. Product, order, chat and payout lists are loaded only for the currently selected workspace module.
+- ADMIN/VENDOR startup uses `getWorkspaceBootstrap(token)` and a slim account response. Product, order, chat and payout lists are loaded only for the currently selected workspace module. CUSTOMER startup uses `getAccountSummary(token)` and loads full account history only when Account, Cart or Chat is opened.
 - Customer storefront and account flows keep the existing data APIs. The full public catalog is fetched only when the public storefront is opened from an ADMIN/VENDOR workspace.
 - Google Sheets remains the source of truth. No local database or demo records are added.
 
