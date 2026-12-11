@@ -1,6 +1,6 @@
-# NOVA SHOP v1.8.2 — Faster Role-based Apps Script Entry Points
+# NOVA SHOP v1.8.3 — Responsive Button Feedback
 
-## v1.8.2 — แยกทางเข้าและเร่งการโหลดตามบทบาทผู้ใช้งาน
+## v1.8.3 — แยกทางเข้า เร่งการโหลด และแสดงผลการกดปุ่มทันที
 - Code.gs route ผ่าน doGet(e) ตาม URL Parameter: ?role=customer, ?role=shop และ ?role=admin
 - App_Customer.html, App_Shop.html และ App_Owner.html เป็นหน้าเริ่มต้นแยกตามบทบาท โดยใช้ include('Style') และ include('Script') ร่วมกัน
 - Style.html เก็บ CSS กลาง โดยหน้า Customer include CSS ตั้งแต่เริ่ม ส่วน Shop/Owner โหลด CSS ผ่าน asset stylejs หลังตรวจ Session หรือ Login ผ่านแล้ว; Script.html เลือกตัวโหลด Pre-Auth หรือ runtime ตามบทบาท; Script_PreAuth.html เป็น Login/Session bundle ขนาดเล็ก และ Script_Runtime.html เป็น SPA หลัก
@@ -14,6 +14,9 @@
 - Login reuses the trusted user returned by `loginUser()`; it no longer reloads the full public catalogue after authentication. Owner Dashboard loads without the full Account page payload.
 - `getAdminModuleData()` reads module-specific sheets lazily, and repeated table reads within one request are memoized. User/session lookups use targeted column searches; row updates preserve all unmodified cells.
 - Browser console logs `[NOVA PERF]` RPC durations (function name and elapsed milliseconds only), including Pre-Auth login/session requests, to help identify remaining slow endpoints.
+- v1.8.3 interaction feedback: delegated action buttons show an inline spinner while their asynchronous action is pending, are disabled to prevent duplicate clicks, and restore their original label/state on completion or error.
+- Owner navigation shows an explicit loading panel while a previously uncached module is fetched; returning to a module whose request is already in flight keeps the loading state visible.
+- Existing form-submit loading and optimistic updates remain in place. This feedback makes waiting visible; it does not change the processing time of slow Google Sheets operations.
 
 ## v1.6.0
 - User roles are read-only; manual customer/vendor role changes are disabled in the UI and backend.
