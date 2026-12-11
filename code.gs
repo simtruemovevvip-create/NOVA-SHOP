@@ -654,6 +654,25 @@ function getAccountData(token) {
 }
 
 
+/** Lightweight customer shell: cart count and wishlist only; no order history/address payload. */
+function getAccountSummary(token){
+  try{
+    const ss=db_(),user=auth_(token);requireRole_(user,['customer']);
+    const prefs=getAccountPreferences_(ss,user);
+    const cartDb=customerStorageForUser_(ss,user);
+    const cartCount=records_(cartDb,'CartItems').filter(row=>String(row.user_id)===String(user.user_id)).reduce((sum,row)=>sum+(Number(row.quantity)||0),0);
+    return ok_({
+      user:publicUser_(user),
+      cart:[],
+      cartCount,
+      wishlist:customerWishlistProductIds_(ss,user),
+      preferences:publicAccountPreferences_(prefs,user),
+      twoFactorEnabled:String(user.two_factor_enabled||'false')==='true',
+      accountSummary:true
+    });
+  }catch(err){return fail_(err);}
+}
+
 function accountPreferenceStore_(ss,user){
   const customerDb=user.role==='customer'?customerStorageForUser_(ss,user):ss;
   return {ss:customerDb,table:customerDb.getId()!==ss.getId()&&user.role==='customer'?'CustomerPreferences':'AccountPreferences'};
