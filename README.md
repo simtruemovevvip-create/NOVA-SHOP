@@ -1,4 +1,4 @@
-# NOVA SHOP v1.4.3
+# NOVA SHOP v1.5.0
 
 Google Apps Script multi-vendor marketplace.
 
@@ -42,16 +42,28 @@ ADMIN primary IDs and legacy API hashes are stored in Apps Script Script Propert
 
 See [API_GUIDE.md](API_GUIDE.md) for setup steps, request examples, slot mapping, responses and security guidance.
 
-## Fixed connection settings by role (v1.4.3)
+## Fixed connection settings by role (v1.5.0)
 
 The **ตั้งค่าระบบ** page displays three fixed role cards:
-- **เจ้าของระบบ (ADMIN)** — editable primary SHEET ID, FOLDER ID and WEB APP URL.
-- **ลูกค้า (CUSTOMER)** — editable CUSTOMER SHEET ID, FOLDER ID and WEB APP URL.
-- **ฐานข้อมูลร้านค้าแยกรายร้าน** — each shop displays editable SHEET ID, FOLDER ID and WEB APP URL.
+- **เจ้าของระบบ (ADMIN)** — primary SHEET ID, FOLDER ID and WEB APP URL.
+- **ลูกค้า (CUSTOMER)** — one shared SHEET ID for all customer accounts, plus its own FOLDER ID and WEB APP URL.
+- **ฐานข้อมูลร้านค้าแยกรายร้าน** — each shop has its own SHEET ID, FOLDER ID and WEB APP URL.
 
-There is no longer an **เพิ่มการเชื่อมต่อ** action or multiple-profile editor. Replace the old values directly in the inputs and save that role card. For CUSTOMER/VENDOR, changing to a different SHEET ID copies the scoped records into the new sheet and rotates that tenant's API ID; the new API ID is shown once for copying. Leaving the SHEET ID unchanged updates the FOLDER ID and WEB APP URL without rotating the API ID.
+Replace the old values directly in the inputs and save that role card. For CUSTOMER/VENDOR, changing to a different SHEET ID migrates the scoped operational data into the new sheet and rotates that tenant's API ID; the new API ID is shown once. Leaving the SHEET ID unchanged only updates the folder and URL.
 
-The primary database keeps one active ConnectionProfiles row per role, used to store the role-specific folder and Web App URL. The schema migrates automatically when the updated code.gs opens the database. After replacing the three source files, run authorizeConnectionProfileServices() once in the Apps Script editor and approve the requested Drive and external-request permissions. New image uploads, payment proof files and chat attachments use the role's FOLDER ID; ADMIN backups use the ADMIN folder. If no role-specific folder is configured, the global FOLDER_ID remains the fallback.
+## Data ownership and transaction source of truth
+
+The three spreadsheets have different responsibilities:
+
+- **ADMIN (canonical marketplace database):** user authentication and security, shop/product catalogue, stock, all `Orders`, `OrderItems`, `Payments`, `ReturnRequests`, `Reviews`, refunds and platform reporting. The current schema stores one order row per shop under a shared checkout group; ADMIN remains the only authoritative transaction ledger.
+- **CUSTOMER (shared customer database):** `Customers`, `CustomerAddresses`, `Carts`, `CartItems`, `Wishlists`, `WishlistItems`, `CustomerNotifications`, `CustomerPreferences`, and `CustomerActivity`. All customer accounts share this spreadsheet, with every row scoped by `user_id`. Password hashes, session tokens, reset codes and 2FA secrets stay in ADMIN.
+- **VENDOR (one spreadsheet per shop):** the shop profile, product catalogue, inventory logs, payout requests, shop preferences and shop chat/CRM data. Vendor order and payment views are filtered from the canonical ADMIN `Orders` and `Payments` tables by `shop_id`; the system no longer creates fresh order/payment/return/review copies in vendor spreadsheets.
+
+If a CUSTOMER database is not connected yet, the backend temporarily reads/writes the legacy customer cart and preferences in ADMIN for backward compatibility. Once CUSTOMER is connected, cart, wishlist, customer preferences, addresses, notifications and customer activity use CUSTOMER directly. Account authentication and order creation still validate against ADMIN. Checkout reads the customer's cart from CUSTOMER, then writes the order, order items, payment and stock changes in ADMIN; the selected cart rows are removed from CUSTOMER.
+
+When an existing CUSTOMER spreadsheet is upgraded, the schema migration moves former per-product wishlist rows into `Wishlists` + `WishlistItems`, attaches old cart rows to `Carts`, and carries forward customer preferences/profile details. When replacing the CUSTOMER SHEET ID, the migration copies customer-owned records from the previous CUSTOMER sheet and legacy customer-owned records from ADMIN, but does not copy orders/payments/returns/reviews out of ADMIN.
+
+The primary database keeps one active ConnectionProfiles row per role, used to store the role-specific folder and Web App URL. The tenant schema migrates automatically per connected spreadsheet version; no need to run setupSystem() again. After updating `code.gs`, run `authorizeConnectionProfileServices()` once in the Apps Script editor if Google requests Drive/external-request scopes. New image uploads and files use the role's FOLDER ID; ADMIN backups use the ADMIN folder. If no role-specific folder is configured, the global FOLDER_ID remains the fallback.
 
 ## Loading large client-side code
 
