@@ -1,4 +1,4 @@
-# NOVA SHOP v1.5.3
+# NOVA SHOP v1.5.4
 
 Google Apps Script multi-vendor marketplace.
 
@@ -42,7 +42,7 @@ ADMIN primary IDs and legacy API hashes are stored in Apps Script Script Propert
 
 See [API_GUIDE.md](API_GUIDE.md) for setup steps, request examples, slot mapping, responses and security guidance.
 
-## Fixed connection settings by role (v1.5.3)
+## Fixed connection settings by role (v1.5.4)
 
 The **ตั้งค่าระบบ** page displays three fixed role cards:
 - **เจ้าของระบบ (ADMIN)** — primary SHEET ID, FOLDER ID and WEB APP URL.
@@ -71,14 +71,14 @@ The frontend JavaScript is deliberately kept in a separate Apps Script HTML file
 
 
 **Legacy data note:** If older CUSTOMER/VENDOR spreadsheets already contain `Orders`, `OrderItems`, `Payments`, `ReturnRequests` or `Reviews` tabs from the previous mirror design, version 1.5.0 leaves those tabs untouched to avoid deleting historical data. They are no longer authoritative or updated by the new flow. After taking a backup and confirming ADMIN contains the full transaction history, an administrator may archive those old tabs manually.
-## General and system settings (v1.5.3)
+## General and system settings (v1.5.4)
 
 - The admin sidebar now groups **ตั้งค่าทั่วไป**, **ตั้งค่าประกาศ**, and **ตั้งค่าระบบ** under **การตั้งค่า**.
 - General settings contains platform identity, language/timezone, commerce rules, support contact, and registration settings.
 - System settings contains the ADMIN, shared CUSTOMER, and per-shop VENDOR database connection cards.
 - System settings keep three role-based database cards: ADMIN, shared CUSTOMER, and per-shop VENDOR.
 
-## Announcement manager and role targeting (v1.5.3)
+## Announcement manager and role targeting (v1.5.4)
 
 - **ตั้งค่าประกาศ** is a list-first page with a blue **＋ สร้างประกาศใหม่** action, an immediate status switch, and edit/delete controls.
 - The editor opens in a slide-over drawer. CUSTOMER can use only `Top Announcement Bar` and `Popup Modal`; VENDOR can use only `Inline Alert` and `Scrolling Marquee / News Ticker Bar`.
@@ -86,7 +86,7 @@ The frontend JavaScript is deliberately kept in a separate Apps Script HTML file
 - Audience is selected as `customer` or `vendor`. CUSTOMER notices render in selected customer pages; VENDOR notices render below the workspace navbar in selected shop-admin tabs and on the shop-admin account page. The VENDOR ticker uses a colored background and larger text.
 - New `Announcements` columns are `display_mode`, `image_url`, `target_url`, `audience`, and `page_target`. Page targeting supports all relevant pages or a specific home, account, order history, dashboard, products, orders, chats, payouts, or shop settings page. Existing notice rows are preserved; legacy `all` audience rows are filtered by each role's permitted display modes.
 
-## Role-specific announcement placements (v1.5.3)
+## Role-specific announcement placements (v1.5.4)
 
 - CUSTOMER display formats: `top_bar`, `popup`; page targets: `all`, `home`, `account`, `orders`.
 - VENDOR display formats: `inline`, `marquee`; page targets: `all`, `overview`, `products`, `orders`, `chats`, `payouts`, `shop`, `account`.
