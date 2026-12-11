@@ -5,3 +5,7 @@
     <p>กำลังโหลดคลังสินค้าจาก Google Sheets…</p>
   </section>
 </template>
+
+<template id="nova-page--inventory-shell">
+  <div class="nova-page-shell" data-page-shell="-inventory"><div data-page-content></div></div>
+</template>
