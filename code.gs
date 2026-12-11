@@ -2084,11 +2084,38 @@ function saveRoleConnectionProfile_(ss,scopeType,scopeId,values) {
   return profileId;
 }
 function tenantConnectionsObject_(ss) {
-  const rows=records_(ss,'TenantConnections'),shops=records_(ss,'Shops'),customer=rows.find(x=>x.tenant_type==='customer'&&x.tenant_id==='CUSTOMER'&&x.status==='active')||null,customerProfile=roleConnectionProfile_(ss,'customer','CUSTOMER');
-  const customerBase={folderId:customerProfile?.folder_id||'',webAppUrl:customerProfile?.web_app_url||'',profileId:customerProfile?.profile_id||''};
+  const rows=records_(ss,'TenantConnections'),shops=records_(ss,'Shops');
+  const customer=rows.filter(x=>x.tenant_type==='customer'&&x.tenant_id==='CUSTOMER')
+    .sort((a,b)=>String(b.updated_at||b.created_at||'').localeCompare(String(a.updated_at||a.created_at||'')))[0]||null;
+  const customerActive=customer&&customer.status==='active';
+  const customerProfile=roleConnectionProfile_(ss,'customer','CUSTOMER');
+  const customerBase={
+    folderId:customerProfile?.folder_id||'',
+    webAppUrl:customerProfile?.web_app_url||'',
+    profileId:customerProfile?.profile_id||''
+  };
   return {
-    customer:Object.assign(customer?{configured:true,spreadsheetId:customer.spreadsheet_id,last4:customer.api_key_last4||'',apiConfigured:!!customer.api_key_hash,status:customer.status}:{configured:false,spreadsheetId:'',last4:'',apiConfigured:false,status:'not-configured'},customerBase),
-    vendors:rows.filter(x=>x.tenant_type==='vendor'&&x.status==='active').map(x=>{const shop=shops.find(s=>String(s.shop_id)===String(x.shop_id))||{},profile=roleConnectionProfile_(ss,'vendor',String(x.shop_id||x.tenant_id));return {shopId:String(x.shop_id||x.tenant_id),shopName:String(shop.shop_name||'ร้านค้า'),spreadsheetId:String(x.spreadsheet_id||''),last4:String(x.api_key_last4||''),apiConfigured:!!x.api_key_hash,status:String(x.status||'inactive'),folderId:profile?.folder_id||'',webAppUrl:profile?.web_app_url||'',profileId:profile?.profile_id||''};})
+    customer:Object.assign(customerActive?{
+      configured:true,spreadsheetId:customer.spreadsheet_id,last4:customer.api_key_last4||'',
+      apiConfigured:!!customer.api_key_hash,status:customer.status
+    }:{
+      configured:false,spreadsheetId:customerProfile?.spreadsheet_id||customer?.spreadsheet_id||'',
+      last4:'',apiConfigured:false,status:'not-configured'
+    },customerBase),
+    vendors:shops.filter(shop=>String(shop.is_official)!=='true').map(shop=>{
+      const connection=rows.filter(x=>x.tenant_type==='vendor'&&String(x.tenant_id)===String(shop.shop_id))
+        .sort((a,b)=>String(b.updated_at||b.created_at||'').localeCompare(String(a.updated_at||a.created_at||'')))[0]||null;
+      const active=connection&&connection.status==='active';
+      const profile=roleConnectionProfile_(ss,'vendor',String(shop.shop_id));
+      return {
+        shopId:String(shop.shop_id),shopName:String(shop.shop_name||'ร้านค้า'),
+        spreadsheetId:String(active?connection.spreadsheet_id:(profile?.spreadsheet_id||connection?.spreadsheet_id||'')),
+        last4:active?String(connection.api_key_last4||''):'',
+        apiConfigured:!!(active&&connection.api_key_hash),
+        status:active?'active':'not-configured',
+        folderId:profile?.folder_id||'',webAppUrl:profile?.web_app_url||'',profileId:profile?.profile_id||''
+      };
+    })
   };
 }
 function tenantHeaders_(type,table) {
