@@ -2230,6 +2230,7 @@
   }
   function renderChatWorkspace(options={}){
     const host=document.querySelector('[data-chat-workspace-host]');if(!host)return;
+    if(state.chatLoading&&!state.chatData){host.innerHTML=chatWorkspaceLoadingSkeletonMarkup();return;}
     const oldTextarea=host.querySelector('.chat-compose-input'),draft=oldTextarea?.value||'';
     const oldNote=host.querySelector('#chat-note-input'),noteDraft=oldNote?.value;
     const oldCRMName=host.querySelector('#chat-crm-display-name'),crmNameDraft=oldCRMName?.value;
