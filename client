@@ -23,7 +23,7 @@
     const saved=readWorkspaceRoute();
     if(!saved.userId||String(saved.userId)!==String(state.user?.userId||'')||String(saved.role)!==String(state.user?.role||''))return false;
     const role=String(state.user?.role||'');
-    const adminAllowed=['dashboard','products','categories','inventory','orders','payments','shipping','customers','sellers','chats','official-store','official-products','official-orders','official-chats','flash-deals','returns','payouts','promotions','coupons','reviews','banners','reports','store-settings','roles','activity','subscribers','demo-data','backups'];
+    const adminAllowed=['dashboard','products','categories','inventory','orders','payments','shipping','customers','sellers','chats','official-store','official-products','official-orders','official-chats','flash-deals','returns','payouts','promotions','coupons','reviews','banners','announcements','reports','general-settings','store-settings','roles','activity','subscribers','demo-data','backups'];
     const vendorAllowed=['overview','products','orders','chats','payouts','shop'];
     if(role==='admin'){
       state.view=['admin','store','account'].includes(saved.view)?saved.view:'admin';
@@ -464,7 +464,9 @@
     {label:'คำสั่งซื้อและบริการ',icon:'bag',items:[['orders','คำสั่งซื้อ'],['payments','การชำระเงิน'],['shipping','การจัดส่ง'],['customers','ลูกค้า'],['sellers','ผู้ขายและร้านค้า'],['chats','แชตกับร้านค้า']]},
     {label:'ร้านค้าทางการ',icon:'store',items:[['official-store','ร้านค้าทางการ'],['official-products','สินค้าร้านค้าทางการ'],['official-orders','คำสั่งซื้อร้านค้าทางการ'],['official-chats','แชตลูกค้าร้านค้าทางการ']]},
     {label:'การตลาดและการมีส่วนร่วม',icon:'tag',items:[['flash-deals','แฟลชดีล'],['returns','คืนสินค้า/คืนเงิน'],['payouts','จ่ายเงินผู้ขาย'],['promotions','โปรโมชั่น'],['coupons','คูปอง'],['reviews','รีวิว'],['banners','แบนเนอร์']]},
-    {label:'รายงานและการตั้งค่า',icon:'chart',items:[['reports','รายงาน'],['store-settings','ตั้งค่าระบบ'],['roles','ผู้ใช้งานและสิทธิ์'],['activity','บันทึกกิจกรรม'],['subscribers','ผู้รับข่าวสาร'],['demo-data','ข้อมูลตัวอย่าง'],['backups','สำรองข้อมูล']]}
+    {label:'รายงาน',icon:'chart',items:[['reports','รายงาน']]},
+    {label:'การตั้งค่า',icon:'settings',items:[['general-settings','ตั้งค่าทั่วไป'],['announcements','ตั้งค่าประกาศ'],['store-settings','ตั้งค่าระบบ']]},
+    {label:'การจัดการระบบ',icon:'shield-check',items:[['roles','ผู้ใช้งานและสิทธิ์'],['activity','บันทึกกิจกรรม'],['subscribers','ผู้รับข่าวสาร'],['demo-data','ข้อมูลตัวอย่าง'],['backups','สำรองข้อมูล']]}
   ];
   const adminTabs=adminGroups.flatMap(g=>g.items.map(x=>({id:x[0],label:x[1]})));
   const adminTitle=id=>adminTabs.find(x=>x.id===id)?.label||'แดชบอร์ด';
