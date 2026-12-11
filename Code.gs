@@ -749,7 +749,7 @@ function getVendorModuleData(token,module){
     // Preserve legacy role repair for accounts whose shop is missing or not approved.
     if(!shop||['pending','rejected'].includes(String(shop.status||'')))return getAccountData(token);
     const mod=String(module||'overview');
-    const data={user:publicUser_(user),shop:adminShop_(shop)};
+    const data={user:publicUser_(user),shop:adminShop_(shop),preferences:publicAccountPreferences_(getAccountPreferences_(ss,user),user)};
     const shopProducts=()=>records_(ss,'Products').filter(p=>String(p.shop_id)===String(shop.shop_id)).sort(descDate_).map(publicProductBasic_);
     const shopOrders=()=>{
       const rows=records_(ss,'Orders').filter(o=>String(o.shop_id)===String(shop.shop_id)).sort(descDate_);
