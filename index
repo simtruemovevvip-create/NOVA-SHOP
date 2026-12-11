@@ -2592,7 +2592,182 @@ body[data-theme="dark"] .chat-composer-area .btn.primary{background:#2563eb!impo
     }
     body[data-theme="dark"] .nova-customer-tenant-card .nova-tenant-store-card,body[data-theme="dark"] .nova-vendor-tenant-card .nova-tenant-store-card{background:#0d1117;border-color:#30363d}
 
-</style>
+
+    /* Database connection cards: compact labels, clear inputs and horizontal actions */
+    .nova-tenant-storage-grid{
+      grid-template-columns:repeat(3,minmax(0,1fr));
+      align-items:stretch;
+    }
+    .nova-tenant-storage-editor{
+      display:grid;
+      grid-template-columns:minmax(0,1fr);
+      gap:12px;
+      min-width:0;
+    }
+    .nova-tenant-storage-editor .nova-settings-field{
+      display:grid;
+      grid-template-columns:minmax(0,1fr);
+      gap:6px;
+      min-width:0;
+      width:100%;
+    }
+    .nova-tenant-storage-editor .nova-settings-field>span{
+      display:grid;
+      gap:3px;
+      font-size:11px;
+      line-height:1.4;
+      font-weight:700;
+      color:var(--text,#111827);
+    }
+    .nova-tenant-storage-editor .nova-settings-field>span b{
+      display:block;
+      font-size:11px;
+      font-weight:800;
+      line-height:1.4;
+    }
+    .nova-tenant-storage-editor .nova-settings-field>span small{
+      display:block;
+      font-size:9px;
+      line-height:1.45;
+      font-weight:400;
+      color:var(--muted,#6b7280);
+    }
+    .nova-tenant-storage-editor input.field{
+      display:block;
+      width:100%;
+      min-width:0;
+      min-height:40px;
+      padding:10px 11px;
+      color:#111827!important;
+      background:#F3F4F6!important;
+      border:1px solid #E5E7EB!important;
+      border-radius:8px!important;
+      box-shadow:none!important;
+      font-size:11px;
+    }
+    .nova-tenant-storage-editor input.field:focus{
+      outline:none;
+      border-color:#9CA3AF!important;
+      box-shadow:0 0 0 3px rgba(156,163,175,.16)!important;
+    }
+    .nova-tenant-action-bar{
+      display:grid;
+      grid-template-columns:repeat(3,minmax(0,1fr));
+      align-items:stretch;
+      gap:7px;
+      width:100%;
+      min-width:0;
+      margin-top:5px;
+    }
+    .nova-tenant-action-bar .btn{
+      display:flex;
+      width:100%;
+      min-width:0;
+      min-height:38px;
+      padding:8px 5px;
+      justify-content:center;
+      text-align:center;
+      white-space:normal;
+      overflow-wrap:anywhere;
+      font-size:10px;
+      line-height:1.35;
+    }
+    .nova-tenant-action-bar .btn:disabled{
+      opacity:.42;
+    }
+    .nova-customer-storage-content{
+      display:grid;
+      grid-template-columns:minmax(0,1fr);
+      gap:12px;
+      width:100%;
+      min-width:0;
+      margin:0;
+      padding:0;
+      border:0;
+      border-radius:0;
+      background:transparent;
+      box-shadow:none;
+    }
+    .nova-customer-tenant-card .nova-tenant-store-head{
+      align-items:center;
+      min-width:0;
+      padding-bottom:9px;
+      border-bottom:1px solid var(--border,#E5E7EB);
+    }
+    .nova-customer-tenant-card .nova-tenant-store-head>div{
+      min-width:0;
+    }
+    .nova-customer-tenant-card .nova-tenant-meta,
+    .nova-vendor-tenant-card .nova-tenant-meta{
+      min-width:0;
+      gap:8px;
+    }
+    .nova-vendor-tenant-card .nova-tenant-vendor-list{
+      display:grid;
+      grid-template-columns:minmax(0,1fr);
+      gap:10px;
+      height:auto!important;
+      max-height:none!important;
+      overflow:visible!important;
+      overscroll-behavior:visible;
+      padding:0;
+    }
+    .nova-vendor-tenant-card .nova-tenant-store-card{
+      min-width:0;
+      width:100%;
+      overflow:visible;
+      padding:12px;
+    }
+    .nova-vendor-tenant-card .nova-tenant-store-head{
+      align-items:flex-start;
+      min-width:0;
+    }
+    .nova-vendor-tenant-card .nova-tenant-storage-editor{
+      overflow:visible;
+    }
+    @media(max-width:1000px){
+      .nova-tenant-storage-grid{
+        grid-template-columns:repeat(2,minmax(0,1fr));
+      }
+      .nova-vendor-tenant-card{
+        grid-column:1/-1;
+      }
+    }
+    @media(max-width:700px){
+      .nova-tenant-storage-grid{
+        grid-template-columns:minmax(0,1fr);
+      }
+      .nova-vendor-tenant-card{
+        grid-column:auto;
+      }
+      .nova-tenant-role-card{
+        min-width:0;
+      }
+      .nova-tenant-action-bar{
+        grid-template-columns:repeat(3,minmax(0,1fr));
+        gap:6px;
+      }
+      .nova-tenant-action-bar .btn{
+        min-height:40px;
+        padding:7px 4px;
+        font-size:9px;
+      }
+      .nova-vendor-tenant-card .nova-tenant-vendor-list{
+        max-height:none!important;
+        overflow:visible!important;
+      }
+    }
+    body[data-theme="dark"] .nova-tenant-storage-editor .nova-settings-field>span{
+      color:#e7ebf2;
+    }
+    body[data-theme="dark"] .nova-tenant-storage-editor .nova-settings-field>span small{
+      color:#9ca3af;
+    }
+    body[data-theme="dark"] .nova-customer-tenant-card .nova-tenant-store-head{
+      border-bottom-color:#30363d;
+    }
+
+  </style>
 </head>
 <body>
   <div id="app"><div class="loading"><div class="loading-card"><div class="spinner"></div>กำลังเชื่อมต่อฐานข้อมูล NOVA SHOP...</div></div></div>
