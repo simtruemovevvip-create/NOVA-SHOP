@@ -63,7 +63,7 @@
   const prefGet = key => { try { return window.localStorage.getItem(key) || ''; } catch(e) { return ''; } };
   const prefSet = (key,value) => { try { window.localStorage.setItem(key,value); } catch(e) {} };
   let savedGroups={};try{savedGroups=JSON.parse(prefGet('nova_sidebar_groups')||'{}')||{};}catch(e){}
-  const state = {token:storageGet('nova_token')||String(window.NOVA_PREAUTH_TOKEN||''),user:null,data:null,account:null,view:'store',authMode:'login',authTwoFactorRequired:false,authLoginDraft:null,resetIdentifier:'',category:'ทั้งหมด',query:'',sort:'popular',modal:null,cartOpen:false,wishlist:[],selectedProduct:null,editProduct:null,productImage:'',orders:[],adminTab:'dashboard',adminData:null,adminCache:{},adminRequests:{},memberDetail:null,memberReturnTab:'roles',passwordChangeRequired:false,chatThreadId:'',chatThreadMenuId:'',chatData:null,chatRailTab:'chat',chatFilter:'all',chatPartyFilter:'all',chatSupportMode:false,chatSearch:'',chatNoteDraft:null,chatPollTimer:null,chatPollScope:'',chatPollBusy:false,chatPollVersion:0,chatLastSignature:'',chatMarkedThreads:{},chatPendingEcho:[],chatCrmExpanded:prefGet('nova_chat_crm_expanded')!=='0',chatEmojiOpen:false,chatAttachmentDraft:null,forceShopId:'',shopId:'',shopCategory:'ทั้งหมด',shopReturnView:'store',vendorTab:'overview',busy:false,theme:prefGet('nova_theme')||'light',sidebarCollapsed:prefGet('nova_sidebar_collapsed')==='1',mobileSidebarOpen:false,sidebarGroups:savedGroups,workspacePopover:'',sidebarNotificationCounts:{},sidebarNotificationTimer:null,chatOptimisticCRM:{},chatOptimisticThreadPrefs:{},chatQuickAutocomplete:null,
+  const state = {token:storageGet('nova_token')||String(window.NOVA_PREAUTH_TOKEN||''),user:null,data:null,account:null,view:'store',authMode:'login',authTwoFactorRequired:false,authLoginDraft:null,resetIdentifier:'',category:'ทั้งหมด',query:'',sort:'popular',modal:null,cartOpen:false,wishlist:[],selectedProduct:null,editProduct:null,productImage:'',orders:[],adminTab:'dashboard',adminData:null,adminCache:{},adminRequests:{},memberDetail:null,memberReturnTab:'roles',passwordChangeRequired:false,chatThreadId:'',chatThreadMenuId:'',chatData:null,chatRailTab:'chat',chatFilter:'all',chatPartyFilter:'all',chatSupportMode:false,chatSearch:'',chatNoteDraft:null,chatPollTimer:null,chatPollScope:'',chatPollBusy:false,chatPollVersion:0,chatLastSignature:'',chatMarkedThreads:{},chatPendingEcho:[],chatCrmExpanded:prefGet('nova_chat_crm_expanded')!=='0',chatEmojiOpen:false,chatAttachmentDraft:null,forceShopId:'',shopId:'',shopCategory:'ทั้งหมด',shopReturnView:'store',vendorTab:'overview',vendorCache:{},vendorRequests:{},vendorLoadingModule:'',vendorModuleError:'',busy:false,theme:prefGet('nova_theme')||'light',sidebarCollapsed:prefGet('nova_sidebar_collapsed')==='1',mobileSidebarOpen:false,sidebarGroups:savedGroups,workspacePopover:'',sidebarNotificationCounts:{},sidebarNotificationTimer:null,chatOptimisticCRM:{},chatOptimisticThreadPrefs:{},chatQuickAutocomplete:null,
     customerChatOpen:false,customerChatExpanded:false,customerChatSelectedThreadId:'',customerChatData:null,customerChatTargetShopId:'',customerChatContextProductId:'',customerChatPinnedProduct:null,customerChatInquiryProduct:null,customerChatInquiryProducts:[],customerChatInquiryHidden:false,customerChatDraft:'',customerChatAttachment:null,customerChatAttachedOrder:'',customerChatEmojiOpen:false,customerChatProductPickerOpen:false,customerChatOrderPickerOpen:false,customerChatPinnedCollapsed:false,customerChatShowThreadList:true,customerChatSearch:'',customerChatFilter:'all',customerChatProductSearch:'',customerChatPickerSelectedId:'',customerChatPickerSelectedIds:[],customerChatHeaderPopoverOpen:false,customerChatProductSending:false,customerChatPollTimer:null,customerChatPollBusy:false,customerChatSignature:'',customerChatLastPoll:0,customerChatLoading:false,cartSelectedProductIds:null,cartCouponCode:'',cartCouponPreview:null,cartCouponBusy:false,syncPending:0,bootBusy:false,announcementDismissed:{},pendingWorkspaceViewport:null};
   function readWorkspaceRoute(){
     try{const raw=storageGet('nova_workspace_route')||prefGet('nova_workspace_route')||'{}';return JSON.parse(raw)||{};}catch(e){return {};}
@@ -265,7 +265,9 @@
   async function fetchAdminModuleFresh(id){
     const r=await call('getAdminModuleData',state.token,id);
     if(!r||!r.ok)throw new Error(r?.message||'บันทึกแล้ว แต่โหลดข้อมูลล่าสุดไม่สำเร็จ');
-    const data=r.data||{module:id};state.adminData=data;state.adminCache[id]=data;return data;
+    const data=r.data||{module:id};state.adminCache[id]=data;
+    if(state.view==='admin'&&state.adminTab===id)state.adminData=data;
+    return data;
   }
   function replaceWorkspaceModuleOnly(){
     const current=document.querySelector('[data-workspace-module-content]');
@@ -290,7 +292,9 @@
         return;
       }
       if(state.view==='vendor'){
-        await refreshAccount();
+        const vendorData=await loadVendorModuleData(state.vendorTab,true);
+        applyVendorModuleData(vendorData);
+        if(state.vendorTab==='chats')await fetchChatWorkspace({paint:false});
         replaceWorkspaceModuleOnly();
         toast(message);
         if(refreshPublicData)refreshPublic().catch(err=>console.warn('Public refresh after save:',err));
@@ -320,17 +324,86 @@
     const result=await call(name,...args);
     if(!result||!result.ok)throw new Error(result?.message||'ไม่สามารถดำเนินการได้');
     if(state.user?.role==='admin'&&!['getAppData','getAccountData'].includes(name))invalidateAdminCache();
+    if(state.user?.role==='vendor'&&!['getAppData','getAccountData'].includes(name))invalidateVendorCache();
     return result;
   }
   async function refreshPublic(){const r=await run('getAppData',state.token);state.data=r;state.user=r.user||null;return r}
-  async function loadVendorModuleData(id=state.vendorTab){
-    const r=await call('getVendorModuleData',state.token,id);
-    if(!r||!r.ok)throw new Error(r?.message||'ไม่สามารถโหลดข้อมูลหน้าร้านค้าได้');
-    const data=r.data||r;
-    state.account=data;
-    state.user=data.user||state.user;
-    if(Array.isArray(data.wishlist))state.wishlist=data.wishlist;
-    return data;
+  async function loadVendorModuleData(id=state.vendorTab,force=false){
+    const mod=String(id||'overview');
+    if(!force&&state.vendorCache[mod])return state.vendorCache[mod];
+    if(state.vendorRequests[mod])return state.vendorRequests[mod];
+    const request=(async()=>{
+      const r=await call('getVendorModuleData',state.token,mod);
+      if(!r||!r.ok)throw new Error(r?.message||'ไม่สามารถโหลดข้อมูลหน้าร้านค้าได้');
+      const data=r.data||r;
+      state.vendorCache[mod]=data;
+      return data;
+    })().finally(()=>{delete state.vendorRequests[mod];});
+    state.vendorRequests[mod]=request;
+    return request;
+  }
+  function applyVendorModuleData(data){
+    const previous=state.account||{};
+    const next={
+      user:data?.user||previous.user||state.user,
+      shop:data&&Object.prototype.hasOwnProperty.call(data,'shop')?data.shop:(previous.shop||null),
+      preferences:data?.preferences||previous.preferences||{}
+    };
+    ['products','orders','payouts'].forEach(key=>{
+      if(data&&Object.prototype.hasOwnProperty.call(data,key))next[key]=data[key];
+    });
+    state.account=next;
+    state.user=next.user||state.user;
+    if(Array.isArray(data?.wishlist))state.wishlist=data.wishlist;
+    return next;
+  }
+  async function activateVendorModule(id=state.vendorTab,force=false){
+    const allowed=['overview','products','orders','chats','payouts','shop'];
+    const mod=allowed.includes(String(id||''))?String(id):'overview';
+    state.vendorTab=mod;
+    state.workspacePopover='';
+    state.mobileSidebarOpen=false;
+    stopChatRealtime();
+    state.chatThreadId='';
+    state.chatThreadMenuId='';
+    state.chatSupportMode=false;
+    state.chatNoteDraft=null;
+    state.chatLastSignature='';
+    if(mod==='chats'){
+      state.chatData=null;state.chatLoading=true;state.chatFilter='all';state.chatPartyFilter='all';state.chatSearch='';
+    }else{
+      state.chatLoading=false;
+    }
+    state.vendorModuleError='';
+    const cached=!force?state.vendorCache[mod]:null;
+    if(cached){
+      applyVendorModuleData(cached);
+      state.vendorLoadingModule='';
+      render({preserveMainScroll:false});
+      return cached;
+    }
+    state.vendorLoadingModule=mod;
+    render({preserveMainScroll:false});
+    startTopProgress();
+    try{
+      const data=await loadVendorModuleData(mod,force);
+      if(state.view==='vendor'&&state.vendorTab===mod){
+        applyVendorModuleData(data);
+        state.vendorLoadingModule='';
+        state.vendorModuleError='';
+        render();
+      }
+      return data;
+    }catch(err){
+      if(state.view==='vendor'&&state.vendorTab===mod){
+        state.vendorLoadingModule='';
+        state.vendorModuleError=err?.message||String(err);
+        render();
+      }
+      throw err;
+    }finally{
+      finishTopProgress();
+    }
   }
   async function refreshAccount(){if(!state.token){state.account=null;syncGlobalState();return null}const r=await run('getAccountData',state.token);state.account=r;state.user=r.user||state.user;state.wishlist=r.wishlist||state.wishlist;syncGlobalState();return r}
   async function refreshSidebarNotificationCounts(){
@@ -388,7 +461,8 @@
                 state.account=account;state.user=account.user||state.user;
                 state.wishlist=account.wishlist||state.wishlist;render();
               }else if(role==='vendor'){
-                await loadVendorModuleData(state.vendorTab||'overview');
+                const vendorData=await loadVendorModuleData(state.vendorTab||'overview',true);
+                applyVendorModuleData(vendorData);
                 if(!roleCanOpen(state.user?.role)){showRoleAccessDenied(state.user?.role);return;}
                 if(state.user?.role!=='vendor'){
                   state.view='store';await refreshPublic();render();
@@ -455,7 +529,8 @@
           state.account=account;state.user=account.user||state.user;
           state.wishlist=account.wishlist||[];render();
         }else{
-          await loadVendorModuleData(state.vendorTab||'overview');
+          const vendorData=await loadVendorModuleData(state.vendorTab||'overview',true);
+          applyVendorModuleData(vendorData);
           if(!roleCanOpen(state.user?.role)){showRoleAccessDenied(state.user?.role);return;}
           render();
           if(state.user?.role==='vendor'&&state.vendorTab==='chats'){
@@ -465,6 +540,49 @@
         startSidebarNotificationPolling();
         restoreWorkspaceViewport();
         return;
+      }
+
+      // Auto entry with an authenticated ADMIN/VENDOR should restore only the private workspace module.
+      // Do not download the public marketplace catalogue merely to open an owner/seller dashboard.
+      if(APP_ROLE==='auto'&&state.token){
+        const identity=window.NOVA_PREAUTH_IDENTITY||await call('getSessionIdentity',state.token);
+        if(identity&&identity.ok&&identity.user&&['admin','vendor'].includes(String(identity.user.role||''))){
+          state.user=identity.user;
+          if(identity.mustChangePassword){
+            state.passwordChangeRequired=true;state.data=emptyAppData();state.view='auth';render();
+            requiredPasswordChangeModal();return;
+          }
+          if(!roleCanOpen(state.user.role)){showRoleAccessDenied(state.user.role);return;}
+          updateAutoRoleUrl(state.user.role);
+          const routeRestored=restoreWorkspaceRoute();
+          if(!routeRestored){
+            state.view=state.user.role==='admin'?'admin':'vendor';
+            state.adminTab='dashboard';state.vendorTab='overview';
+            state.chatThreadId='';state.chatSupportMode=false;
+          }
+          if(state.user.role==='admin'&&!['admin','account'].includes(state.view))state.view='admin';
+          if(state.user.role==='vendor'&&!['vendor','account'].includes(state.view))state.view='vendor';
+          state.data=emptyAppData();state.account=null;state.adminData=null;
+          if(state.user.role==='admin'&&state.view==='account'){
+            const account=await call('getAccountData',state.token);
+            if(!account||!account.ok)throw new Error(account?.message||'โหลดข้อมูลบัญชีเจ้าของระบบไม่สำเร็จ');
+            state.account=account;state.user=account.user||state.user;render();
+          }else if(state.user.role==='admin'){
+            await loadAdminModule(state.adminTab||'dashboard',true);
+          }else if(state.view==='account'){
+            const account=await call('getAccountData',state.token);
+            if(!account||!account.ok)throw new Error(account?.message||'โหลดข้อมูลบัญชีร้านค้าไม่สำเร็จ');
+            state.account=account;state.user=account.user||state.user;render();
+          }else{
+            const vendorData=await loadVendorModuleData(state.vendorTab||'overview',true);
+            applyVendorModuleData(vendorData);render();
+            if(state.vendorTab==='chats'){state.chatData=null;fetchChatWorkspace({paint:true,initial:true});}
+          }
+          startSidebarNotificationPolling();
+          if(state.user?.role==='customer')startCustomerChatRealtime();
+          restoreWorkspaceViewport();
+          return;
+        }
       }
 
       // Customer and legacy auto entry keep the public storefront behaviour.
@@ -821,6 +939,7 @@
     return request;
   }
   function invalidateAdminCache(){Object.keys(state.adminCache).forEach(key=>delete state.adminCache[key]);}
+  function invalidateVendorCache(){Object.keys(state.vendorCache||{}).forEach(key=>delete state.vendorCache[key]);}
   function adminPanel(title,sub,body,action=''){return `<section class="table-panel"><div class="table-top"><div><b>${title}</b><div class="panel-sub">${sub||''}</div></div>${action}</div>${body}</section>`}
   function adminTableSection(title,sub,body,action=''){
     const combinedTitles=['คำสั่งซื้อล่าสุด','ประวัติการเคลื่อนไหวสต็อก','ยอดขายรายเดือน','ยอดขายตามร้านค้า','ยอดขายตามหมวดหมู่'];
@@ -1924,6 +2043,12 @@
   }
 
   function adminPage(){const tab=state.adminTab;return `<div class="workspace-page admin-workspace"><div class="workspace-layout ${state.sidebarCollapsed?'is-collapsed':''} ${state.mobileSidebarOpen?'mobile-open':''}">${state.mobileSidebarOpen?'<button class="sidebar-backdrop" data-action="close-mobile-sidebar" aria-label="ปิดเมนู"></button>':''}${adminSide()}<div class="workspace-main-area">${workspaceHeader('admin')}<main class="dashboard-content workspace-content"><div class="content-heading admin-content-heading"><div><h2>${adminTitle(tab)}</h2></div><button class="btn workspace-refresh-btn" data-action="refresh-admin">↻ รีเฟรชข้อมูล</button></div><div class="workspace-module-content" data-workspace-module-content>${state.adminLoadingModule===tab?adminLoadingMarkup(tab):state.adminData?.module==='__error__'?`<div class="panel"><b>ไม่สามารถโหลดข้อมูลหน้านี้ได้</b><p class="panel-sub">${esc(state.adminData.error||'เกิดข้อผิดพลาด')}</p><button type="button" class="btn primary" data-action="refresh-admin">ลองอีกครั้ง</button></div>`:adminModuleBody()}</div></main></div></div></div>`;}
+  function vendorLoadingMarkup(tab){
+    if(tab==='chats')return chatWorkspaceSkeletonMarkup();
+    if(tab==='overview')return adminLoadingMarkup('dashboard');
+    if(tab==='shop')return adminLoadingMarkup('general-settings');
+    return tableSkeletonMarkup(tab==='products'?7:tab==='orders'?9:5,6);
+  }
   function vendorPage(){const a=state.account||{},shop=a.shop||{},tab=state.vendorTab;let body='';
     if(tab==='overview'){let orders=a.orders||[],items=a.products||[],sales=orders.reduce((s,o)=>s+Number(o.total),0);body=statCards([{icon:'💰',label:'ยอดขายรวม',value:cash(sales),note:'ยอดจากคำสั่งซื้อของร้าน'},{icon:'📦',label:'คำสั่งซื้อ',value:fmt(orders.length),note:'รายการทั้งหมด'},{icon:'🛍️',label:'สินค้า',value:fmt(items.length),note:'รายการสินค้าในร้าน'},{icon:'💳',label:'ยอดเงินร้านค้า',value:cash(shop.balance||0),note:'ยอดสุทธิที่ผ่านเงื่อนไขรับเงินแล้ว'}])+`<div class="panel" style="margin-top:14px"><h3 class="panel-title">สถานะร้านค้า</h3><p class="panel-sub">${shop.status==='approved'?'ร้านค้าของคุณได้รับอนุมัติแล้ว สามารถลงขายสินค้าได้':'ร้านค้าของคุณกำลังรอเจ้าของระบบตรวจสอบและอนุมัติ ก่อนเพิ่มสินค้าเพื่อเปิดขาย'}</p><div style="margin-top:12px">${badge(shop.status||'pending')}</div></div>`;}
     if(tab==='products'){body=`<div class="table-panel"><div class="table-top"><div><b>รายการสินค้าของฉัน</b><div class="panel-sub">จัดการราคา รายละเอียด และสต็อกสินค้า</div></div><button class="btn primary" data-action="new-product" ${shop.status==='approved'?'':'disabled'}>＋ เพิ่มสินค้า</button></div>${table(['รูปภาพ','สินค้า','หมวดหมู่','ราคา','สต็อก','สถานะ','จัดการ'],(a.products||[]).map(p=>`<tr><td>${productImageMarkup(p,46)}</td><td class="nova-product-table-name"><button type="button" class="table-text-link" data-action="product-detail" data-id="${esc(p.productId)}">${esc(safeDisplayText(p.name,'ไม่ระบุชื่อสินค้า'))}</button><div class="small muted">${esc(safeDisplayText(p.sku,'ยังไม่มี SKU'))}</div></td><td>${esc(p.categoryName)}</td><td>${cash(p.price)}</td><td>${fmt(p.stock)}</td><td>${badge(p.status)}</td><td><button class="btn sm" data-action="product-detail" data-id="${esc(p.productId)}" title="ดูรายละเอียด">ดูรายละเอียด</button> <button class="btn sm" data-action="edit-product" data-id="${esc(p.productId)}">แก้ไข</button> <button class="btn sm danger" data-action="delete-product" data-id="${esc(p.productId)}">ปิดขาย</button></td></tr>`).join(''))}</div>`;}
@@ -1931,6 +2056,8 @@
     if(tab==='chats'){body=`<div data-chat-workspace-host>${chatWorkspaceMarkup(state.chatData||{threads:[],selectedMessages:[],scope:'vendor'},'vendor')}</div>`;}
     if(tab==='payouts'){const pending=(a.payouts||[]).filter(x=>x.status==='pending').reduce((sum,x)=>sum+Number(x.amount||0),0);body=`<div class="panel admin-form-panel"><b>ยอดเงินร้านค้า</b><div class="admin-inline-kpis"><span>ยอดคงเหลือ <b>${cash(shop.balance||0)}</b></span><span>คำขอรอดำเนินการ <b>${cash(pending)}</b></span><span>ถอนได้โดยประมาณ <b>${cash(Math.max(0,Number(shop.balance||0)-pending))}</b></span></div><form id="vendor-payout-form" class="admin-form-grid"><label>จำนวนเงินที่ต้องการถอน<input class="field" type="number" name="amount" min="1" step="0.01" required></label><label>ธนาคาร<input class="field" name="bankName" required></label><label>ชื่อบัญชี<input class="field" name="accountName" required></label><label>เลขบัญชี<input class="field" name="accountNumber" required></label><div class="span2"><button class="btn primary">ส่งคำขอถอนเงิน</button></div></form></div>`+adminPanel('ประวัติการถอนเงิน','สถานะคำขอจ่ายเงินจากเจ้าของระบบ',table(['เลขคำขอ','ยอดเงิน','ธนาคาร','สถานะ','วันเวลา'],(a.payouts||[]).map(x=>`<tr><td>${esc(x.payout_id)}</td><td><b>${cash(x.amount)}</b></td><td>${esc(x.bank_name)}</td><td>${badge(x.status)}</td><td>${adminDate(x.requested_at)}</td></tr>`).join('')));}
     if(tab==='shop'){body=`<div class="panel" style="max-width:650px"><h3 class="panel-title">ข้อมูลร้านค้า</h3><p class="panel-sub">รายละเอียดร้านค้าที่แสดงบน Marketplace</p><form id="shop-profile-form" style="margin-top:16px"><div class="form-group"><label class="field-label">ชื่อร้านค้า</label><input class="field" name="shopName" required value="${esc(shop.name||'')}"></div><div class="form-group"><label class="field-label">โลโก้ร้านค้า</label>${imageUploadField('logoUrl','โลโก้ร้านค้า',shop.logoUrl||'')}</div><div class="form-group"><label class="field-label">ภาพปกร้านค้า</label>${imageUploadField('coverUrl','ภาพปกร้านค้า',shop.coverUrl||'')}</div><div class="form-group"><label class="field-label">รายละเอียดร้านค้า</label><textarea class="field" name="description" rows="4">${esc(shop.description||'')}</textarea></div><div class="notice ${shop.status==='approved'?'':'warning'}">สถานะปัจจุบัน: ${esc(statusText[shop.status]||'รออนุมัติ')} · ชื่อร้านและรายละเอียดจะแสดงบนหน้าร้านเมื่อได้รับอนุมัติ</div><button type="submit" class="btn primary" style="margin-top:14px">บันทึกข้อมูล</button></form></div>`;}
+    if(state.vendorLoadingModule===tab)body=vendorLoadingMarkup(tab);
+    else if(state.vendorModuleError)body='<div class="panel"><b>ไม่สามารถโหลดข้อมูลหน้านี้ได้</b><p class="panel-sub">'+esc(state.vendorModuleError)+'</p><button type="button" class="btn primary" data-action="refresh-vendor">ลองอีกครั้ง</button></div>';
     return `<div class="workspace-page vendor-workspace"><div class="workspace-layout ${state.sidebarCollapsed?'is-collapsed':''} ${state.mobileSidebarOpen?'mobile-open':''}">${state.mobileSidebarOpen?'<button class="sidebar-backdrop" data-action="close-mobile-sidebar" aria-label="ปิดเมนู"></button>':''}${vendorSide()}<div class="workspace-main-area">${workspaceHeader('vendor')}${announcementSurfaceMarkup('vendor',tab)}<main class="dashboard-content workspace-content"><div class="content-heading"><div><h2>${sellerTabs.find(x=>x.id===tab).label}</h2><p>${esc(shop.name||'ร้านค้าของฉัน')} · ${badge(shop.status||'pending')}</p></div></div><div class="workspace-module-content" data-workspace-module-content>${body}</div></main></div></div></div>`;
   }
   function paymentMethodLabel(method){return ({cod:'เก็บเงินปลายทาง',bank_transfer:'โอนเงินผ่านธนาคาร',promptpay:'พร้อมเพย์',card:'บัตรเครดิต/เดบิต'})[String(method||'').toLowerCase()]||safeDisplayText(method,'ไม่ระบุ');}
@@ -2660,7 +2787,7 @@
     state.customerChatShowThreadList=true;clearWorkspaceRoute();
 
     state.token=token;storageSet('nova_token',token);
-    state.adminCache={};state.adminRequests={};state.chatData=null;
+    state.adminCache={};state.adminRequests={};state.vendorCache={};state.vendorRequests={};state.vendorLoadingModule='';state.vendorModuleError='';state.chatData=null;
     state.chatThreadId='';state.chatThreadMenuId='';state.chatOptimisticThreadPrefs={};
     state.chatFilter='all';state.chatPartyFilter='all';state.chatSupportMode=false;
     state.chatSearch='';state.chatNoteDraft=null;state.chatMarkedThreads={};
@@ -2691,14 +2818,13 @@
     }else if(state.user.role==='vendor'){
       state.view='vendor';state.vendorTab='overview';
       render();
-      const account=await call('getAccountData',token);
-      if(!account||!account.ok)throw new Error(account?.message||'โหลดข้อมูลร้านค้าไม่สำเร็จ');
-      state.account=account;state.user=account.user||state.user;
+      const vendorData=await loadVendorModuleData('overview',true);
+      applyVendorModuleData(vendorData);
       if(!roleCanOpen(state.user.role)){
         showRoleAccessDenied(state.user.role);
         state.token='';storageRemove('nova_token');return false;
       }
-      state.wishlist=account.wishlist||[];render();
+      render();
     }else{
       state.view='store';
       // Customer catalogue is already present from the storefront visit before login.
@@ -2720,7 +2846,15 @@
     const b=e.target?.closest?.('[data-action],[data-view],[data-category],[data-auth-mode],[data-admin-tab],[data-vendor-tab],[data-password-toggle]');if(!b)return;
     let actionBusyButton=null;
     try{
-      if(b.dataset.view){pulseTopProgress();state.view=b.dataset.view;state.cartOpen=false;render();return}
+      if(b.dataset.view){
+        const targetView=String(b.dataset.view||'');
+        if(targetView==='vendor'&&state.user?.role==='vendor'){
+          state.view='vendor';state.cartOpen=false;
+          activateVendorModule(state.vendorTab,false).catch(()=>{});
+          return;
+        }
+        pulseTopProgress();state.view=targetView;state.cartOpen=false;render();return;
+      }
       if(b.dataset.category){pulseTopProgress();state.category=b.dataset.category;render();return}
       if(b.dataset.authMode){state.authMode=b.dataset.authMode;if(b.dataset.authMode!=='login'){state.authTwoFactorRequired=false;state.authLoginDraft=null;}state.view='auth';render();return}
       if(b.dataset.adminTab){
@@ -2734,7 +2868,7 @@
         else requestAnimationFrame(finishTopProgress);
         return;
       }
-      if(b.dataset.vendorTab){pulseTopProgress();state.workspacePopover='';state.mobileSidebarOpen=false;state.vendorTab=b.dataset.vendorTab;if(state.vendorTab==='chats'){state.chatThreadId='';state.chatData=null;state.chatLoading=true;state.chatFilter='all';state.chatPartyFilter='all';state.chatSupportMode=false;state.chatSearch='';state.chatNoteDraft=null;state.chatLastSignature='';}else{state.chatThreadId='';state.chatLoading=false;state.chatSupportMode=false;}render({preserveMainScroll:false});return}
+      if(b.dataset.vendorTab){activateVendorModule(b.dataset.vendorTab,false).catch(()=>{});return}
       if(b.hasAttribute('data-password-toggle')){const wrap=b.closest('.password-input-wrap'),input=wrap?.querySelector('input');if(input){const show=input.type==='password';input.type=show?'text':'password';b.classList.toggle('is-visible',show);b.setAttribute('aria-pressed',show?'true':'false');b.setAttribute('aria-label',show?'ซ่อนรหัสผ่าน':'แสดงรหัสผ่าน');}return;}
       const a=b.dataset.action,id=b.dataset.id;
       actionBusyButton=beginActionButton(b,'กำลังดำเนินการ...',shouldShowActionSpinner(a,b));
@@ -2804,7 +2938,7 @@
       if(a==='checkout-close'){if(e.target!==b)return;state.modal=null;renderCart();return}if(a==='close-cart'||a==='cart-overlay-close'){state.cartOpen=false;$('#modal-root').innerHTML='';state.modal=null;document.body.classList.remove('drawer-open');return}if(a==='cart-continue-shopping'){state.cartOpen=false;$('#modal-root').innerHTML='';state.modal=null;document.body.classList.remove('drawer-open');state.view='store';render();return}if(a==='checkout-back-to-cart'){state.modal=null;renderCart();return}
       if(a==='account'){state.view='account';await refreshAccount();render();return}
       if(a==='change-password'){passwordModal();return}
-      if(a==='logout'){state.workspacePopover='';state.mobileSidebarOpen=false;stopCustomerChatRealtime();state.customerChatOpen=false;state.customerChatData=null;state.customerChatSelectedThreadId='';state.customerChatTargetShopId='';state.customerChatInquiryProduct=null;state.customerChatPinnedProduct=null;state.customerChatDraft='';state.customerChatAttachment=null;state.customerChatAttachedOrder='';stopSidebarNotificationPolling();await run('logoutUser',state.token);state.token='';state.user=null;state.account=null;state.data.user=null;state.adminCache={};state.adminRequests={};state.adminData=null;storageRemove('nova_token');clearWorkspaceRoute();state.view=(APP_ROLE==='shop'||APP_ROLE==='admin')?'auth':'store';render();toast('ออกจากระบบแล้ว');return}
+      if(a==='logout'){state.workspacePopover='';state.mobileSidebarOpen=false;stopCustomerChatRealtime();state.customerChatOpen=false;state.customerChatData=null;state.customerChatSelectedThreadId='';state.customerChatTargetShopId='';state.customerChatInquiryProduct=null;state.customerChatPinnedProduct=null;state.customerChatDraft='';state.customerChatAttachment=null;state.customerChatAttachedOrder='';stopSidebarNotificationPolling();await run('logoutUser',state.token);state.token='';state.user=null;state.account=null;state.data.user=null;state.adminCache={};state.adminRequests={};state.vendorCache={};state.vendorRequests={};state.vendorLoadingModule='';state.vendorModuleError='';state.adminData=null;storageRemove('nova_token');clearWorkspaceRoute();state.view=(APP_ROLE==='shop'||APP_ROLE==='admin')?'auth':'store';render();toast('ออกจากระบบแล้ว');return}
       if(a==='browse'){document.getElementById('products-section')?.scrollIntoView({behavior:'smooth'});return}
       if(a==='clear-filter'){state.category='ทั้งหมด';state.query='';render();return}
       if(a==='detail'){const p=state.data.products.find(x=>x.productId===id);if(p){state.selectedProduct=p;openModal(`<div class="modal-head"><div><h2>รายละเอียดสินค้า</h2><div class="small muted">${esc(p.shopName)}</div></div><button class="close-btn" data-action="close-modal">×</button></div><div class="modal-body"><div style="background:#efeffb;border-radius:12px;height:220px;display:grid;place-items:center;overflow:hidden">${productImageUrl(p)?`<img src="${esc(productImageUrl(p))}" style="width:100%;height:100%;object-fit:contain">`:'<span style="font-size:88px">📦</span>'}</div><div class="small muted" style="margin-top:15px">${esc(p.categoryName)}</div><h2 style="font-size:19px;margin:6px 0">${esc(p.name)}</h2><div style="font-size:22px;color:var(--primary);font-weight:950">${cash(p.price)}</div>${p.compareAtPrice>p.price?`<div class="old-price">${cash(p.compareAtPrice)}</div>`:''}<p class="small" style="line-height:1.8;color:#636a7c">${esc(productDescriptionText(p))}</p><div class="small muted">สินค้าคงเหลือ ${fmt(p.stock)} ชิ้น</div><div class="account-chat-availability ${p.shopChatAvailable===false?'is-unavailable':'is-available'}"><span></span>${p.shopChatAvailable===false?'ร้านค้าไม่พร้อมรับแชทชั่วคราว อาจตอบกลับล่าช้า':'ร้านค้าพร้อมรับแชท'}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px"><button class="btn" data-action="contact-shop" data-shop-id="${esc(p.shopId)}" data-shop-name="${esc(p.shopName)}">💬 แชตกับร้านค้า</button><button class="btn primary" data-action="add-cart" data-id="${esc(p.productId)}">＋ เพิ่มลงตะกร้า</button></div></div>`,true)}return}
@@ -2851,6 +2985,7 @@
       if(a==='confirm-payment'){if(await showConfirmDialog({title:'ยืนยันการรับชำระเงิน',description:'ยืนยันว่าตรวจสอบยอดเงินจริงและได้รับเงินโอนแล้วใช่หรือไม่?',confirmLabel:'ยืนยันรับเงิน'})){await run('confirmOrderPayment',state.token,id);await refreshAccount();if(state.view==='admin')await loadAdminModule(state.adminTab);render();toast('ยืนยันรับชำระเงินแล้ว')}return}
       if(a==='update-order'){orderUpdateModal(id);return}
       if(a==='refresh-admin'){setButtonBusy(b,true,'กำลังรีเฟรช...');try{await fetchAdminModuleFresh(state.adminTab);replaceWorkspaceModuleOnly();toast('รีเฟรชข้อมูลแล้ว')}finally{setButtonBusy(b,false)}return}
+      if(a==='refresh-vendor'){await activateVendorModule(state.vendorTab,true);toast('รีเฟรชข้อมูลแล้ว');return}
       if(a==='admin-new-product'){productModal(null);return}
       if(a==='official-new-product'){productModal(null,b.dataset.shopId||state.adminData?.shop?.shopId||'');return}
       if(a==='admin-edit-product'){const p=(state.adminData?.products||[]).find(x=>x.productId===id);if(p)productModal(p,p.shopId);return}
