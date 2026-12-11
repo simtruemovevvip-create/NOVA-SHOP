@@ -14,7 +14,7 @@
     if(typeof google==='undefined'||!google.script||!google.script.run){
       setNotice('ไม่พบการเชื่อมต่อ Google Apps Script กรุณาเปิด URL Web App ที่ลงท้ายด้วย /exec','error');render();return;
     }
-    busy=true;render();
+    busy=true;
     const startedAt=Date.now();
     const finishLog=()=>{if(window.console&&console.debug)console.debug('[NOVA PERF] '+String(method||'preauth')+' '+(Date.now()-startedAt)+' ms');};
     const runner=google.script.run
@@ -63,14 +63,14 @@
       '<label>ชื่อผู้ใช้หรืออีเมล<input name="identifier" autocomplete="username" required placeholder="กรอกชื่อผู้ใช้หรืออีเมล"></label>'+
       '<label>รหัสผ่าน<input name="password" type="password" autocomplete="current-password" required placeholder="กรอกรหัสผ่าน"></label>'+
       (twoFactorRequired?'<label>รหัสยืนยัน 2FA<input name="twoFactorCode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required placeholder="รหัส 6 หลัก"></label>':'')+
-      '<div class="nova-preauth-actions"><button type="submit" '+(busy?'disabled':'')+'>'+(busy?'กำลังตรวจสอบ...':'เข้าสู่ระบบ')+'</button></div>'+
+      '<div class="nova-preauth-actions"><button type="submit">เข้าสู่ระบบ</button></div>'+
       '<button class="nova-preauth-link" type="button" data-mode="forgot">ลืมรหัสผ่าน?</button>'+
     '</form>';
   }
   function forgotMarkup(){
     return '<form id="nova-preauth-forgot" class="nova-preauth-form">'+
       '<label>ชื่อผู้ใช้หรืออีเมล<input name="identifier" required autocomplete="username" placeholder="กรอกอีเมลหรือชื่อผู้ใช้" value="'+h(resetIdentifier)+'"></label>'+
-      '<div class="nova-preauth-actions"><button type="submit" '+(busy?'disabled':'')+'>'+(busy?'กำลังส่ง...':'ส่งรหัสยืนยัน')+'</button></div>'+
+      '<div class="nova-preauth-actions"><button type="submit">ส่งรหัสยืนยัน</button></div>'+
       '<button type="button" class="nova-preauth-link" data-mode="login">กลับไปเข้าสู่ระบบ</button></form>';
   }
   function resetMarkup(){
@@ -78,7 +78,7 @@
       '<label>ชื่อผู้ใช้หรืออีเมล<input value="'+h(resetIdentifier)+'" readonly></label>'+
       '<label>รหัสยืนยัน 6 หลัก<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="000000"></label>'+
       '<label>รหัสผ่านใหม่<input name="newPassword" type="password" minlength="8" required autocomplete="new-password" placeholder="อย่างน้อย 8 ตัวอักษร"></label>'+
-      '<div class="nova-preauth-actions"><button type="submit" '+(busy?'disabled':'')+'>'+(busy?'กำลังเปลี่ยนรหัสผ่าน...':'ยืนยันรหัสและเปลี่ยนรหัสผ่าน')+'</button></div>'+
+      '<div class="nova-preauth-actions"><button type="submit">ยืนยันรหัสและเปลี่ยนรหัสผ่าน</button></div>'+
       '<button type="button" class="nova-preauth-link" data-mode="login">กลับไปเข้าสู่ระบบ</button></form>';
   }
   function render(){
@@ -107,7 +107,7 @@
           twoFactorRequired=true;setNotice(result.message||'กรุณากรอกรหัสยืนยัน 2FA','info');render();return;
         }
         twoFactorRequired=false;tokenSet(result.token);
-        setNotice('เข้าสู่ระบบสำเร็จ กำลังเปิดพื้นที่ทำงาน...','success');
+        setNotice('เข้าสู่ระบบสำเร็จ','success');
         loadRuntime({ok:true,user:result.user,mustChangePassword:!!result.mustChangePassword});
       });
     });
@@ -134,25 +134,9 @@
     });
   }
 
-  function shouldShowWorkspaceSkeleton(){
-    if(role==='admin'||role==='shop')return true;
-    if(role!=='auto')return false;
-    try{
-      const token=tokenGet();
-      const raw=window.sessionStorage.getItem('nova_workspace_route')||window.localStorage.getItem('nova_workspace_route')||'{}';
-      const saved=JSON.parse(raw)||{};
-      return !!(token&&saved.userId&&((saved.role==='admin'&&['admin','account'].includes(saved.view))||(saved.role==='vendor'&&['vendor','account'].includes(saved.view))));
-    }catch(e){return false;}
-  }
-  function showWorkspaceSkeleton(){
-    if(!shouldShowWorkspaceSkeleton())return;
-    const template=document.getElementById('nova-fullpage-dashboard-skeleton-template');
-    if(app&&template)app.innerHTML=template.innerHTML;
-  }
   function start(){
     const token=tokenGet();
     if(!token){render();return;}
-    showWorkspaceSkeleton();
     callServer('getSessionIdentity',[token],identity=>{
       if(identity.ok){
         window.NOVA_PREAUTH_TOKEN=token;
@@ -170,7 +154,7 @@
     '.nova-preauth-brand{font-size:23px;font-weight:900;letter-spacing:-1px}.nova-preauth-brand span{color:#ee4d2d}',
     '.nova-preauth-eyebrow{margin-top:22px;font-size:10px;font-weight:800;letter-spacing:2px;color:#777}.nova-preauth-card h1{font-size:22px;margin:7px 0}.nova-preauth-card p{font-size:12px;color:#737b8c;line-height:1.7;margin:0 0 20px}',
     '.nova-preauth-form{display:grid;gap:14px}.nova-preauth-form label{display:grid;gap:7px;font-size:12px;font-weight:700}.nova-preauth-form input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #dfe3eb;border-radius:9px;font:inherit;font-weight:400;outline:none}.nova-preauth-form input:focus{border-color:#8b84e8;box-shadow:0 0 0 3px #8b84e822}',
-    '.nova-preauth-actions button{width:100%;border:0;border-radius:9px;background:#ee4d2d;color:#fff;padding:13px;font-weight:800;cursor:pointer}.nova-preauth-actions button:disabled{opacity:.6;cursor:wait}.nova-preauth-link{border:0;background:transparent;color:#6359bd;padding:4px;font-size:12px;justify-self:center;cursor:pointer}',
+    '.nova-preauth-actions button{width:100%;border:0;border-radius:9px;background:#ee4d2d;color:#fff;padding:13px;font-weight:800;cursor:pointer}.nova-preauth-link{border:0;background:transparent;color:#6359bd;padding:4px;font-size:12px;justify-self:center;cursor:pointer}',
     '.nova-preauth-notice{margin:0 0 14px;padding:10px 12px;border-radius:9px;font-size:12px;line-height:1.6;background:#eff6ff;color:#24558a}.nova-preauth-notice.error{background:#fff1f1;color:#a12e2e}.nova-preauth-notice.success{background:#edf9f2;color:#237348}'
   ].join('');
   document.head.appendChild(style);
