@@ -5,3 +5,7 @@
     <p>กำลังโหลดร้านค้าทางการจาก Google Sheets…</p>
   </section>
 </template>
+
+<template id="nova-page--official-store-shell">
+  <div class="nova-page-shell" data-page-shell="-official-store"><div data-page-content></div></div>
+</template>
