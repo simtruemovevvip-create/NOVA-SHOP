@@ -1347,96 +1347,173 @@ function ensureOfficialStore_(ss) {
   return findBy_(ss,'Shops','shop_id',shop.shop_id);
 }
 
-function getAdminModuleData(token, module) {
-  try {
-    const ss=db_(), user=auth_(token); requireRole_(user,['admin']);
-    const mod=String(module||'dashboard');
-    const users=records_(ss,'Users').sort(descDate_), shops=records_(ss,'Shops').sort(descDate_), products=records_(ss,'Products').sort(descDate_);
-    const orders=records_(ss,'Orders').sort(descDate_), items=records_(ss,'OrderItems'), payments=records_(ss,'Payments');
-    const official=shops.find(s=>String(s.is_official)==='true')||null;
-    const mapOrders=arr=>arr.map(o=>publicOrder_(o,ss,items,shops,payments));
-    const mapProducts=arr=>arr.slice().sort(descDate_).map(p=>Object.assign(publicProductBasic_(p),{shopName:(shops.find(s=>s.shop_id===p.shop_id)||{}).shop_name||''}));
+function getAdminModuleData(token,module){
+  try{
+    const ss=db_(),user=auth_(token);requireRole_(user,['admin']);
+    const mod=String(module||'dashboard'),cache={};
+    // Read a sheet only when the active module needs it. Reuse rows inside this request.
+    const rows=name=>Object.prototype.hasOwnProperty.call(cache,name)?cache[name]:(cache[name]=records_(ss,name));
+    const sorted=name=>rows(name).slice().sort(descDate_);
+    const shops=()=>rows('Shops');
+    const officialShop=()=>shops().find(s=>String(s.is_official)==='true')||null;
+    const mapOrders=arr=>arr.map(o=>publicOrder_(o,ss,rows('OrderItems'),shops(),rows('Payments')));
+    const mapProducts=arr=>arr.slice().sort(descDate_).map(p=>Object.assign(publicProductBasic_(p),{shopName:(shops().find(s=>s.shop_id===p.shop_id)||{}).shop_name||''}));
     const data={module:mod};
     switch(mod){
-      case 'dashboard': {
+      case 'dashboard':{
+        const orders=sorted('Orders'),products=sorted('Products'),shopRows=sorted('Shops');
         const stats=adminStats_(ss);
         const paid=orders.filter(o=>o.payment_status==='paid'&&o.status!=='cancelled').reduce((s,o)=>s+(Number(o.total_amount)||0),0);
-        data.stats=Object.assign({},stats,{paidSales:paid,returns:records_(ss,'ReturnRequests').filter(r=>['requested','approved','received'].includes(r.status)).length,pendingPayouts:records_(ss,'Payouts').filter(p=>p.status==='pending').length,lowStock:products.filter(p=>Number(p.stock)<=5&&p.status==='active').length});
-        data.recentOrders=mapOrders(orders.slice(0,12)); data.pendingShops=shops.filter(s=>s.status==='pending').map(adminShop_);
+        data.stats=Object.assign({},stats,{paidSales:paid,returns:rows('ReturnRequests').filter(r=>['requested','approved','received'].includes(r.status)).length,pendingPayouts:rows('Payouts').filter(p=>p.status==='pending').length,lowStock:products.filter(p=>Number(p.stock)<=5&&p.status==='active').length});
+        data.recentOrders=mapOrders(orders.slice(0,12));
+        data.pendingShops=shopRows.filter(s=>s.status==='pending').map(adminShop_);
         data.lowStock=mapProducts(products.filter(p=>Number(p.stock)<=5&&p.status==='active').slice(0,15));
-        data.recentActivity=records_(ss,'ActivityLogs').sort(descDate_).slice(0,12); break;
+        data.recentActivity=sorted('ActivityLogs').slice(0,12);
+        break;
       }
-      case 'products': data.products=mapProducts(products);data.shops=shops.map(adminShop_);data.categories=records_(ss,'Categories');break;
-      case 'categories': data.categories=records_(ss,'Categories').sort((a,b)=>Number(a.sort_order)-Number(b.sort_order));data.productCounts=products.reduce((o,p)=>(o[p.category_id]=(o[p.category_id]||0)+1,o),{});break;
-      case 'inventory': {
+      case 'products':{
+        data.products=mapProducts(sorted('Products'));
+        data.shops=sorted('Shops').map(adminShop_);
+        data.categories=rows('Categories');
+        break;
+      }
+      case 'categories':{
+        const products=rows('Products');
+        data.categories=rows('Categories').slice().sort((a,b)=>Number(a.sort_order)-Number(b.sort_order));
+        data.productCounts=products.reduce((o,p)=>(o[p.category_id]=(o[p.category_id]||0)+1,o),{});
+        break;
+      }
+      case 'inventory':{
+        const products=sorted('Products');
         data.products=mapProducts(products);
-        const productById={};products.forEach(p=>{productById[String(p.product_id)] = p;});
-        data.logs=records_(ss,'InventoryLogs').sort(descDate_).slice(0,250).map(log=>{
-          const p=productById[String(log.product_id)]||{};
-          const product=publicProductBasic_(p);
-          return Object.assign({},log,{
-            productName:p.name||'สินค้า',
-            sku:p.sku||'',
-            shopName:(shops.find(sh=>sh.shop_id===log.shop_id)||{}).shop_name||'',
-            imageUrl:product.imageUrl||'',
-            imageGallery:product.imageGallery||[]
-          });
+        const productById={};products.forEach(p=>{productById[String(p.product_id)]=p;});
+        data.logs=sorted('InventoryLogs').slice(0,250).map(log=>{
+          const p=productById[String(log.product_id)]||{},product=publicProductBasic_(p);
+          return Object.assign({},log,{productName:p.name||'สินค้า',sku:p.sku||'',shopName:(shops().find(sh=>sh.shop_id===log.shop_id)||{}).shop_name||'',imageUrl:product.imageUrl||'',imageGallery:product.imageGallery||[]});
         });
         break;
       }
-      case 'orders': data.orders=mapOrders(orders);break;
-      case 'payments': data.payments=payments.slice().sort(descDate_).map(p=>{const o=orders.find(x=>x.order_id===p.order_id)||{};return {payment_id:p.payment_id,order_id:p.order_id,orderId:p.order_id,method:p.method,amount:Number(p.amount)||0,status:p.status,hasProof:!!p.proof_url,created_at:p.created_at,updated_at:p.updated_at,customerName:o.shipping_name||'',customerPhone:o.shipping_phone||'',shopName:(shops.find(s=>s.shop_id===o.shop_id)||{}).shop_name||'',orderStatus:o.status||''};});break;
-      case 'shipping': data.orders=mapOrders(orders.filter(o=>!['completed','cancelled'].includes(o.status)));break;
-      case 'customers': data.users=users.filter(u=>u.role==='customer').sort(descDate_).map(publicUser_);data.orderCounts=orders.reduce((o,x)=>(o[x.customer_id]=(o[x.customer_id]||0)+1,o),{});break;
-      case 'sellers': data.shops=shops.filter(s=>String(s.is_official)!=='true').sort(descDate_).map(adminShop_);data.users=users.filter(u=>u.role==='vendor').map(publicUser_);data.productCounts=products.reduce((o,p)=>(o[p.shop_id]=(o[p.shop_id]||0)+1,o),{});break;
-      case 'chats':
-      case 'official-chats': {
-        // Chat messages are served only by getChatWorkspaceData(), which validates
-        // initiator, shop ownership, participant IDs and sender roles per thread.
-        data.scope=mod==='official-chats'?'official':'all';
-        data.threads=[];data.selectedMessages=[];data.shops=shops.map(adminShop_);
+      case 'orders':
+        data.orders=mapOrders(sorted('Orders'));
+        break;
+      case 'payments':{
+        const orders=rows('Orders');
+        data.payments=sorted('Payments').map(p=>{const o=orders.find(x=>x.order_id===p.order_id)||{};return {payment_id:p.payment_id,order_id:p.order_id,orderId:p.order_id,method:p.method,amount:Number(p.amount)||0,status:p.status,hasProof:!!p.proof_url,created_at:p.created_at,updated_at:p.updated_at,customerName:o.shipping_name||'',customerPhone:o.shipping_phone||'',shopName:(shops().find(s=>s.shop_id===o.shop_id)||{}).shop_name||'',orderStatus:o.status||''};});
         break;
       }
-      case 'official-store': {
+      case 'shipping':
+        data.orders=mapOrders(sorted('Orders').filter(o=>!['completed','cancelled'].includes(o.status)));
+        break;
+      case 'customers':{
+        const orders=rows('Orders');
+        data.users=sorted('Users').filter(u=>u.role==='customer').map(publicUser_);
+        data.orderCounts=orders.reduce((o,x)=>(o[x.customer_id]=(o[x.customer_id]||0)+1,o),{});
+        break;
+      }
+      case 'sellers':{
+        const products=rows('Products');
+        data.shops=sorted('Shops').filter(s=>String(s.is_official)!=='true').map(adminShop_);
+        data.users=sorted('Users').filter(u=>u.role==='vendor').map(publicUser_);
+        data.productCounts=products.reduce((o,p)=>(o[p.shop_id]=(o[p.shop_id]||0)+1,o),{});
+        break;
+      }
+      case 'chats':
+      case 'official-chats':
+        // Messages are separately served by the permission-checked chat workspace API.
+        data.scope=mod==='official-chats'?'official':'all';
+        data.threads=[];data.selectedMessages=[];data.shops=shops().map(adminShop_);
+        break;
+      case 'official-store':{
+        const official=officialShop(),products=rows('Products'),orders=rows('Orders');
         const officialProducts=official?products.filter(p=>p.shop_id===official.shop_id):[];
         const officialOrders=official?orders.filter(o=>o.shop_id===official.shop_id):[];
-        const nonCancelled=officialOrders.filter(o=>o.status!=='cancelled');
-        const paidOrders=nonCancelled.filter(o=>o.payment_status==='paid');
+        const nonCancelled=officialOrders.filter(o=>o.status!=='cancelled'),paidOrders=nonCancelled.filter(o=>o.payment_status==='paid');
         data.shop=official?adminShop_(official):null;
         data.products=mapProducts(officialProducts);
         data.orders=mapOrders(officialOrders);
-        data.stats={
-          products:officialProducts.length,
-          activeProducts:officialProducts.filter(p=>p.status==='active').length,
-          orders:officialOrders.length,
-          sales:nonCancelled.reduce((sum,o)=>sum+(Number(o.total_amount)||0),0),
-          paidSales:paidOrders.reduce((sum,o)=>sum+(Number(o.total_amount)||0),0),
-          customers:new Set(officialOrders.map(o=>o.customer_id).filter(Boolean)).size
-        };
+        data.stats={products:officialProducts.length,activeProducts:officialProducts.filter(p=>p.status==='active').length,orders:officialOrders.length,sales:nonCancelled.reduce((sum,o)=>sum+(Number(o.total_amount)||0),0),paidSales:paidOrders.reduce((sum,o)=>sum+(Number(o.total_amount)||0),0),customers:new Set(officialOrders.map(o=>o.customer_id).filter(Boolean)).size};
         break;
       }
-      case 'official-products': data.products=official?mapProducts(products.filter(p=>p.shop_id===official.shop_id)):[];data.shop=official?adminShop_(official):null;data.categories=records_(ss,'Categories');break;
-      case 'official-orders': data.orders=official?mapOrders(orders.filter(o=>o.shop_id===official.shop_id)):[];break;
-      case 'flash-deals': data.deals=records_(ss,'FlashDeals').sort(descDate_);data.products=mapProducts(products.filter(p=>p.status!=='deleted'));break;
-      case 'returns': data.returns=records_(ss,'ReturnRequests').sort(descDate_).map(r=>{const o=orders.find(x=>x.order_id===r.order_id)||{};return Object.assign({},r,{orderId:r.order_id,customerName:o.shipping_name||'',shopName:(shops.find(s=>s.shop_id===r.shop_id)||{}).shop_name||''});});break;
-      case 'payouts': data.payouts=records_(ss,'Payouts').sort(descDate_).map(p=>Object.assign({},p,{shopName:(shops.find(s=>s.shop_id===p.shop_id)||{}).shop_name||''}));break;
-      case 'promotions': data.promotions=records_(ss,'Promotions').sort(descDate_);break;
-      case 'coupons': data.coupons=records_(ss,'Coupons').sort(descDate_);break;
-      case 'reviews': data.reviews=records_(ss,'Reviews').sort(descDate_).map(r=>{const p=products.find(x=>x.product_id===r.product_id)||{};const u=users.find(x=>x.user_id===r.customer_id)||{};return Object.assign({},r,{productName:p.name||'',customerName:u.name||''});});break;
-      case 'banners': data.banners=records_(ss,'Banners').sort((a,b)=>Number(a.sort_order)-Number(b.sort_order));break;
-      case 'announcements': data.announcements=records_(ss,'Announcements').sort((a,b)=>Number(a.sort_order)-Number(b.sort_order)||descDate_(a,b));break;
-      case 'general-settings': data.settings=settingsObject_(ss);break;
-      case 'reports': data.reports=buildReports_(ss);break;
-      case 'store-settings': data.settings=settingsObject_(ss);data.shop=official?adminShop_(official):null;data.shops=shops.filter(s=>String(s.is_official)!=='true').map(adminShop_);data.connectionSettings=connectionSettingsObject_(ss);break;
-      case 'roles': data.users=users.slice().sort(descDate_).map(x=>Object.assign(publicUser_(x),{createdAt:x.created_at||'',updatedAt:x.updated_at||''}));break;
-      case 'activity': data.logs=records_(ss,'ActivityLogs').sort(descDate_).slice(0,500).map(x=>Object.assign({},x,{userName:(users.find(u=>u.user_id===x.user_id)||{}).name||'บัญชีที่ไม่พบ'}));break;
-      case 'subscribers': data.subscribers=records_(ss,'Subscribers').sort(descDate_);break;
-      case 'demo-data': data.products=products.filter(p=>String(p.is_demo)==='true').map(p=>Object.assign(publicProductBasic_(p),{shopName:(shops.find(s=>s.shop_id===p.shop_id)||{}).shop_name||''}));data.counts={products:data.products.length,shops:shops.filter(s=>String(s.is_demo)==='true').length};break;
-      case 'backups': data.backups=records_(ss,'Backups').sort(descDate_);break;
-      default: throw new Error('ไม่พบโมดูลผู้ดูแลระบบ');
+      case 'official-products':{
+        const official=officialShop(),products=rows('Products');
+        data.products=official?mapProducts(products.filter(p=>p.shop_id===official.shop_id)):[];
+        data.shop=official?adminShop_(official):null;
+        data.categories=rows('Categories');
+        break;
+      }
+      case 'official-orders':{
+        const official=officialShop(),orders=rows('Orders');
+        data.orders=official?mapOrders(orders.filter(o=>o.shop_id===official.shop_id)):[];
+        break;
+      }
+      case 'flash-deals':
+        data.deals=sorted('FlashDeals');
+        data.products=mapProducts(rows('Products').filter(p=>p.status!=='deleted'));
+        break;
+      case 'returns':{
+        const orders=rows('Orders');
+        data.returns=sorted('ReturnRequests').map(r=>{const o=orders.find(x=>x.order_id===r.order_id)||{};return Object.assign({},r,{orderId:r.order_id,customerName:o.shipping_name||'',shopName:(shops().find(s=>s.shop_id===r.shop_id)||{}).shop_name||''});});
+        break;
+      }
+      case 'payouts':
+        data.payouts=sorted('Payouts').map(p=>Object.assign({},p,{shopName:(shops().find(s=>s.shop_id===p.shop_id)||{}).shop_name||''}));
+        break;
+      case 'promotions':
+        data.promotions=sorted('Promotions');
+        break;
+      case 'coupons':
+        data.coupons=sorted('Coupons');
+        break;
+      case 'reviews':{
+        const products=rows('Products'),users=rows('Users');
+        data.reviews=sorted('Reviews').map(r=>{const p=products.find(x=>x.product_id===r.product_id)||{},u=users.find(x=>x.user_id===r.customer_id)||{};return Object.assign({},r,{productName:p.name||'',customerName:u.name||''});});
+        break;
+      }
+      case 'banners':
+        data.banners=rows('Banners').slice().sort((a,b)=>Number(a.sort_order)-Number(b.sort_order));
+        break;
+      case 'announcements':
+        data.announcements=rows('Announcements').slice().sort((a,b)=>Number(a.sort_order)-Number(b.sort_order)||descDate_(a,b));
+        break;
+      case 'general-settings':
+        data.settings=settingsObject_(ss);
+        break;
+      case 'reports':
+        data.reports=buildReports_(ss);
+        break;
+      case 'store-settings':{
+        const allShops=shops(),official=officialShop();
+        data.settings=settingsObject_(ss);
+        data.shop=official?adminShop_(official):null;
+        data.shops=allShops.filter(s=>String(s.is_official)!=='true').map(adminShop_);
+        data.connectionSettings=connectionSettingsObject_(ss);
+        break;
+      }
+      case 'roles':
+        data.users=sorted('Users').map(x=>Object.assign(publicUser_(x),{createdAt:x.created_at||'',updatedAt:x.updated_at||''}));
+        break;
+      case 'activity':{
+        const users=rows('Users');
+        data.logs=sorted('ActivityLogs').slice(0,500).map(x=>Object.assign({},x,{userName:(users.find(u=>u.user_id===x.user_id)||{}).name||'บัญชีที่ไม่พบ'}));
+        break;
+      }
+      case 'subscribers':
+        data.subscribers=sorted('Subscribers');
+        break;
+      case 'demo-data':{
+        const products=rows('Products'),shopRows=shops();
+        data.products=products.filter(p=>String(p.is_demo)==='true').map(p=>Object.assign(publicProductBasic_(p),{shopName:(shopRows.find(s=>s.shop_id===p.shop_id)||{}).shop_name||''}));
+        data.counts={products:data.products.length,shops:shopRows.filter(s=>String(s.is_demo)==='true').length};
+        break;
+      }
+      case 'backups':
+        data.backups=sorted('Backups');
+        break;
+      default:
+        throw new Error('ไม่พบโมดูลผู้ดูแลระบบ');
     }
     return ok_({data});
-  } catch(err) { return fail_(err); }
+  }catch(err){return fail_(err);}
 }
 
 function buildReports_(ss) {
