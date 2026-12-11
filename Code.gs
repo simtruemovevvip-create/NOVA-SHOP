@@ -370,9 +370,22 @@ function getAppData(token) {
     const approvedShopIds = new Set(shops.map(x => x.shop_id));
     const vendorChatAvailability = {};
     records_(ss,'AccountPreferences').forEach(pref=>{if(pref.user_id)vendorChatAvailability[String(pref.user_id)]=String(pref.chat_available)!=='false';});
+    const now=Date.now();
     const allDeals=records_(ss,'FlashDeals');
+    const shopById=Object.create(null),dealByProduct=Object.create(null);
+    shops.forEach(shop=>{shopById[String(shop.shop_id)]=shop;});
+    // Keep the same first-active-deal rule as activeFlashDeal_(), but build the
+    // product lookup once instead of scanning every deal for every product.
+    allDeals.forEach(deal=>{
+      const productId=String(deal.product_id||'');
+      if(!productId||dealByProduct[productId])return;
+      const startOk=!deal.start_at||new Date(deal.start_at).getTime()<=now;
+      const endOk=!deal.end_at||new Date(deal.end_at).getTime()>=now;
+      const quotaOk=!Number(deal.quota)||Number(deal.sold||0)<Number(deal.quota);
+      if(String(deal.status)==='active'&&startOk&&endOk&&quotaOk)dealByProduct[productId]=deal;
+    });
     let products = records_(ss, 'Products').filter(p => p.status === 'active' && approvedShopIds.has(p.shop_id))
-      .map(p => publicProduct_(p, shops, ss, allDeals, vendorChatAvailability));
+      .map(p => publicProduct_(p, shopById, ss, dealByProduct, vendorChatAvailability));
     let user = null;
     if (token) {
       try { user = publicUser_(auth_(token)); } catch (e) { user = null; }
@@ -460,7 +473,6 @@ function getAppData(token) {
         isFollowing:!!user&&followingShopKeys.has(String(user.userId)+'::'+shopId)
       });
     });
-    const now=Date.now();
     const banners=records_(ss,'Banners').filter(b=>b.status==='active'&&(!b.start_at||new Date(b.start_at).getTime()<=now)&&(!b.end_at||new Date(b.end_at).getTime()>=now)).sort((a,b)=>Number(a.sort_order)-Number(b.sort_order)).map(b=>({title:b.title,subtitle:b.subtitle,imageUrl:b.image_url,targetUrl:b.target_url}));
     const viewerAudience=user&&user.role==='vendor'?'vendor':'customer';
     const allowedAnnouncementModes=viewerAudience==='vendor'?['inline','marquee']:['top_bar','popup'];
@@ -3610,7 +3622,22 @@ function tokenHash_(token){return Utilities.base64Encode(Utilities.computeDigest
 function publicUser_(u){return {userId:u.user_id,username:u.username||'',email:u.email,name:u.name,phone:normalizePhone_(u.phone),walletBalance:Number(u.wallet_balance)||0,role:u.role,status:u.status};}
 function publicShop_(s){return {shopId:s.shop_id,name:s.shop_name,description:s.description,logoUrl:s.logo_url,coverUrl:s.cover_url,status:s.status};}
 function adminShop_(s){return Object.assign(publicShop_(s),{ownerUserId:s.owner_user_id||'',commissionRate:Number(s.commission_rate)||0,balance:Number(s.balance)||0,isOfficial:String(s.is_official)==='true',isDemo:String(s.is_demo)==='true'});}
-function publicProduct_(p,shops,ss,allDeals,vendorChatAvailability){const shop=shops.find(s=>s.shop_id===p.shop_id);const availability=shop&&vendorChatAvailability?vendorChatAvailability[String(shop.owner_user_id)]!==false:true;const out=Object.assign(publicProductBasic_(p),{shopName:shop?shop.shop_name:'',shopId:p.shop_id,shopChatAvailable:availability});if(ss){const price=effectiveProductPrice_(ss,p,allDeals);if(price<Number(p.price)){out.compareAtPrice=Number(p.price);out.price=price;out.flashDeal=true;}}return out;}
+function publicProduct_(p,shops,ss,allDeals,vendorChatAvailability){
+  const shop=Array.isArray(shops)?shops.find(s=>String(s.shop_id)===String(p.shop_id)):(shops||{})[String(p.shop_id)];
+  const availability=shop&&vendorChatAvailability?vendorChatAvailability[String(shop.owner_user_id)]!==false:true;
+  const out=Object.assign(publicProductBasic_(p),{
+    shopName:shop?shop.shop_name:'',shopId:p.shop_id,shopChatAvailable:availability
+  });
+  if(ss){
+    const deal=Array.isArray(allDeals)?activeFlashDeal_(ss,p.product_id,allDeals):(allDeals||{})[String(p.product_id)]||null;
+    if(deal){
+      const value=Number(deal.discount_value)||0;
+      const price=Math.max(0,Math.round((deal.discount_type==='percent'?Number(p.price)*(1-value/100):Number(p.price)-value)*100)/100);
+      if(price<Number(p.price)){out.compareAtPrice=Number(p.price);out.price=price;out.flashDeal=true;}
+    }
+  }
+  return out;
+}
 function normalizeDriveImageUrl_(value){
   let raw='';
   if(typeof value==='string')raw=value.trim();
