@@ -2750,6 +2750,32 @@
     if(t.id==='chat-contact-filter'){state.chatContactFilter=t.value;renderChatContactDirectoryRows();return;}
   });
 
+  // Keep ADMIN, CUSTOMER and vendor database cards exactly the same height as ADMIN.
+  function syncTenantStorageCardHeights(){
+    const grid=document.querySelector('.nova-tenant-storage-grid');
+    const adminCard=grid?.querySelector('.nova-admin-tenant-card');
+    if(!grid||!adminCard)return;
+    const previousAlign=grid.style.alignItems;
+    grid.style.removeProperty('--nova-role-card-height');
+    grid.style.alignItems='start';
+    const height=Math.ceil(adminCard.getBoundingClientRect().height);
+    grid.style.alignItems=previousAlign;
+    if(height>0)grid.style.setProperty('--nova-role-card-height',height+'px');
+  }
+  let tenantCardMeasureFrame=0;
+  function scheduleTenantStorageCardHeights(){
+    if(tenantCardMeasureFrame)return;
+    tenantCardMeasureFrame=requestAnimationFrame(()=>{
+      tenantCardMeasureFrame=0;
+      syncTenantStorageCardHeights();
+    });
+  }
+  const tenantStorageMutationObserver=new MutationObserver(scheduleTenantStorageCardHeights);
+  const tenantStorageAppRoot=document.querySelector('#app');
+  if(tenantStorageAppRoot)tenantStorageMutationObserver.observe(tenantStorageAppRoot,{childList:true,subtree:true});
+  window.addEventListener('resize',scheduleTenantStorageCardHeights,{passive:true});
+  scheduleTenantStorageCardHeights();
+
   window.novaRetryInit=function(){if(state.bootBusy)return;state.bootBusy=true;const app=$('#app');if(app)app.innerHTML='<div class="loading"><div class="loading-card"><div class="spinner"></div>กำลังเชื่อมต่อฐานข้อมูล NOVA SHOP...</div></div>';Promise.resolve(init()).finally(()=>{state.bootBusy=false;});};
   init();
 })();
