@@ -227,7 +227,7 @@ function sendEventToNovaShop() {
 
 ไฟล์ JavaScript ฝั่ง Browser อยู่ใน Apps Script HTML file ชื่อ `client` แยกจาก `index` และ Backend จะส่งเป็น `ContentService.MimeType.JAVASCRIPT` ผ่าน `/exec?asset=client`. ต้องคัดลอกไฟล์ `client` ไปใส่ใน Apps Script ด้วย ห้ามเอา JavaScript ทั้งก้อนไปวางกลับใน `index` เพราะจะทำให้ HTML payload กลับมามีขนาดใหญ่และอาจเกิดปัญหาจากตัวโหลด HtmlService ของ Google อีกครั้ง
 
-## 1.1 ประกาศแพลตฟอร์ม (v1.5.1)
+## 1.1 ประกาศแพลตฟอร์ม (v1.5.2)
 
 ระบบสร้างแท็บ `Announcements` ในฐานข้อมูล ADMIN โดยอัตโนมัติเมื่อเปิดระบบหลังอัปเดต `code.gs` มีคอลัมน์ `announcement_id`, `title`, `message`, `type`, `display_mode`, `image_url`, `target_url`, `audience`, `sort_order`, `start_at`, `end_at`, `status`, `created_at`, `updated_at`
 
