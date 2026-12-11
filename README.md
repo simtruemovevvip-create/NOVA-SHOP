@@ -13,7 +13,7 @@
 - v1.8.1 performance: Shop/Owner entry pages show login without loading the public catalogue; existing Shop/Owner sessions are checked through the lightweight `getSessionIdentity()` endpoint.
 - Login reuses the trusted user returned by `loginUser()`; it no longer reloads the full public catalogue after authentication. Owner Dashboard loads without the full Account page payload.
 - `getAdminModuleData()` reads module-specific sheets lazily, and repeated table reads within one request are memoized. User/session lookups use targeted column searches; row updates preserve all unmodified cells.
-- Browser console logs `[NOVA PERF]` RPC durations (function name and elapsed milliseconds only) to help identify remaining slow endpoints.
+- Browser console logs `[NOVA PERF]` RPC durations (function name and elapsed milliseconds only), including Pre-Auth login/session requests, to help identify remaining slow endpoints.
 
 ## v1.6.0
 - User roles are read-only; manual customer/vendor role changes are disabled in the UI and backend.
