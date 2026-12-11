@@ -4,7 +4,7 @@
 - The active Apps Script entry point is now `Index.html`, with CSS in `Style.html` and the JavaScript runtime in `Script.html`.
 - `Code.gs` provides `include(filename)` and serves `Script.html` as a separate JavaScript asset to keep the initial HTML response small.
 - Each menu has a `Page_*.html` file with a page-shell template and a matching loading template. The ADMIN/VENDOR/customer account/public storefront render through those per-page shells, then the module renderer fills the page when data arrives.
-- ADMIN modules use the existing per-module client cache. VENDOR modules now use a matching `getVendorModuleData(token, module)` endpoint and per-module client cache.
+- ADMIN modules use the existing per-module client cache, and `getAdminModuleData()` reads only the sheets needed by the active module. VENDOR modules use `getVendorModuleData(token, module)` with a separate per-module client cache.
 - ADMIN/VENDOR startup uses `getWorkspaceBootstrap(token)` and a slim account response. Product, order, chat and payout lists are loaded only for the currently selected workspace module. CUSTOMER startup uses `getAccountSummary(token)` and loads full account history only when Account, Cart or Chat is opened.
 - Customer storefront and account flows keep the existing data APIs. The full public catalog is fetched only when the public storefront is opened from an ADMIN/VENDOR workspace.
 - Google Sheets remains the source of truth. No local database or demo records are added.
@@ -25,9 +25,12 @@
 Google Apps Script multi-vendor marketplace.
 
 ## Apps Script source files
-- `index` — HTML frontend and CSS.
-- `client` — HTML file containing the client-side JavaScript source (plain JS only, no `<script>` tags). The backend serves it as a separate JavaScript asset to avoid large-inline-script HtmlService loading errors.
-- `code.gs` — Google Apps Script backend.
+- `Index.html` — main document structure and includes for shared/page templates.
+- `Style.html` — complete CSS, including responsive layouts and skeleton states.
+- `Script.html` — complete client-side JavaScript runtime, served as a separate asset.
+- `Page_*.html` — per-menu shell and loading templates (Dashboard, Products, Chat, Orders, Settings, vendor pages, Account and Store).
+- `Code.gs` — Google Apps Script backend, `include(filename)`, workspace bootstrap and page-specific data endpoints.
+- Legacy `index` and `client` files are retained for reference; the active Web App entry point uses `Index.html` and `Script.html`.
 
 ## Storefront update
 - Shopee-inspired light storefront with navy shop identity panel and six store statistics.
