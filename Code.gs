@@ -121,6 +121,12 @@ function doGet(e) {
   const params = (e && e.parameter) || {};
   const asset = String(params.asset || '').trim().toLowerCase();
 
+  // Load the shared workspace stylesheet only after login/session validation.
+  if (asset === 'stylejs') {
+    const css = HtmlService.createHtmlOutputFromFile('Style').getContent();
+    const source = '(function(){var s=document.createElement("style");s.textContent=' + JSON.stringify(css) + ';document.head.appendChild(s);var f=document.createElement("link");f.rel="stylesheet";f.href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700;800&display=swap";document.head.appendChild(f);})();';
+    return ContentService.createTextOutput(source).setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
   // Role workspaces use a small login/session bootstrap before loading the SPA runtime.
   if (asset === 'preauth') {
     const source = HtmlService.createTemplateFromFile('Script_PreAuth').getRawContent();
