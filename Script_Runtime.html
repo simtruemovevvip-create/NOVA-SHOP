@@ -12,16 +12,13 @@
     return APP_ROLE === 'auto' || APP_ROLE === normalizeEntryRole(userRole);
   }
   function updateAutoRoleUrl(userRole) {
-    if (APP_ROLE !== 'auto') return;
-    const url = new URL(window.location.href);
-    url.searchParams.delete('asset');
-    url.searchParams.set('role', normalizeEntryRole(userRole));
-    window.history.replaceState({}, '', url.toString());
-    window.NOVA_ACTIVE_ROLE = normalizeEntryRole(userRole);
+    // The no-parameter /exec route remains compatible; the runtime still selects
+    // the authenticated workspace without changing the HtmlService iframe URL.
+    if (APP_ROLE === 'auto') window.NOVA_ACTIVE_ROLE = normalizeEntryRole(userRole);
   }
   function roleEntryUrl(role) {
-    const url = new URL(window.location.href);
-    url.searchParams.delete('asset');
+    const baseUrl = String(window.NOVA_WEB_APP_URL || '').trim();
+    const url = new URL(baseUrl || window.location.href);
     url.searchParams.set('role', normalizeEntryRole(role));
     return url.toString();
   }
