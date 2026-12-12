@@ -3361,7 +3361,7 @@
       seller:'สมัครเปิดร้านค้าโดยใช้บัญชีลูกค้าปัจจุบัน'
     }[selectedSection]||'จัดการบัญชีของคุณ';
     const sidebar=`<aside class="account-shopee-sidebar">
-      <div class="account-shopee-identity">${accountAvatar(avatar,p.displayName||u.name,48)}<div><b>${esc(p.displayName||u.name||'สมาชิก')}</b><div class="account-shopee-identity-actions"><button type="button" data-action="account-section" data-section="profile"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> แก้ไขโปรไฟล์</button></div></div></div>
+      <div class="account-shopee-identity">${accountAvatar(avatar,p.displayName||u.name,48)}<div><b>${esc(p.displayName||u.name||'สมาชิก')}</b><div class="account-shopee-identity-actions"><button type="button" data-action="account-section" data-section="profile"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> แก้ไขโปรไฟล์</button><button type="button" data-action="change-password"><i class="fa-solid fa-lock" aria-hidden="true"></i> เปลี่ยนรหัสผ่าน</button></div></div></div>
       <nav class="account-shopee-nav" aria-label="เมนูลูกค้า">
         <div class="account-shopee-nav-group">
           <button type="button" class="account-shopee-nav-parent is-expanded ${['profile','bank','address'].includes(selectedSection)?'active':''}" data-action="account-section" data-section="profile" aria-expanded="true"><i class="fa-solid fa-user" aria-hidden="true"></i><span>บัญชีของฉัน</span><i class="fa-solid fa-chevron-down account-nav-chevron" aria-hidden="true"></i></button>
@@ -3369,7 +3369,7 @@
             <button type="button" class="${selectedSection==='profile'?'active':''}" data-action="account-section" data-section="profile">ข้อมูลส่วนตัว</button>
             <button type="button" class="${selectedSection==='bank'?'active':''}" data-action="account-section" data-section="bank">บัญชีธนาคาร</button>
             <button type="button" class="${selectedSection==='address'?'active':''}" data-action="account-section" data-section="address">ที่อยู่จัดส่ง</button>
-            <button type="button" data-action="change-password"><i class="fa-solid fa-lock" aria-hidden="true"></i> เปลี่ยนรหัสผ่าน</button>
+            
           </div>
         </div>
         <div class="account-shopee-nav-group">
