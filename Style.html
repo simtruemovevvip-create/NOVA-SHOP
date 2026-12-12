@@ -4288,3 +4288,113 @@ body[data-theme="dark"] .customer-order-tracking-page{background:#F8FAFC!importa
 @media(prefers-reduced-motion:reduce){
   .customer-return-card{transition:none}
 }
+
+
+/* NOVA SHOP — independently scrolling customer account sidebar and page. */
+/* Account view locks the document and gives the sidebar and content separate scroll containers. */
+html.nova-account-mode,
+html.nova-account-mode body{
+  width:100%;height:100%;min-height:0;overflow:hidden;overscroll-behavior:none;
+}
+body.nova-account-mode{
+  height:100vh;height:100dvh;min-height:0;
+  display:flex;flex-direction:column;
+}
+body.nova-account-mode #app{
+  width:100%;height:100vh;height:100dvh;min-height:0;
+  display:flex;flex-direction:column;overflow:hidden;
+}
+body.nova-account-mode .account-back-only-bar{
+  position:relative;z-index:20;top:auto;left:auto;right:auto;
+  flex:0 0 52px;height:52px;min-height:52px;
+}
+body.nova-account-mode .account-dashboard.account-customer-shopee{
+  flex:1 1 auto;width:100%;height:calc(100dvh - 52px);
+  min-height:0;max-height:calc(100dvh - 52px);
+  margin:0;padding:14px 0 14px;overflow:hidden;
+  display:flex;flex-direction:column;
+}
+body.nova-account-mode .account-page-customer{
+  flex:1 1 auto;width:100%;height:100%;min-height:0;
+  display:flex;flex-direction:column;
+  overflow:hidden;
+}
+body.nova-account-mode .account-shopee-layout{
+  flex:1 1 auto;width:100%;height:100%;min-height:0;
+  display:grid;grid-template-columns:238px minmax(0,1fr);
+  align-items:stretch;gap:18px;overflow:hidden;
+}
+body.nova-account-mode .account-shopee-sidebar{
+  align-self:stretch;width:100%;height:100%;min-height:0;max-height:none;
+  overflow-x:hidden;overflow-y:auto;
+  overscroll-behavior:contain;scrollbar-width:thin;
+  scrollbar-color:#cbd5e1 transparent;
+  -webkit-overflow-scrolling:touch;
+}
+body.nova-account-mode .account-shopee-sidebar::-webkit-scrollbar,
+body.nova-account-mode .account-shopee-content-body::-webkit-scrollbar{width:6px}
+body.nova-account-mode .account-shopee-sidebar::-webkit-scrollbar-thumb,
+body.nova-account-mode .account-shopee-content-body::-webkit-scrollbar-thumb{
+  border-radius:8px;background:#cbd5e1;
+}
+body.nova-account-mode .account-shopee-content-card{
+  align-self:stretch;width:100%;height:100%;min-height:0;
+  display:flex;flex-direction:column;overflow:hidden;
+}
+body.nova-account-mode .account-shopee-content-head{
+  position:relative;z-index:2;flex:0 0 auto;
+  background:#fff;
+}
+body.nova-account-mode .account-shopee-content-body{
+  flex:1 1 auto;width:100%;min-height:0;height:auto;
+  overflow-x:hidden;overflow-y:auto;
+  overscroll-behavior:contain;scrollbar-width:thin;
+  scrollbar-color:#cbd5e1 transparent;
+  -webkit-overflow-scrolling:touch;
+}
+body.nova-account-mode .account-shopee-content-body>*{min-height:min-content}
+@media(max-width:900px) and (min-width:721px){
+  body.nova-account-mode .account-dashboard.account-customer-shopee{padding:12px 0}
+  body.nova-account-mode .account-page-customer{padding:0 12px}
+  body.nova-account-mode .account-shopee-layout{grid-template-columns:210px minmax(0,1fr);gap:12px}
+  body.nova-account-mode .account-shopee-sidebar{padding:14px 11px}
+  body.nova-account-mode .account-shopee-content-head{padding:17px 18px 13px}
+}
+@media(max-width:720px){
+  /* On phones, stack the menu above the page and keep natural document scrolling. */
+  html.nova-account-mode,
+  html.nova-account-mode body{
+    height:auto;min-height:100%;overflow-x:hidden;overflow-y:auto;overscroll-behavior:auto;
+  }
+  body.nova-account-mode{
+    min-height:100vh;min-height:100dvh;height:auto;display:block;overflow-x:hidden;overflow-y:auto;
+  }
+  body.nova-account-mode #app{
+    height:auto;min-height:100vh;min-height:100dvh;display:block;overflow:visible;
+  }
+  body.nova-account-mode .account-back-only-bar{
+    position:sticky;top:0;flex:none;height:46px;min-height:46px;
+  }
+  body.nova-account-mode .account-dashboard.account-customer-shopee{
+    display:block;width:100%;height:auto;min-height:0;max-height:none;
+    margin:0;padding:12px 0 28px;overflow:visible;
+  }
+  body.nova-account-mode .account-page-customer{
+    display:block;width:100%;height:auto;min-height:0;overflow:visible;
+    padding:0 12px;
+  }
+  body.nova-account-mode .account-shopee-layout{
+    display:grid;grid-template-columns:minmax(0,1fr);
+    height:auto;min-height:0;overflow:visible;gap:12px;
+  }
+  body.nova-account-mode .account-shopee-sidebar{
+    height:auto;min-height:0;max-height:none;
+    overflow:visible;overscroll-behavior:auto;
+  }
+  body.nova-account-mode .account-shopee-content-card{
+    display:block;height:auto;min-height:0;overflow:hidden;
+  }
+  body.nova-account-mode .account-shopee-content-body{
+    height:auto;min-height:0;overflow:visible;overscroll-behavior:auto;
+  }
+}
