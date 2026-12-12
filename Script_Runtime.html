@@ -3414,7 +3414,8 @@
         let kind='more',tone='neutral';
         // Match the actual operation first, then use the target status for state buttons.
         if(/delete|remove|clear-demo/i.test(action)||/ลบ/.test(label)){kind='delete';tone='danger';}
-        else if(/refund|return/i.test(action)){kind='refund';tone='warning';}
+        else if(/revoke-account-session/i.test(action)){kind='logout';tone='danger';}
+        else if(/refund-cancelled-order|request-return/i.test(action)){kind='refund';tone='warning';}
         else if(/upload|attach/i.test(action)){kind='upload';tone='primary';}
         else if(/reset-member-password/i.test(action)){kind='key';tone='warning';}
         else if(/update-order/i.test(action)){kind='truck';tone='primary';}
