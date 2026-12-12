@@ -947,7 +947,130 @@
       $('#app').innerHTML=`<div class="wrap" style="padding:60px 0"><div class="panel"><div style="font-size:30px">⚠️</div><h2>ยังเชื่อมต่อฐานข้อมูลไม่ได้</h2><p class="muted">${esc(err.message||'เกิดข้อผิดพลาดระหว่างเชื่อมต่อ')}</p><p class="small">ตรวจสอบการเชื่อมต่อฐานข้อมูลและการ Deploy แล้วลองใหม่อีกครั้ง</p><button class="btn primary" style="margin-top:14px" type="button" onclick="window.novaRetryInit&&window.novaRetryInit()">ลองเชื่อมต่ออีกครั้ง</button></div></div>`;
     }
   }
-  function nav(){return `<header class="topbar"><div class="wrap top-inner"><button class="brand" data-view="store" style="border:0;background:none;padding:0">NOVA<span>SHOP</span></button><div class="tagline">ช้อปปิ้งครบ จบในที่เดียว</div><div class="search-wrap"><input id="search-box" class="field" placeholder="ค้นหาสินค้า แบรนด์ หรือร้านค้า..." value="${esc(state.query)}"><button class="search-symbol" type="button" data-action="search-submit">ค้นหา</button></div><div class="header-actions"><button class="btn" data-action="cart">🛒 <span class="hide-mobile">ตะกร้า</span> <b id="cart-count" style="color:var(--primary)">${cartCount()}</b></button>${state.user?`<button class="btn hide-mobile" data-action="account">♙ ${esc(state.user.name.split(' ')[0])}</button><button class="btn hide-mobile" data-action="logout">ออกจากระบบ</button>`:`<button class="btn" data-action="auth">เข้าสู่ระบบ</button>`}</div></div></header><div class="main-nav"><div class="wrap nav-inner"><button class="nav-link ${state.view==='store'?'active':''}" data-view="store">หน้าร้านค้า</button>${state.user?.role==='vendor'?`<button class="nav-link ${state.view==='vendor'?'active':''}" data-view="vendor">🏪 ร้านค้าของฉัน</button>`:''}${state.user?.role==='admin'?`<button class="nav-link ${state.view==='admin'?'active':''}" data-view="admin">⚙ เจ้าของระบบ</button>`:''}${state.user?`<button class="nav-link ${state.view==='account'?'active':''}" data-view="account">บัญชีของฉัน</button><button class="nav-link mobile-only" data-action="logout">ออกจากระบบ</button>`:''}<span class="nav-spacer"></span><span class="small muted desktop-only">Marketplace · ${esc(state.data?.settings?.platform_name||'NOVA SHOP')}</span></div></div>`}
+  let storeAuthModalOpen=false;
+  let storeProfileMenuOpen=false;
+  let storeHeroIndex=0;
+  let storeHeroTimer=null;
+  let storeHeroPaused=false;
+  let storeCategoryPage=0;
+
+  function renderStoreAuthModal(){
+    const root=$('#modal-root');
+    if(!root||!storeAuthModalOpen)return;
+    const template=document.createElement('template');
+    template.innerHTML=authPage();
+    const card=template.content.querySelector('.auth-card');
+    if(!card)return;
+    const title=card.querySelector('.auth-card-head h2')?.textContent||'เข้าสู่ระบบ';
+    root.innerHTML=`<div class="nova-store-auth-backdrop" data-store-auth-backdrop>
+      <section class="nova-store-auth-dialog" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+        <button type="button" class="nova-store-auth-close" data-action="store-auth-close" aria-label="ปิดหน้าต่าง">×</button>
+        <div class="nova-store-auth-brand">NOVA<span>SHOP</span></div>
+        ${card.outerHTML}
+      </section>
+    </div>`;
+    document.body.classList.add('nova-store-auth-open');
+    requestAnimationFrame(()=>{
+      const field=root.querySelector('#auth-form input:not([type="hidden"]),#forgot-request-form input,#reset-password-form input:not([readonly])');
+      field?.focus();
+    });
+  }
+  function openStoreAuthModal(mode='login'){
+    storeProfileMenuOpen=false;
+    storeAuthModalOpen=true;
+    state.authMode=mode||'login';
+    state.authTwoFactorRequired=false;
+    state.authLoginDraft=null;
+    renderStoreAuthModal();
+  }
+  function closeStoreAuthModal(){
+    storeAuthModalOpen=false;
+    storeHeroPaused=false;
+    $('#modal-root').innerHTML='';
+    document.body.classList.remove('nova-store-auth-open');
+  }
+  function updateStoreHeroCarousel(){
+    const root=$('[data-store-hero-carousel]');
+    if(!root)return;
+    const slides=Array.from(root.querySelectorAll('[data-hero-slide]'));
+    if(!slides.length)return;
+    storeHeroIndex=((storeHeroIndex%slides.length)+slides.length)%slides.length;
+    const track=root.querySelector('.nova-store-hero-track');
+    if(track)track.style.transform=`translate3d(-${storeHeroIndex*100}%,0,0)`;
+    slides.forEach((slide,index)=>slide.setAttribute('aria-hidden',index===storeHeroIndex?'false':'true'));
+    root.querySelectorAll('[data-action="store-hero-dot"]').forEach((dot,index)=>{
+      const active=index===storeHeroIndex;
+      dot.classList.toggle('active',active);
+      dot.setAttribute('aria-current',active?'true':'false');
+    });
+    const previous=root.querySelector('[data-action="store-hero-prev"]');
+    const next=root.querySelector('[data-action="store-hero-next"]');
+    if(previous)previous.disabled=slides.length<2;
+    if(next)next.disabled=slides.length<2;
+  }
+  function updateStoreCategoryCarousel(){
+    const track=$('#nova-category-pages-track');
+    if(!track)return;
+    const pages=track.children.length;
+    storeCategoryPage=Math.max(0,Math.min(storeCategoryPage,Math.max(0,pages-1)));
+    track.style.transform=`translate3d(-${storeCategoryPage*100}%,0,0)`;
+    const previous=$('[data-action="store-category-prev"]');
+    const next=$('[data-action="store-category-next"]');
+    if(previous)previous.disabled=storeCategoryPage<=0;
+    if(next)next.disabled=storeCategoryPage>=pages-1;
+  }
+  function initStorefrontWidgets(){
+    if(storeHeroTimer){clearInterval(storeHeroTimer);storeHeroTimer=null;}
+    const hero=$('[data-store-hero-carousel]');
+    storeHeroPaused=false;
+    if(hero){
+      hero.addEventListener('mouseenter',()=>{storeHeroPaused=true;});
+      hero.addEventListener('mouseleave',()=>{storeHeroPaused=false;});
+      hero.addEventListener('focusin',()=>{storeHeroPaused=true;});
+      hero.addEventListener('focusout',event=>{if(!hero.contains(event.relatedTarget))storeHeroPaused=false;});
+      updateStoreHeroCarousel();
+      if(hero.querySelectorAll('[data-hero-slide]').length>1){
+        storeHeroTimer=window.setInterval(()=>{
+          const current=$('[data-store-hero-carousel]');
+          if(!current||storeHeroPaused||document.hidden)return;
+          storeHeroIndex++;
+          updateStoreHeroCarousel();
+        },4000);
+      }
+    }
+    updateStoreCategoryCarousel();
+  }
+
+  function nav(){
+    const userName=String(state.user?.name||state.user?.username||state.user?.email||'สมาชิก').trim();
+    const userEmail=String(state.user?.email||state.user?.username||'บัญชี NOVA SHOP').trim();
+    return `<header class="topbar"><div class="wrap top-inner">
+      <button class="brand" data-view="store" style="border:0;background:none;padding:0">NOVA<span>SHOP</span></button>
+      <div class="tagline">ช้อปปิ้งครบ จบในที่เดียว</div>
+      <div class="search-wrap"><input id="search-box" class="field" placeholder="ค้นหาสินค้า แบรนด์ หรือร้านค้า..." value="${esc(state.query)}"><button class="search-symbol" type="button" data-action="search-submit" aria-label="ค้นหา">ค้นหา</button></div>
+      <div class="header-actions">
+        <button class="btn nova-store-cart-button" data-action="cart" aria-label="ตะกร้าสินค้า">🛒 <span class="hide-mobile">ตะกร้า</span> <b id="cart-count" style="color:#2563EB">${cartCount()}</b></button>
+        ${state.user?`<div class="nova-store-profile">
+          <button type="button" class="nova-store-profile-button" data-action="store-profile-toggle" aria-haspopup="menu" aria-expanded="${storeProfileMenuOpen?'true':'false'}">
+            <span class="nova-store-profile-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"></circle><path d="M4.5 20c.7-3.5 3.2-5.3 7.5-5.3s6.8 1.8 7.5 5.3"></path></svg></span>
+            <span class="nova-store-profile-copy"><b>${esc(userEmail)}</b><small>${esc(userName)}</small></span><span class="nova-store-profile-chevron">▾</span>
+          </button>
+          ${storeProfileMenuOpen?`<div class="nova-store-profile-menu" role="menu">
+            <button type="button" role="menuitem" data-action="account">บัญชีของฉัน</button>
+            <button type="button" role="menuitem" data-action="account-orders">การซื้อของฉัน</button>
+            <div class="nova-store-profile-divider"></div>
+            <button type="button" role="menuitem" class="logout" data-action="logout">ออกจากระบบ</button>
+          </div>`:''}
+        </div>`:`<div class="nova-store-auth-links"><button type="button" data-action="store-auth-register">สมัครใหม่</button><span aria-hidden="true"></span><button type="button" data-action="store-auth-login">เข้าสู่ระบบ</button></div>`}
+      </div>
+    </div></header><div class="main-nav"><div class="wrap nav-inner">
+      <button class="nav-link ${state.view==='store'?'active':''}" data-view="store">หน้าร้านค้า</button>
+      ${state.user?.role==='vendor'?`<button class="nav-link ${state.view==='vendor'?'active':''}" data-view="vendor">🏪 ร้านค้าของฉัน</button>`:''}
+      ${state.user?.role==='admin'?`<button class="nav-link ${state.view==='admin'?'active':''}" data-view="admin">⚙ เจ้าของระบบ</button>`:''}
+      ${state.user?`<button class="nav-link ${state.view==='account'?'active':''}" data-view="account">บัญชีของฉัน</button><button class="nav-link mobile-only" data-action="logout">ออกจากระบบ</button>`:''}
+      <span class="nav-spacer"></span><span class="small muted desktop-only">Marketplace · ${esc(state.data?.settings?.platform_name||'NOVA SHOP')}</span>
+    </div></div>`;
+  }
   function accountBackOnlyBar(){return `<header class="account-back-only-bar"><div class="wrap account-back-only-inner"><button type="button" data-action="account-back-store"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>ย้อนกลับ</span></button></div></header>`}
   function cartCount(){return (state.account?.cart||[]).reduce((s,x)=>s+Number(x.quantity),0)}
   function syncGlobalState(){const badge=$('#cart-count');if(badge)badge.textContent=String(cartCount());const countNode=$('[data-global-cart-count]');if(countNode)countNode.textContent=String(cartCount());}
@@ -1005,13 +1128,66 @@
     return `<main class="auth-page"><header class="auth-head"><div class="auth-head-inner"><div style="display:flex;align-items:center"><button class="brand" data-view="store" style="border:0;background:none;padding:0">NOVA<span>SHOP</span></button><span class="auth-head-note">${title} | Marketplace</span></div><button class="auth-back" type="button" data-action="back-store">← กลับไปหน้าร้านค้า</button></div></header><div class="auth-shell"><section class="auth-promo"><div class="auth-promo-content"><div class="auth-promo-kicker">NOVA SHOP MARKETPLACE</div><h1>ช้อปง่าย<br>ขายสะดวก<br>ครบทุกสินค้า</h1><p>แพลตฟอร์มรวมร้านค้าและสินค้าหลากหลายประเภท เชื่อมต่อผู้ซื้อและผู้ขายไว้ในที่เดียว</p><div class="auth-perks"><div class="auth-perk"><i>🛍</i> เลือกซื้อสินค้าหลากหลายหมวดหมู่</div><div class="auth-perk"><i>🏪</i> เปิดร้านค้าและจัดการสินค้าได้ในระบบเดียว</div><div class="auth-perk"><i>🔐</i> แยกสิทธิ์การใช้งานตามบทบาทบัญชี</div></div></div></section><section class="auth-card"><div class="auth-card-head"><div><h2>${title}</h2><div class="auth-card-sub">${isForgot||isReset?'กู้คืนบัญชี NOVA SHOP อย่างปลอดภัย':'ยินดีต้อนรับสู่ NOVA SHOP'}</div></div><span style="font-size:25px">${isForgot||isReset?'🔐':isVendor?'🏪':isRegister?'👤':'🛍️'}</span></div>${mode==='login'?`<div class="auth-tabs"><button class="auth-tab active" type="button" data-auth-mode="login">เข้าสู่ระบบ</button><button class="auth-tab" type="button" data-auth-mode="register">สมัครสมาชิก</button></div>`:''}${form}<div class="auth-help">การสมัครสมาชิกเป็นลูกค้าหรือผู้ขายทำได้จากหน้านี้ ส่วนบัญชีเจ้าของระบบจะสร้างจากขั้นตอนติดตั้งของผู้ดูแลเท่านั้น</div></section></div><div class="wrap" style="text-align:center;color:#999;font-size:10px">© ${new Date().getFullYear()} NOVA SHOP · Marketplace</div></main>`;
   }
 
-  function store(){if(state.data?.maintenanceMode&&state.user?.role!=='admin')return `<main class="maintenance-screen"><div class="maintenance-card"><div class="maintenance-icon">${lineIcon('wrench',30)}</div><span class="account-eyebrow">NOVA SHOP</span><h1>ระบบอยู่ระหว่างปรับปรุง</h1><p>ขณะนี้ทีมงานกำลังปรับปรุงระบบ กรุณากลับมาใช้งานอีกครั้งภายหลัง</p></div></main>`;const products=getFilteredProducts();const cats=['ทั้งหมด',...(state.data?.categories||[]).map(c=>c.name)];return `<main class="wrap" style="padding-top:20px">${announcementSurfaceMarkup('customer','home')}<section class="hero"><div class="hero-copy"><div class="hero-eyebrow">NOVA SHOP MARKETPLACE</div><h1>ทุกสิ่งที่คุณต้องการ<br>อยู่ที่นี่แล้ว</h1><p>${esc(state.data?.settings?.store_announcement||'รวมสินค้าหลากหลายประเภทจากร้านค้าคุณภาพ ช้อปง่าย สะดวก ครบ จบในที่เดียว')}</p><button class="btn" data-action="browse" style="background:white;color:#ee4d2d;border-color:white">เลือกซื้อสินค้า →</button></div><div class="hero-art">🛍️</div></section>
-
-    ${(state.data?.banners||[]).filter(x=>x.imageUrl||x.title).length?`<section class="section home-banners">${(state.data.banners||[]).filter(x=>x.imageUrl||x.title).map(x=>`<a class="home-banner" href="${esc(isHttpUrl(x.targetUrl||'')?x.targetUrl:'#products-section')}" target="${x.targetUrl?'_blank':'_self'}" rel="noopener"><div class="home-banner-copy"><b>${esc(x.title)}</b><span>${esc(x.subtitle||'')}</span></div>${x.imageUrl?`<img src="${esc(x.imageUrl)}" alt="${esc(x.title)}" loading="lazy">`:''}</a>`).join('')}</section>`:''}${(state.data?.promotions||[]).length?`<section class="section"><div class="section-head"><div><h2 class="section-title">โปรโมชั่นพิเศษ</h2><div class="section-subtitle">แคมเปญและข้อเสนอจาก NOVA SHOP</div></div></div><div class="promo-grid">${state.data.promotions.map(x=>`<div class="promo-card"><span>🎯</span><div><b>${esc(x.name)}</b><p>${esc(x.description||'')}</p>${x.discountType==='percent'?`<strong>ส่วนลด ${fmt(x.discountValue)}%</strong>`:x.discountType==='fixed'?`<strong>ส่วนลด ${cash(x.discountValue)}</strong>`:''}</div></div>`).join('')}</div></section>`:''}
-    <section class="section"><div class="section-head"><div><h2 class="section-title">เลือกซื้อสินค้าตามหมวดหมู่</h2><div class="section-subtitle">ค้นพบสินค้าที่ใช่สำหรับคุณ</div></div></div><div class="categories">${cats.map(c=>`<button class="category ${state.category===c?'active':''}" data-category="${esc(c)}"><span class="category-icon">${categoryIcons[c]||'📦'}</span><span class="category-name">${esc(c)}</span></button>`).join('')}</div></section>
-    <section class="section"><div class="benefits"><div class="benefit"><span class="benefit-icon">🚚</span><div><b>จัดส่งสะดวก</b><p>ติดตามสถานะคำสั่งซื้อ</p></div></div><div class="benefit"><span class="benefit-icon">🔒</span><div><b>ช้อปอย่างมั่นใจ</b><p>ข้อมูลบัญชีแยกตามสิทธิ์</p></div></div><div class="benefit"><span class="benefit-icon">🏪</span><div><b>ร้านค้าหลากหลาย</b><p>เลือกซื้อจากผู้ขายหลายร้าน</p></div></div></div></section>
-    <section class="section" id="products-section"><div class="section-head"><div><h2 class="section-title">${state.query?`ผลการค้นหา “${esc(state.query)}”`:'สินค้าในร้านค้า'}</h2><div class="section-subtitle">${products.length} รายการ · สินค้าจากร้านค้าที่ได้รับอนุมัติ</div></div><div class="toolbar"><select class="field" id="sort-select"><option value="popular" ${state.sort==='popular'?'selected':''}>เรียงตามล่าสุด</option><option value="low" ${state.sort==='low'?'selected':''}>ราคาต่ำไปสูง</option><option value="high" ${state.sort==='high'?'selected':''}>ราคาสูงไปต่ำ</option></select></div></div><div class="product-grid">${products.length?products.map(productCard).join(''):`<div class="empty"><div class="empty-icon">🛍️</div><h3>ยังไม่มีสินค้าแสดงในขณะนี้</h3><p>${state.query||state.category!=='ทั้งหมด'?'ไม่พบสินค้าที่ตรงกับการค้นหา':'เมื่อร้านค้าที่ได้รับอนุมัติเพิ่มสินค้า สินค้าจะแสดงที่นี่'}</p><button class="btn soft" data-action="clear-filter">ล้างตัวกรอง</button></div>`}</div></section>
-    <section class="section newsletter-box"><div><b>รับข่าวสารและโปรโมชั่นจาก NOVA SHOP</b><p class="small muted" style="margin:5px 0 0">สมัครรับอีเมลเพื่อรับข่าวสารสินค้าและแคมเปญใหม่</p></div><form id="newsletter-form"><input class="field" type="email" name="email" required placeholder="อีเมลของคุณ"><button class="btn primary">สมัครรับข่าวสาร</button></form></section><footer class="footer"><div><div class="brand">NOVA<span>SHOP</span></div><div style="margin-top:6px">Marketplace สำหรับสินค้าทุกประเภท</div></div><div>เกี่ยวกับเรา　 ติดต่อเรา　 เงื่อนไขการใช้งาน　 นโยบายความเป็นส่วนตัว</div><div>© ${new Date().getFullYear()} ${esc(state.data?.settings?.platform_name||'NOVA SHOP')}</div></footer></main>`}
+  function store(){
+    if(state.data?.maintenanceMode&&state.user?.role!=='admin')return `<main class="maintenance-screen"><div class="maintenance-card"><div class="maintenance-icon">${lineIcon('wrench',30)}</div><span class="account-eyebrow">NOVA SHOP</span><h1>ระบบอยู่ระหว่างปรับปรุง</h1><p>ขณะนี้ทีมงานกำลังปรับปรุงระบบ กรุณากลับมาใช้งานอีกครั้งภายหลัง</p></div></main>`;
+    const products=getFilteredProducts();
+    const cats=['ทั้งหมด',...(state.data?.categories||[]).map(c=>c.name)];
+    const bannerItems=(state.data?.banners||[]).filter(item=>item&&(item.imageUrl||item.title||item.subtitle));
+    const heroSlides=bannerItems.length?bannerItems:[{title:'ทุกสิ่งที่คุณต้องการ อยู่ที่นี่แล้ว',subtitle:state.data?.settings?.store_announcement||'รวมสินค้าหลากหลายประเภทจากร้านค้าคุณภาพ ช้อปง่าย สะดวก ครบ จบในที่เดียว'}];
+    const sidePromos=[
+      bannerItems[1]||{title:'โปรโมชั่นพิเศษ',subtitle:'ช้อปสินค้าและรับข้อเสนอสุดคุ้ม'},
+      bannerItems[2]||{title:'ร้านค้าคุณภาพ',subtitle:'เลือกชมสินค้าจากร้านค้าที่ได้รับอนุมัติ'}
+    ];
+    const categoryPages=[];
+    for(let i=0;i<cats.length;i+=20)categoryPages.push(cats.slice(i,i+20));
+    if(!categoryPages.length)categoryPages.push(cats);
+    const categoryCard=name=>{
+      const category=(state.data?.categories||[]).find(item=>String(item.name||'')===String(name))||{};
+      const imageUrl=String(category.imageUrl||category.iconUrl||category.image_url||'').trim();
+      const visual=imageUrl?`<img src="${esc(imageUrl)}" alt="" loading="lazy">`:(categoryIcons[name]||'📦');
+      return `<button type="button" class="nova-category-card ${state.category===name?'active':''}" data-category="${esc(name)}" aria-label="เลือกหมวดหมู่ ${esc(name)}"><span class="nova-category-icon">${visual}</span><span class="nova-category-name">${esc(name)}</span></button>`;
+    };
+    const heroSlideMarkup=heroSlides.map((item,index)=>{
+      const imageUrl=String(item.imageUrl||'').trim();
+      const title=String(item.title||'ข้อเสนอพิเศษจาก NOVA SHOP');
+      const subtitle=String(item.subtitle||'เลือกช้อปสินค้าคุณภาพจากร้านค้าที่คุณชื่นชอบ');
+      const href=isHttpUrl(item.targetUrl||'')?item.targetUrl:'#products-section';
+      return `<a class="nova-store-hero-slide ${imageUrl?'has-image':'is-fallback'}" data-hero-slide href="${esc(href)}" aria-hidden="${index===0?'false':'true'}">${imageUrl?`<img src="${esc(imageUrl)}" alt="${esc(title)}" ${index===0?'fetchpriority="high"':'loading="lazy"'}>`:''}<span class="nova-store-hero-shade"></span><span class="nova-store-hero-copy"><small>NOVA SHOP · SPECIAL PROMOTION</small><b>${esc(title)}</b><span>${esc(subtitle)}</span><strong>เลือกซื้อสินค้า <i aria-hidden="true">→</i></strong></span></a>`;
+    }).join('');
+    const sideMarkup=sidePromos.map((item,index)=>{
+      const imageUrl=String(item.imageUrl||'').trim();
+      const title=String(item.title||'ข้อเสนอพิเศษ');
+      const subtitle=String(item.subtitle||'ดูรายละเอียดเพิ่มเติม');
+      const href=isHttpUrl(item.targetUrl||'')?item.targetUrl:'#products-section';
+      return `<a class="nova-store-side-promo promo-${index+1} ${imageUrl?'has-image':'is-fallback'}" href="${esc(href)}">${imageUrl?`<img src="${esc(imageUrl)}" alt="${esc(title)}" loading="lazy">`:''}<span class="nova-store-side-copy"><b>${esc(title)}</b><small>${esc(subtitle)}</small><strong>ดูเลย →</strong></span></a>`;
+    }).join('');
+    return `<main class="wrap nova-storefront-home" style="padding-top:18px">${announcementSurfaceMarkup('customer','home')}
+      <section class="nova-store-hero-grid" aria-label="แบนเนอร์โปรโมชั่น">
+        <div class="nova-store-hero-main" id="store-hero-carousel" data-store-hero-carousel>
+          <div class="nova-store-hero-track">${heroSlideMarkup}</div>
+          <button type="button" class="nova-store-hero-arrow prev" data-action="store-hero-prev" aria-label="แบนเนอร์ก่อนหน้า">‹</button>
+          <button type="button" class="nova-store-hero-arrow next" data-action="store-hero-next" aria-label="แบนเนอร์ถัดไป">›</button>
+          <div class="nova-store-hero-dots">${heroSlides.map((item,index)=>`<button type="button" class="nova-store-hero-dot ${index===0?'active':''}" data-action="store-hero-dot" data-index="${index}" aria-label="แบนเนอร์ที่ ${index+1}" aria-current="${index===0?'true':'false'}"></button>`).join('')}</div>
+        </div>
+        <div class="nova-store-side-promos">${sideMarkup}</div>
+      </section>
+      ${(state.data?.promotions||[]).length?`<section class="section"><div class="section-head"><div><h2 class="section-title">โปรโมชั่นพิเศษ</h2><div class="section-subtitle">แคมเปญและข้อเสนอจาก NOVA SHOP</div></div></div><div class="promo-grid">${state.data.promotions.map(x=>`<div class="promo-card"><span>🎯</span><div><b>${esc(x.name)}</b><p>${esc(x.description||'')}</p>${x.discountType==='percent'?`<strong>ส่วนลด ${fmt(x.discountValue)}%</strong>`:x.discountType==='fixed'?`<strong>ส่วนลด ${cash(x.discountValue)}</strong>`:''}</div></div>`).join('')}</div></section>`:''}
+      <section class="section nova-category-section">
+        <div class="nova-category-heading"><h2>หมวดหมู่</h2><span></span></div>
+        <div class="nova-category-carousel">
+          <button type="button" class="nova-category-arrow prev" data-action="store-category-prev" aria-label="หมวดหมู่ก่อนหน้า" disabled>‹</button>
+          <div class="nova-category-viewport"><div class="nova-category-pages-track" id="nova-category-pages-track">
+            ${categoryPages.map(page=>`<div class="nova-category-page">${page.map(categoryCard).join('')}</div>`).join('')}
+          </div></div>
+          <button type="button" class="nova-category-arrow next" data-action="store-category-next" aria-label="หมวดหมู่ถัดไป" ${categoryPages.length<=1?'disabled':''}>›</button>
+        </div>
+      </section>
+      <section class="section"><div class="benefits"><div class="benefit"><span class="benefit-icon">🚚</span><div><b>จัดส่งสะดวก</b><p>ติดตามสถานะคำสั่งซื้อ</p></div></div><div class="benefit"><span class="benefit-icon">🔒</span><div><b>ช้อปอย่างมั่นใจ</b><p>ข้อมูลบัญชีแยกตามสิทธิ์</p></div></div><div class="benefit"><span class="benefit-icon">🏪</span><div><b>ร้านค้าหลากหลาย</b><p>เลือกซื้อจากผู้ขายหลายร้าน</p></div></div></div></section>
+      <section class="section" id="products-section"><div class="section-head"><div><h2 class="section-title">${state.query?`ผลการค้นหา “${esc(state.query)}”`:'สินค้าในร้านค้า'}</h2><div class="section-subtitle">${products.length} รายการ · สินค้าจากร้านค้าที่ได้รับอนุมัติ</div></div><div class="toolbar"><select class="field" id="sort-select"><option value="popular" ${state.sort==='popular'?'selected':''}>เรียงตามล่าสุด</option><option value="low" ${state.sort==='low'?'selected':''}>ราคาต่ำไปสูง</option><option value="high" ${state.sort==='high'?'selected':''}>ราคาสูงไปต่ำ</option></select></div></div><div class="product-grid">${products.length?products.map(productCard).join(''):`<div class="empty"><div class="empty-icon">🛍️</div><h3>ยังไม่มีสินค้าแสดงในขณะนี้</h3><p>${state.query||state.category!=='ทั้งหมด'?'ไม่พบสินค้าที่ตรงกับการค้นหา':'เมื่อร้านค้าที่ได้รับอนุมัติเพิ่มสินค้า สินค้าจะแสดงที่นี่'}</p><button class="btn soft" data-action="clear-filter">ล้างตัวกรอง</button></div>`}</div></section>
+      <section class="section newsletter-box"><div><b>รับข่าวสารและโปรโมชั่นจาก NOVA SHOP</b><p class="small muted" style="margin:5px 0 0">สมัครรับอีเมลเพื่อรับข่าวสารสินค้าและแคมเปญใหม่</p></div><form id="newsletter-form"><input class="field" type="email" name="email" required placeholder="อีเมลของคุณ"><button class="btn primary">สมัครรับข่าวสาร</button></form></section>
+      <footer class="footer"><div><div class="brand">NOVA<span>SHOP</span></div><div style="margin-top:6px">Marketplace สำหรับสินค้าทุกประเภท</div></div><div>เกี่ยวกับเรา　 ติดต่อเรา　 เงื่อนไขการใช้งาน　 นโยบายความเป็นส่วนตัว</div><div>© ${new Date().getFullYear()} ${esc(state.data?.settings?.platform_name||'NOVA SHOP')}</div></footer>
+    </main>`;
+  }
 
   function relativeShopTime(value){
     if(!value)return 'ยังไม่มีประวัติการเข้าสู่ระบบ';
@@ -3437,7 +3613,7 @@
     document.documentElement.classList.remove('nova-workspace-mode');
     document.body.classList.toggle('nova-account-mode',state.view==='account');
     document.documentElement.classList.toggle('nova-account-mode',state.view==='account');
-    let content=state.view==='account'?accountPage():state.view==='shop'?shopStorefrontPage():store();$('#app').innerHTML=(state.view==='account'?accountBackOnlyBar():nav())+content+customerChatWidgetMarkup();$('#modal-root').innerHTML='';state.modal=null;document.body.classList.remove('drawer-open');requestAnimationFrame(()=>enhanceWorkspaceTables());if(state.cartOpen)renderCart();syncGlobalState();
+    let content=state.view==='account'?accountPage():state.view==='shop'?shopStorefrontPage():store();$('#app').innerHTML=(state.view==='account'?accountBackOnlyBar():nav())+content+customerChatWidgetMarkup();$('#modal-root').innerHTML='';state.modal=null;document.body.classList.remove('drawer-open');requestAnimationFrame(()=>enhanceWorkspaceTables());initStorefrontWidgets();if(storeAuthModalOpen)renderStoreAuthModal();if(state.cartOpen)renderCart();syncGlobalState();
   }
   function openModal(content,wide=false){
     const template=document.createElement('template');
@@ -3935,6 +4111,7 @@
   }
   async function afterAuth(token,mustChangePassword=false,authenticatedUser=null){
     cancelBackgroundPreload();
+    storeAuthModalOpen=false;storeProfileMenuOpen=false;document.body.classList.remove('nova-store-auth-open');
     state.workspaceInitialLoading=false;
     state.authTwoFactorRequired=false;state.authLoginDraft=null;
     stopChatRealtime();stopCustomerChatRealtime();stopSidebarNotificationPolling();
@@ -4007,7 +4184,7 @@
   document.addEventListener('click',async e=>{
     if(state.customerChatHeaderPopoverOpen&&!e.target?.closest?.('.nova-customer-chat-profile-anchor')){state.customerChatHeaderPopoverOpen=false;document.querySelector('.nova-customer-chat-profile-popover')?.remove();}
     if(e.target?.classList?.contains('nova-customer-product-picker-backdrop')){state.customerChatProductPickerOpen=false;state.customerChatProductSearch='';state.customerChatPickerSelectedId='';state.customerChatPickerSelectedIds=[];paintCustomerChatWidget();return;}
-    const b=e.target?.closest?.('[data-action],[data-view],[data-category],[data-auth-mode],[data-admin-tab],[data-vendor-tab],[data-password-toggle]');if(!b)return;
+    if(e.target?.matches?.('[data-store-auth-backdrop]')){closeStoreAuthModal();return;}if(storeProfileMenuOpen&&!e.target?.closest?.('.nova-store-profile')){storeProfileMenuOpen=false;document.querySelector('.nova-store-profile-menu')?.remove();}const b=e.target?.closest?.('[data-action],[data-view],[data-category],[data-auth-mode],[data-admin-tab],[data-vendor-tab],[data-password-toggle]');if(!b)return;
     let actionBusyButton=null;
     try{
       if(b.dataset.view){
@@ -4020,7 +4197,7 @@
         state.view=targetView;state.cartOpen=false;render();return;
       }
       if(b.dataset.category){state.category=b.dataset.category;render();return}
-      if(b.dataset.authMode){state.authMode=b.dataset.authMode;if(b.dataset.authMode!=='login'){state.authTwoFactorRequired=false;state.authLoginDraft=null;}state.view='auth';render();return}
+      if(b.dataset.authMode){state.authMode=b.dataset.authMode;if(b.dataset.authMode!=='login'){state.authTwoFactorRequired=false;state.authLoginDraft=null;}if(storeAuthModalOpen){renderStoreAuthModal();return;}state.view='auth';render();return}
       if(b.dataset.adminTab){
         
         if(state.modal)closeModal();
@@ -4046,6 +4223,15 @@
       if(b.dataset.vendorTab){activateVendorModule(b.dataset.vendorTab,false).catch(()=>{});return}
       if(b.hasAttribute('data-password-toggle')){const wrap=b.closest('.password-input-wrap'),input=wrap?.querySelector('input');if(input){const show=input.type==='password';input.type=show?'text':'password';b.classList.toggle('is-visible',show);b.setAttribute('aria-pressed',show?'true':'false');b.setAttribute('aria-label',show?'ซ่อนรหัสผ่าน':'แสดงรหัสผ่าน');}return;}
       const a=b.dataset.action,id=b.dataset.id;
+      if(a==='store-auth-close'){closeStoreAuthModal();return;}
+      if(a==='store-auth-login'){openStoreAuthModal('login');return;}
+      if(a==='store-auth-register'){openStoreAuthModal('register');return;}
+      if(a==='store-profile-toggle'){storeProfileMenuOpen=!storeProfileMenuOpen;render();return;}
+      if(a==='store-hero-prev'){storeHeroIndex--;updateStoreHeroCarousel();return;}
+      if(a==='store-hero-next'){storeHeroIndex++;updateStoreHeroCarousel();return;}
+      if(a==='store-hero-dot'){storeHeroIndex=Number(b.dataset.index)||0;updateStoreHeroCarousel();return;}
+      if(a==='store-category-prev'){storeCategoryPage--;updateStoreCategoryCarousel();return;}
+      if(a==='store-category-next'){storeCategoryPage++;updateStoreCategoryCarousel();return;}
       actionBusyButton=beginActionButton(b);
       if(b.tagName==='BUTTON'&&b.dataset.action&&!actionBusyButton&&b.dataset.novaActionPending==='1')return;
       if(a==='nova-image-choose'){b.closest('[data-nova-image-upload]')?.querySelector('[data-nova-image-file]')?.click();return;}
@@ -4088,7 +4274,7 @@
       if(a==='select-language'){state.workspacePopover='';toast('ภาษาไทยถูกเลือกแล้ว');render();return;}
       if(a==='notifications'){state.workspacePopover=state.workspacePopover==='notifications'?'':'notifications';render();return;}
       if(a==='profile-menu'){state.workspacePopover=state.workspacePopover==='profile'?'':'profile';render();return;}
-      if(a==='auth'){state.authMode='login';state.view='auth';render();return}
+      if(a==='auth'){openStoreAuthModal('login');return}
       if(a==='back-store'){if(APP_ROLE==='shop'||APP_ROLE==='admin'){window.location.href=roleEntryUrl('customer');return;}state.view='store';render();return}
       if(a==='search-submit'){document.getElementById('products-section')?.scrollIntoView({behavior:'smooth'});return}
       if(a==='close-modal'){if(state.passwordChangeRequired)return;if(state.chatBroadcastState?.sending){toast('กำลังส่งบรอดแคสต์ กรุณารอจนกว่าจะเสร็จ','error');return}closeModal();return}
@@ -4118,6 +4304,7 @@
         }
         return;
       }
+      if(a==='account-orders'){state.accountSection='orders';state.selectedOrderId='';state.view='account';render();const hasSnapshot=!!state.account&&state.accountLoadedAt>0;const expired=!hasSnapshot||state.accountStale||(Date.now()-state.accountLoadedAt)>=MODULE_CACHE_TTL_MS;if(expired){refreshAccount(true).then(()=>{if(state.view==='account')render();}).catch(error=>toast(error.message||'โหลดข้อมูลบัญชีไม่สำเร็จ','error'));}return}
       if(a==='account-back-store'){state.view='store';state.selectedOrderId='';render();return}
       if(a==='change-password'){passwordModal();return}
       if(a==='customer-order-browse'){state.view='store';state.accountSection='orders';state.selectedOrderId='';render();requestAnimationFrame(()=>document.getElementById('products-section')?.scrollIntoView({behavior:'smooth',block:'start'}));return}
@@ -4411,6 +4598,7 @@
         e.preventDefault();const form=e.target.form;if(form&&form.isConnected)form.requestSubmit();return;
       }
     }
+    if(e.key==='Escape'&&storeAuthModalOpen){e.preventDefault();closeStoreAuthModal();return;}
     if(e.key==='Escape'&&state.modal==='checkout'){e.preventDefault();renderCart();return;}
     if(e.key==='Escape'&&state.passwordChangeRequired){e.preventDefault();return;}
     if(e.key==='Escape'&&state.modal&&!state.chatBroadcastState?.sending)closeModal();
