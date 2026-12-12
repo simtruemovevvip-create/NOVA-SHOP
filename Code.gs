@@ -3979,3 +3979,96 @@ function getSidebarNotificationCounts(token){
     return ok_({counts:{vendor:counts}});
   }catch(e){return fail_(e);}
 }
+
+
+/** Admin-only shop profile editor. Shop rows are retained to preserve orders and financial history. */
+function adminUpdateShopProfile(token,shopId,form){
+  try{
+    const ss=db_(),admin=auth_(token);requireRole_(admin,['admin']);
+    const id=String(shopId||'').trim(),shop=findBy_(ss,'Shops','shop_id',id);
+    if(!shop)throw new Error('ไม่พบข้อมูลร้านค้า');
+    if(chatBool_(shop.is_official))throw new Error('ร้านค้าทางการต้องแก้ไขผ่านเมนูร้านค้าทางการ');
+    const name=clean_(form&&form.shopName,120);
+    if(!name)throw new Error('กรุณาระบุชื่อร้านค้า');
+    const duplicate=records_(ss,'Shops').find(row=>String(row.shop_id)!==id&&String(row.shop_name||'').trim().toLowerCase()===name.toLowerCase());
+    if(duplicate)throw new Error('มีชื่อร้านค้านี้อยู่แล้ว');
+    const description=clean_(form&&form.description,1200);
+    const logoUrl=clean_(form&&form.logoUrl,1000),coverUrl=clean_(form&&form.coverUrl,1000);
+    updateById_(ss,'Shops','shop_id',id,{
+      shop_name:name,slug:slug_(name)+'-'+id.slice(-5),description,
+      logo_url:logoUrl,cover_url:coverUrl,updated_at:now_()
+    });
+    logActivity_(ss,admin.user_id,admin.role,'ADMIN_UPDATE_SHOP_PROFILE',{shopId:id,shopName:name});
+    return ok_({message:'บันทึกข้อมูลร้านค้าแล้ว'});
+  }catch(err){return fail_(err);}
+}
+
+/** Returns a fresh public-style storefront payload for an admin preview of any shop. */
+function getAdminShopfrontData(token,shopId){
+  resetRequestRecordCache_();
+  try{
+    const ss=db_(),admin=auth_(token);requireRole_(admin,['admin']);
+    const id=String(shopId||'').trim(),shop=findBy_(ss,'Shops','shop_id',id);
+    if(!shop)throw new Error('ไม่พบร้านค้าที่ต้องการดูหน้าร้าน');
+    const allShops=records_(ss,'Shops'),shopById=Object.create(null);
+    allShops.forEach(row=>shopById[String(row.shop_id)]=row);
+    const ownerId=String(shop.owner_user_id||''),owner=findBy_(ss,'Users','user_id',ownerId)||{};
+    const preferences=records_(ss,'AccountPreferences'),preferenceByUserId=Object.create(null);
+    preferences.forEach(row=>preferenceByUserId[String(row.user_id)]=row);
+    const ownerPreference=preferenceByUserId[ownerId]||{};
+    const products=records_(ss,'Products').filter(row=>String(row.shop_id)===id&&String(row.status)==='active');
+    const productIds=new Set(products.map(row=>String(row.product_id)));
+    const allDeals=records_(ss,'FlashDeals'),now=Date.now(),dealByProduct=Object.create(null);
+    allDeals.forEach(deal=>{
+      const productId=String(deal.product_id||'');
+      if(!productId||dealByProduct[productId])return;
+      const startOk=!deal.start_at||new Date(deal.start_at).getTime()<=now;
+      const endOk=!deal.end_at||new Date(deal.end_at).getTime()>=now;
+      const quotaOk=!Number(deal.quota)||Number(deal.sold||0)<Number(deal.quota);
+      if(String(deal.status)==='active'&&startOk&&endOk&&quotaOk)dealByProduct[productId]=deal;
+    });
+    const availability=Object.create(null);availability[ownerId]=String(ownerPreference.chat_available)!=='false';
+    const soldByProduct=Object.create(null),reviewByProduct=Object.create(null);
+    const allOrders=records_(ss,'Orders'),validOrders=allOrders.filter(row=>String(row.status)!=='cancelled');
+    const validOrderIds=new Set(validOrders.map(row=>String(row.order_id)));
+    records_(ss,'OrderItems').forEach(item=>{
+      if(!validOrderIds.has(String(item.order_id)))return;
+      const key=String(item.product_id||'');soldByProduct[key]=(soldByProduct[key]||0)+(Number(item.quantity)||0);
+    });
+    records_(ss,'Reviews').filter(row=>!row.status||String(row.status)==='approved').forEach(review=>{
+      const key=String(review.product_id||'');
+      if(!productIds.has(key))return;
+      (reviewByProduct[key]||(reviewByProduct[key]=[])).push(Number(review.rating)||0);
+    });
+    const productRows=products.map(product=>{
+      const base=publicProduct_(product,shopById,ss,dealByProduct,availability);
+      const ratings=reviewByProduct[String(product.product_id)]||[];
+      return Object.assign({},base,{
+        soldCount:Number(soldByProduct[String(product.product_id)]||0),
+        reviewCount:ratings.length,
+        ratingAverage:ratings.length?Number((ratings.reduce((sum,value)=>sum+value,0)/ratings.length).toFixed(1)):0
+      });
+    }).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+    const followRows=records_(ss,'ShopFollows').filter(row=>String(row.status||'active')==='active');
+    const shopReviews=Object.keys(reviewByProduct).reduce((total,key)=>total+reviewByProduct[key].length,0);
+    const ratingTotal=Object.keys(reviewByProduct).reduce((total,key)=>total+reviewByProduct[key].reduce((sum,value)=>sum+value,0),0);
+    const sessions=records_(ss,'Sessions').filter(row=>String(row.user_id)===ownerId).sort((a,b)=>String(b.last_seen_at||b.created_at||'').localeCompare(String(a.last_seen_at||a.created_at||'')));
+    const shopOrders=validOrders.filter(row=>String(row.shop_id)===id);
+    const publicShop=Object.assign(publicShop_(shop),{
+      productCount:productRows.length,
+      followerCount:followRows.filter(row=>String(row.shop_id)===id).length,
+      followingCount:followRows.filter(row=>String(row.user_id)===ownerId).length,
+      reviewCount:shopReviews,
+      averageRating:shopReviews?Number((ratingTotal/shopReviews).toFixed(1)):0,
+      chatAvailable:String(ownerPreference.chat_available)!=='false',
+      lastLoginAt:sessions[0]?.last_seen_at||sessions[0]?.created_at||'',
+      joinedAt:shop.created_at||'',
+      salesCount:shopOrders.length,
+      isFollowing:false,
+      isOfficial:chatBool_(shop.is_official),
+      ownerName:String(owner.name||owner.username||'')
+    });
+    const categories=records_(ss,'Categories').filter(row=>String(row.status)==='active').map(row=>({id:row.category_id,name:row.name}));
+    return ok_({data:{shop:publicShop,products:productRows,categories,serverTime:now_()}});
+  }catch(err){return fail_(err);}
+}
