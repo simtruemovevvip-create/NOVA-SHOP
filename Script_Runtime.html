@@ -1196,9 +1196,12 @@
     </header></div>`;
   }
   function flaticonIconMarkup(iconName,size=18,extraClass=''){
-    const safeName=String(iconName||'apps').replace(/[^a-z0-9-]/gi,'')||'apps';
+    const rawName=String(iconName||'apps').trim();
+    const prefixed=/^(rr|br|sr|tr|rs|bs|ss|ts):(.+)$/i.exec(rawName);
+    const prefix=prefixed?prefixed[1].toLowerCase():'rr';
+    const safeName=String(prefixed?prefixed[2]:rawName).replace(/[^a-z0-9-]/gi,'')||'apps';
     const px=Math.max(10,Math.min(40,Number(size)||18));
-    return `<i class="fi fi-rr-${safeName} nova-flaticon-icon ${extraClass}" style="font-size:${px}px" aria-hidden="true"></i>`;
+    return `<i class="fi fi-${prefix}-${safeName} nova-flaticon-icon ${extraClass}" style="font-size:${px}px" aria-hidden="true"></i>`;
   }
   function lineIcon(name,size=18){
     const icons={
@@ -3460,18 +3463,18 @@
   function novaActionIcon(kind){
     const icons={
       edit:'pencil',delete:'trash',ban:'ban',check:'check',
-      pause:'pause',stock:'box',view:'eye',more:'menu-dots',
-      moreVertical:'menu-dots',key:'key'
+      pause:'pause',stock:'box-open',view:'eye',more:'menu-burger',
+      moreVertical:'menu-burger',key:'key'
     };
-    return flaticonIconMarkup(icons[kind]||'menu-dots',17,'nova-action-icon');
+    return flaticonIconMarkup(icons[kind]||'menu-burger',17,'nova-action-icon');
   }
   function flaticonActionIconForButton(button){
     const action=String(button?.dataset?.action||'').trim().toLowerCase();
     const label=String(button?.getAttribute('aria-label')||button?.title||button?.textContent||'')
-      .replace(/\\s+/g,' ').trim();
+      .replace(/\s+/g,' ').trim();
     const actionMap={
-      'nova-confirm-accept':'check-circle','confirm-payment':'check-circle',
-      'confirm-order-received':'check-circle','approve-shop':'check-circle',
+      'nova-confirm-accept':'check','confirm-payment':'check',
+      'confirm-order-received':'check','approve-shop':'check',
       'reject-shop':'ban','delete-product':'trash','delete-member':'trash',
       'delete-announcement':'trash','delete-banner':'trash','delete-coupon':'trash',
       'delete-promotion':'trash','delete-flash-deal':'trash','delete-chat-note':'trash',
@@ -3481,47 +3484,61 @@
       'view-order-details':'eye','open-member-detail':'eye','inventory-product-detail':'eye',
       'product-detail':'eye','view-official-store':'eye','view-shopfront':'eye',
       'copy-value':'copy','copy-webhook-url':'copy','copy-two-factor-secret':'copy',
-      'copy-new-system-api-key':'copy','confirm-two-factor':'check-circle',
+      'copy-new-system-api-key':'copy','confirm-two-factor':'check',
       'update-order':'truck-side','refund-cancelled-order':'rotate-left',
       'request-return':'rotate-left','return-status':'rotate-left',
-      'payout-status':'wallet','upload-payment-proof':'cloud-upload',
-      'save-tenant-connection-settings':'disk','test-connection-profile':'plug',
+      'payout-status':'wallet-income','upload-payment-proof':'cloud-upload',
+      'save-tenant-connection-settings':'sr:floppy-disk-circle-arrow-right',
+      'test-connection-profile':'plug',
       'create-backup':'database','restore-backup':'database','open-backup':'database',
       'export-subscribers':'download','create-announcement':'megaphone',
-      'announcement-toggle':'megaphone','chat-broadcast-confirm-send':'paper-plane',
-      'chat-broadcast':'paper-plane','search-submit':'search','clear-filter':'filter',
+      'announcement-toggle':'br:toggle-on','chat-broadcast-confirm-send':'arrow-small-right',
+      'chat-broadcast':'arrow-small-right','search-submit':'search','clear-filter':'filter',
       'language-menu':'globe','notifications':'bell','profile-menu':'user',
       'logout':'sign-out-alt','reset-member-password':'lock','setup-two-factor':'shield-check',
       'disable-two-factor':'shield-check','generate-api-slot':'key',
-      'cart-checkout':'credit-card','add-cart':'shopping-cart-add',
+      'cart-checkout':'credit-card','add-cart':'shopping-bag',
       'wishlist':'heart','write-review':'star','customer-chat-add-emoji':'smile',
       'customer-chat-pick-image':'picture','customer-chat-pick-video':'video-camera',
       'chat-insert-emoji':'smile','chat-select-attachment':'paperclip',
-      'toggle-theme':'adjust','toggle-sidebar':'menu-burger'
+      'toggle-theme':'adjust','toggle-sidebar':'menu-burger',
+      'product-status':'br:toggle-on','category-status':'br:toggle-on',
+      'review-status':'br:toggle-on','payout-status':'wallet-income',
+      'toggle-user':'br:toggle-on','toggle-shop':'br:toggle-on',
+      'toggle-maintenance':'br:toggle-on','toggle-account-preference':'br:toggle-on',
+      'chat-set-status':'br:toggle-on','customer-chat-toggle-muted':'br:toggle-on',
+      'toggle-chat-contact-block':'ban','customer-chat-toggle-block':'ban',
+      'chat-thread-block':'ban','chat-thread-hide':'eye-crossed',
+      'chat-thread-pin':'pin','customer-chat-toggle-emoji':'smile',
+      'customer-chat-close-inquiry':'check','chat-broadcast-load':'refresh',
+      'clear-demo-data':'trash','create-demo-data':'database',
+      'cart-remove':'trash','cart-remove-selected':'trash',
+      'chat-delete-message':'trash','delete-chat-note':'trash',
+      'remove-chat-tag':'tag','add-chat-note':'plus','add-chat-tag':'tag'
     };
     if(actionMap[action])return actionMap[action];
     if(/^(?:delete|remove|chat-delete|nova-image-remove)/.test(action))return 'trash';
     if(/^(?:edit|admin-edit)/.test(action))return 'pencil';
     if(/^(?:view|open-member|product-detail|inventory-product-detail)/.test(action))return 'eye';
     if(/^(?:copy)/.test(action))return 'copy';
-    if(/^(?:approve|confirm|verify)/.test(action))return 'check-circle';
+    if(/^(?:approve|confirm|verify)/.test(action))return 'check';
     if(/^(?:reject|ban|block)/.test(action))return 'ban';
     if(/(?:refund|return)/.test(action))return 'rotate-left';
-    if(/payout/.test(action))return 'wallet';
+    if(/(?:toggle|status|maintenance|feature)/.test(action))return 'br:toggle-on';
+    if(/payout/.test(action))return 'wallet-income';
     if(/payment/.test(action))return 'credit-card';
     if(/(?:upload|attach|pick-image)/.test(action))return 'cloud-upload';
     if(/backup/.test(action))return 'database';
-    if(/(?:broadcast|send)/.test(action))return 'paper-plane';
+    if(/(?:broadcast|send)/.test(action))return 'arrow-small-right';
     if(/(?:search|filter)/.test(action))return 'search';
     if(/(?:announcement|banner)/.test(action))return 'megaphone';
     if(/(?:chat|message|thread|quick-reply)/.test(action))return 'comment-alt';
-    if(/(?:stock|inventory)/.test(action))return 'box';
+    if(/(?:stock|inventory)/.test(action))return 'box-open';
     if(/(?:product|cart|checkout|order|buy)/.test(action))return 'shopping-bag';
     if(/(?:shop|store)/.test(action))return 'shop';
     if(/(?:member|user|account|profile)/.test(action))return 'user';
     if(/(?:password|security|two-factor|session)/.test(action))return 'lock';
     if(/(?:category|tag|coupon|promotion|flash-deal)/.test(action))return 'tag';
-    if(/(?:toggle|status|maintenance|feature)/.test(action))return 'toggle-on';
     if(/(?:create|new|add|generate)/.test(action))return 'plus';
     if(/(?:refresh|restore)/.test(action))return 'refresh';
     if(/(?:logout)/.test(action))return 'sign-out-alt';
@@ -3529,16 +3546,16 @@
     if(/(?:edit|แก้ไข)/i.test(label))return 'pencil';
     if(/(?:ลบ|delete|remove)/i.test(label))return 'trash';
     if(/(?:ดูรายละเอียด|ดูหลักฐาน|ดูข้อมูล|เปิดดู|รายละเอียด|view|preview)/i.test(label))return 'eye';
-    if(/(?:บันทึก|save|submit)/i.test(label))return 'disk';
-    if(/(?:ยืนยัน|อนุมัติ|รับสินค้าแล้ว|confirm|approve|verify)/i.test(label))return 'check-circle';
+    if(/(?:บันทึก|save|submit)/i.test(label))return 'sr:floppy-disk-circle-arrow-right';
+    if(/(?:ยืนยัน|อนุมัติ|รับสินค้าแล้ว|confirm|approve|verify)/i.test(label))return 'check';
     if(/(?:ปฏิเสธ|ระงับ|reject|suspend|block)/i.test(label))return 'ban';
     if(/(?:คืนเงิน|คืนสินค้า|refund|return)/i.test(label))return 'rotate-left';
     if(/(?:ค้นหา|search)/i.test(label))return 'search';
     if(/(?:คัดลอก|copy)/i.test(label))return 'copy';
     if(/(?:เพิ่ม|สร้าง|add|create|new)/i.test(label))return 'plus';
-    if(/(?:ส่ง|เผยแพร่|send|publish)/i.test(label))return 'paper-plane';
+    if(/(?:ส่ง|เผยแพร่|send|publish)/i.test(label))return 'arrow-small-right';
     if(/(?:ชำระเงิน|รับชำระ|payment)/i.test(label))return 'credit-card';
-    if(/(?:ถอนเงิน|จ่ายเงิน|payout)/i.test(label))return 'wallet';
+    if(/(?:ถอนเงิน|จ่ายเงิน|payout)/i.test(label))return 'wallet-income';
     if(/(?:ออกจากระบบ|logout)/i.test(label))return 'sign-out-alt';
     if(/(?:กลับ|ย้อนกลับ|back)/i.test(label))return 'arrow-small-left';
     if(/(?:เข้าสู่ระบบ|login)/i.test(label))return 'sign-in';
@@ -3546,12 +3563,12 @@
     if(/(?:ยกเลิก|cancel)/i.test(label))return 'cross-small';
     if(/(?:อัปเดต|ปรับปรุง|update)/i.test(label))return 'refresh';
     if(/(?:สั่งซื้อ|คำสั่งซื้อ|checkout|order)/i.test(label))return 'shopping-bag';
-    if(/(?:สินค้า|product|คลังสินค้า|stock)/i.test(label))return 'box';
+    if(/(?:สินค้า|product|คลังสินค้า|stock)/i.test(label))return 'box-open';
     if(/(?:ร้านค้า|shop|store)/i.test(label))return 'shop';
     if(/(?:ผู้ใช้|สมาชิก|ลูกค้า|member|user)/i.test(label))return 'user';
     const formId=String(button?.form?.id||button?.closest('form')?.id||'').toLowerCase();
     if(formId==='auth-form')return /สมัคร|register/i.test(label)?'user-add':'sign-in';
-    if(button?.type==='submit')return 'disk';
+    if(button?.type==='submit')return 'sr:floppy-disk-circle-arrow-right';
     return '';
   }
   function decorateFlaticonActionButtons(root=document){
@@ -3561,21 +3578,24 @@
     if(root.querySelectorAll)buttons.push(...root.querySelectorAll('button'));
     buttons.forEach(button=>{
       if(button.dataset.novaFlaticonDecorated==='1')return;
-      if(button.querySelector('.fi,svg,img,.nova-inline-spinner')){button.dataset.novaFlaticonDecorated='1';return;}
-      const label=String(button.textContent||button.getAttribute('aria-label')||button.title||'').trim();
-      if(!label)return;
+      if(button.querySelector('.fi')){button.dataset.novaFlaticonDecorated='1';return;}
+      if(button.querySelector('.nova-inline-spinner'))return;
+      if(button.querySelector('img'))return;
       const iconName=flaticonActionIconForButton(button);
       if(!iconName)return;
+      button.querySelectorAll('svg').forEach(svg=>svg.remove());
       const icon=document.createElement('i');
-      icon.className='fi fi-rr-'+iconName+' nova-flaticon-action-icon';
+      const prefix=/^(rr|br|sr|tr|rs|bs|ss|ts):/i.test(iconName)?'fi-'+iconName.split(':')[0]+'-':'fi-rr-';
+      const safeName=iconName.replace(/^(rr|br|sr|tr|rs|bs|ss|ts):/i,'').replace(/[^a-z0-9-]/gi,'');
+      icon.className='fi '+prefix+safeName+' nova-flaticon-action-icon';
       icon.setAttribute('aria-hidden','true');
       const action=String(button.dataset.action||'').toLowerCase();
+      const label=String(button.textContent||button.getAttribute('aria-label')||button.title||'');
       if(/delete|remove|reject|ban|block|cancel|suspend|ระงับ|ปฏิเสธ|ลบ|ยกเลิก/.test(action+' '+label))icon.classList.add('is-danger');
       else if(/approve|confirm|verify|received|publish|ยืนยัน|อนุมัติ|รับสินค้าแล้ว/.test(action+' '+label))icon.classList.add('is-success');
       else if(/edit|update|pencil|แก้ไข|อัปเดต/.test(action+' '+label))icon.classList.add('is-edit');
       else if(/status|toggle|feature|maintenance|สถานะ|เปิดใช้งาน|ปิดใช้งาน/.test(action+' '+label))icon.classList.add('is-status');
       button.insertBefore(icon,button.firstChild);
-      button.dataset.novaFlaticonDecorated='1';
     });
   }
   function installFlaticonActionEnhancer(){
@@ -3584,14 +3604,20 @@
     if(!root||typeof MutationObserver==='undefined')return;
     decorateFlaticonActionButtons(document);
     const observer=new MutationObserver(records=>{
-      records.forEach(record=>record.addedNodes.forEach(node=>{
-        if(node&&node.nodeType===1)decorateFlaticonActionButtons(node);
-      }));
+      records.forEach(record=>{
+        const target=record.target?.nodeType===1?record.target:null;
+        const targetButton=target?.closest?.('button');
+        if(targetButton)decorateFlaticonActionButtons(targetButton);
+        record.addedNodes.forEach(node=>{
+          if(node&&node.nodeType===1)decorateFlaticonActionButtons(node);
+        });
+      });
     });
     observer.observe(root,{childList:true,subtree:true});
     window.__NOVA_FLATICON_ACTION_OBSERVER__=observer;
   }
   installFlaticonActionEnhancer();
+
   function enhanceWorkspaceTables(){
     const root=document.querySelector('.workspace-content')||document.querySelector('#app');if(!root)return;
     root.querySelectorAll('table:not([data-nova-skip-enhance])').forEach((table,index)=>{
