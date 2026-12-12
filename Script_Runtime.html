@@ -3216,12 +3216,12 @@
     const events=[{title:'สั่งซื้อสำเร็จ',detail:'ระบบได้รับคำสั่งซื้อของคุณแล้ว',date:order.createdAt||'',done:true}];
     if(isPaid)events.push({title:'ชำระเงินแล้ว',detail:'สถานะการชำระเงินได้รับการยืนยันแล้ว',date:'',done:true});
     if(['confirmed','packing','shipped','completed'].includes(status))events.push({title:'กำลังเตรียมสินค้า',detail:'ร้านค้ากำลังดำเนินการกับคำสั่งซื้อ',date:'',done:true});
-    if(['shipped','completed'].includes(status))events.push({title:'กำลังจัดส่ง',detail:(order.shippingCarrier||'บริษัทขนส่ง')+(order.trackingNumber?' · เลขพัสดุ '+order.trackingNumber:''),date:order.updatedAt||'',done:true});
+    if(['shipped','completed'].includes(status))events.push({title:'กำลังจัดส่ง',detail:(order.shippingCarrier||'บริษัทขนส่ง')+(order.trackingNumber?' · เลขพัสดุ '+order.trackingNumber:''),date:status==='shipped'?(order.updatedAt||''):'',done:true});
     if(status==='completed')events.push({title:'จัดส่งสำเร็จ',detail:'คุณยืนยันรับสินค้าเรียบร้อยแล้ว',date:order.updatedAt||'',done:true});
     const timeline=events.map((event,index)=>'<div class="nova-order-timeline-item is-done"><span class="nova-order-timeline-dot"></span><div><b>'+esc(event.title)+'</b><p>'+esc(event.detail)+'</p>'+(event.date?'<small>'+esc(adminDate(event.date))+'</small>':'')+'</div></div>').join('');
     const itemRows=(order.items||[]).map(item=>'<div class="nova-order-item">'+productImageMarkup(item,62)+'<div class="nova-order-item-copy"><b>'+esc(item.name||'สินค้า')+'</b><small>จำนวน '+fmt(item.quantity)+' ชิ้น</small></div><strong>'+cash(item.lineTotal||((Number(item.unitPrice)||0)*(Number(item.quantity)||0)))+'</strong></div>').join('');
     const statusLabels={new:'รอดำเนินการ',confirmed:'ยืนยันคำสั่งซื้อแล้ว',packing:'กำลังเตรียมสินค้า',shipped:'กำลังจัดส่ง',completed:'จัดส่งสำเร็จ',cancelled:'ยกเลิกแล้ว'};
-    const progressWidth=activeStep===0?'8%':activeStep===1?'34%':activeStep===2?'67%':'100%';
+    const progressWidth=activeStep===0?'0%':activeStep===1?'25%':activeStep===2?'50%':'75%';
     const canConfirm=status==='shipped';
     return '<div class="dashboard-shell account-dashboard nova-order-tracking-shell"><main class="wrap account-page nova-order-tracking-page" data-account-content>'+
       '<div class="nova-order-tracking-heading"><button type="button" class="nova-order-back" data-action="back-order-list">← กลับรายการคำสั่งซื้อ</button><div class="nova-order-heading-main"><div><small>ORDER TRACKING</small><h1>ติดตามคำสั่งซื้อ</h1></div><span class="nova-order-status-pill">'+esc(statusLabels[status]||status)+'</span></div>'+
