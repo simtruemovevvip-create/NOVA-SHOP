@@ -29,8 +29,8 @@ function invalidateRequestRecordCache_(ss, table) {
 
 const APP_CONFIG = {
   NAME: 'NOVA SHOP',
-  APP_VERSION: '1.8.7',
-  VERSION: '1.5.8', // Table detail links and password messaging polish.
+  APP_VERSION: '1.8.8',
+  VERSION: '1.5.9', // Shopee-style customer profile fields and verified email changes.
   SESSION_HOURS: 24,
   MAX_IMAGE_BYTES: 3 * 1024 * 1024,
   DEFAULT_COMMISSION: 5,
@@ -39,7 +39,8 @@ const APP_CONFIG = {
 
 const TABLES = {
   Settings: ['key','value','updated_at'],
-  Users: ['user_id','email','password_hash','salt','name','phone','wallet_balance','role','status','created_at','updated_at','username','two_factor_enabled','two_factor_secret','must_change_password'],
+  Users: ['user_id','email','password_hash','salt','name','phone','wallet_balance','role','status','created_at','updated_at','username','two_factor_enabled','two_factor_secret','must_change_password','gender','birth_date'],
+  AccountEmailChanges: ['change_id','user_id','target_email','code_hash','expires_at','attempts','used','created_at'],
   Sessions: ['session_id','user_id','token_hash','expires_at','created_at','last_seen_at','status','user_agent','device_label'],
   PasswordResets: ['reset_id','user_id','code_hash','expires_at','attempts','used','created_at'],
   Shops: ['shop_id','owner_user_id','shop_name','slug','description','logo_url','cover_url','commission_rate','balance','status','is_official','is_demo','created_at','updated_at'],
@@ -807,7 +808,24 @@ function updateMyAccountProfile(token,form){
   try{
     const ss=db_(),user=auth_(token),name=clean_(form&&form.name,100),phone=normalizePhone_(form&&form.phone),avatar=clean_(form&&form.avatarUrl,500);
     if(!name)throw new Error('กรุณาระบุชื่อที่ต้องการแสดง');
-    updateById_(ss,'Users','user_id',user.user_id,{name,phone,updated_at:now_()});
+    const userPatch={name,phone,updated_at:now_()};
+    if(form&&form.gender!==undefined){
+      const gender=String(form.gender||'').trim().toLowerCase();
+      if(!['male','female','unspecified'].includes(gender)&&gender!=='')throw new Error('กรุณาเลือกเพศจากตัวเลือกที่กำหนด');
+      userPatch.gender=gender;
+    }
+    if(form&&form.birthDate!==undefined){
+      const birthDate=String(form.birthDate||'').trim();
+      if(birthDate){
+        const match=birthDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if(!match)throw new Error('วันเกิดไม่ถูกต้อง กรุณาเลือกวัน เดือน และปีให้ครบ');
+        const year=Number(match[1]),month=Number(match[2]),day=Number(match[3]);
+        const parsed=new Date(Date.UTC(year,month-1,day));
+        if(parsed.getUTCFullYear()!==year||parsed.getUTCMonth()!==month-1||parsed.getUTCDate()!==day||parsed.getTime()>Date.now())throw new Error('วันเกิดไม่ถูกต้องหรือเป็นวันที่ในอนาคต');
+      }
+      userPatch.birth_date=birthDate;
+    }
+    updateById_(ss,'Users','user_id',user.user_id,userPatch);
     const pref=getAccountPreferences_(ss,user),prefStore=accountPreferenceStore_(ss,user);
     const prefPatch={display_name:name,phone,avatar_url:avatar,updated_at:now_()};
     if(user.role==='customer'&&form&&form.primaryAddress!==undefined)prefPatch.primary_address=clean_(form.primaryAddress,1000);
@@ -818,6 +836,55 @@ function updateMyAccountProfile(token,form){
     return ok_({user:updated,preferences:publicAccountPreferences_(getAccountPreferences_(ss,findBy_(ss,'Users','user_id',user.user_id)),updated)});
   }catch(err){return fail_(err);}
 }
+function requestAccountEmailChange(token,newEmail){
+  const lock=LockService.getScriptLock();
+  try{
+    lock.waitLock(10000);
+    resetRequestRecordCache_();
+    const ss=db_(),user=auth_(token);
+    const email=clean_(newEmail,160).toLowerCase();
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new Error('กรุณากรอกอีเมลใหม่ให้ถูกต้อง');
+    if(email===String(user.email||'').toLowerCase())throw new Error('อีเมลใหม่นี้ตรงกับอีเมลปัจจุบันอยู่แล้ว');
+    if(records_(ss,'Users').some(row=>String(row.email||'').toLowerCase()===email&&String(row.user_id)!==String(user.user_id)))throw new Error('อีเมลนี้ถูกใช้กับบัญชีอื่นแล้ว');
+    const now=now_();
+    records_(ss,'AccountEmailChanges').filter(row=>String(row.user_id)===String(user.user_id)&&String(row.used)!=='true').forEach(row=>updateById_(ss,'AccountEmailChanges','change_id',row.change_id,{used:true}));
+    const code=String((parseInt(Utilities.getUuid().replace(/-/g,'').slice(0,12),16)%900000)+100000);
+    const changeId=id_('EMC');
+    append_(ss,'AccountEmailChanges',{change_id:changeId,user_id:user.user_id,target_email:email,code_hash:passwordHash_(code,user.user_id),expires_at:new Date(Date.now()+10*60000).toISOString(),attempts:0,used:false,created_at:now});
+    const subject='รหัสยืนยันการเปลี่ยนอีเมล - NOVA SHOP';
+    const body='คุณได้ร้องขอเปลี่ยนอีเมลบัญชี NOVA SHOP\n\nอีเมลใหม่: '+email+'\nรหัสยืนยัน: '+code+'\nรหัสนี้มีอายุ 10 นาทีและใช้ได้ครั้งเดียว\n\nหากคุณไม่ได้เป็นผู้ร้องขอ โปรดละเว้นอีเมลฉบับนี้';
+    const htmlBody='<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;color:#1f2937"><h2 style="color:#2563eb">NOVA SHOP</h2><p>รหัสยืนยันสำหรับเปลี่ยนอีเมลบัญชีเป็น <b>'+email+'</b></p><div style="font-size:30px;font-weight:bold;letter-spacing:8px;background:#eff6ff;padding:18px;text-align:center;border-radius:10px">'+code+'</div><p>รหัสนี้มีอายุ <b>10 นาที</b> และใช้ได้ครั้งเดียว</p><p style="color:#64748b;font-size:12px">หากคุณไม่ได้เป็นผู้ร้องขอ โปรดละเว้นอีเมลฉบับนี้</p></div>';
+    try{MailApp.sendEmail({to:email,subject,body,htmlBody,name:'NOVA SHOP'});}
+    catch(mailError){updateById_(ss,'AccountEmailChanges','change_id',changeId,{used:true});throw new Error('ส่งรหัสยืนยันไม่สำเร็จ กรุณาตรวจสอบสิทธิ์ MailApp และลองอีกครั้ง');}
+    logActivity_(ss,user.user_id,user.role,'REQUEST_EMAIL_CHANGE',{targetEmail:email});
+    return ok_({email,message:'ส่งรหัสยืนยันไปยังอีเมลใหม่แล้ว'});
+  }catch(err){return fail_(err);}
+  finally{try{lock.releaseLock();}catch(e){}}
+}
+
+function confirmAccountEmailChange(token,targetEmail,code){
+  const lock=LockService.getScriptLock();
+  try{
+    lock.waitLock(10000);
+    resetRequestRecordCache_();
+    const ss=db_(),user=auth_(token),email=clean_(targetEmail,160).toLowerCase(),otp=String(code||'').trim();
+    if(!/^\d{6}$/.test(otp))throw new Error('กรุณากรอกรหัสยืนยัน 6 หลัก');
+    const row=records_(ss,'AccountEmailChanges').filter(item=>String(item.user_id)===String(user.user_id)&&String(item.target_email).toLowerCase()===email&&String(item.used)!=='true').sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||'')))[0];
+    if(!row||new Date(row.expires_at).getTime()<Date.now()||Number(row.attempts||0)>=5)throw new Error('รหัสยืนยันไม่ถูกต้องหรือหมดอายุ กรุณาขอรหัสใหม่');
+    if(passwordHash_(otp,user.user_id)!==row.code_hash){
+      updateById_(ss,'AccountEmailChanges','change_id',row.change_id,{attempts:Number(row.attempts||0)+1});
+      throw new Error('รหัสยืนยันไม่ถูกต้อง');
+    }
+    if(records_(ss,'Users').some(item=>String(item.email||'').toLowerCase()===email&&String(item.user_id)!==String(user.user_id)))throw new Error('อีเมลนี้ถูกใช้กับบัญชีอื่นแล้ว กรุณาขอรหัสใหม่');
+    updateById_(ss,'Users','user_id',user.user_id,{email,updated_at:now_()});
+    updateById_(ss,'AccountEmailChanges','change_id',row.change_id,{used:true});
+    logActivity_(ss,user.user_id,user.role,'CHANGE_ACCOUNT_EMAIL',{email});
+    const updated=publicUser_(findBy_(ss,'Users','user_id',user.user_id));
+    return ok_({user:updated,message:'เปลี่ยนอีเมลเรียบร้อยแล้ว'});
+  }catch(err){return fail_(err);}
+  finally{try{lock.releaseLock();}catch(e){}}
+}
+
 function updateAccountPreferences(token,form){
   try{
     const ss=db_(),user=auth_(token),pref=getAccountPreferences_(ss,user),patch={updated_at:now_()};
@@ -3797,7 +3864,7 @@ function createSession_(ss,userId,userAgent){
 }
 function passwordHash_(password,salt){const pepper=PropertiesService.getScriptProperties().getProperty('NOVA_PASSWORD_PEPPER')||'NOVA-SHOP';return Utilities.base64Encode(Utilities.computeHmacSha256Signature(String(password)+'|'+salt,pepper));}
 function tokenHash_(token){return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,String(token||'')));}
-function publicUser_(u){return {userId:u.user_id,username:u.username||'',email:u.email,name:u.name,phone:normalizePhone_(u.phone),walletBalance:Number(u.wallet_balance)||0,role:u.role,status:u.status};}
+function publicUser_(u){return {userId:u.user_id,username:u.username||'',email:u.email,name:u.name,phone:normalizePhone_(u.phone),gender:String(u.gender||''),birthDate:String(u.birth_date||'').slice(0,10),walletBalance:Number(u.wallet_balance)||0,role:u.role,status:u.status};}
 function publicShop_(s){return {shopId:s.shop_id,name:s.shop_name,description:s.description,logoUrl:s.logo_url,coverUrl:s.cover_url,status:s.status};}
 function adminShop_(s){return Object.assign(publicShop_(s),{ownerUserId:s.owner_user_id||'',commissionRate:Number(s.commission_rate)||0,balance:Number(s.balance)||0,isOfficial:String(s.is_official)==='true',isDemo:String(s.is_demo)==='true'});}
 function publicProduct_(p,shops,ss,allDeals,vendorChatAvailability){
