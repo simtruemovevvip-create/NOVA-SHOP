@@ -4111,3 +4111,16 @@ body[data-theme="dark"] .customer-order-tracking-page{background:#F8FAFC!importa
 @media(prefers-reduced-motion:reduce){
   .customer-order-card,.customer-order-stepper-track>span,.customer-order-contact-btn,.customer-order-confirm-btn{transition:none}
 }
+
+
+/* NOVA SHOP — order detail payment and post-purchase actions. */
+.customer-order-upload-proof{display:flex;align-items:center;justify-content:center;gap:7px;width:calc(100% - 32px);min-height:35px;margin:0 16px 11px;padding:7px 10px;border:1px solid #bfdbfe;border-radius:7px;background:#eff6ff;color:#2563EB;font:600 10px 'Kanit',sans-serif;cursor:pointer}
+.customer-order-upload-proof:hover{border-color:#60a5fa;background:#dbeafe}
+.customer-order-payment-pending{display:flex;align-items:center;gap:7px;margin:0 16px 11px;padding:8px 10px;border-radius:7px;background:#fffbeb;color:#a16207;font-size:10px;font-weight:650}
+.customer-order-post-actions{display:flex;flex-wrap:wrap;gap:7px;padding:0 16px 16px}
+.customer-order-post-actions>button{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:6px 9px;border:1px solid #dbeafe;border-radius:6px;background:#fff;color:#2563EB;font:500 10px 'Kanit',sans-serif;cursor:pointer}
+.customer-order-post-actions>button:hover{background:#eff6ff;border-color:#93c5fd}
+@media(max-width:720px){
+  .customer-order-post-actions{gap:6px}
+  .customer-order-post-actions>button{flex:1 1 calc(50% - 6px);justify-content:center}
+}
