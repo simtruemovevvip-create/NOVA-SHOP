@@ -3577,10 +3577,11 @@
     if(root.nodeType===1&&root.matches?.('button'))buttons.push(root);
     if(root.querySelectorAll)buttons.push(...root.querySelectorAll('button'));
     buttons.forEach(button=>{
-      if(button.dataset.novaFlaticonDecorated==='1')return;
+      if(button.dataset.novaFlaticonDecorated==='1'&&button.querySelector('.fi'))return;
       if(button.querySelector('.fi')){button.dataset.novaFlaticonDecorated='1';return;}
-      if(button.querySelector('.nova-inline-spinner'))return;
-      if(button.querySelector('img'))return;
+      if(button.querySelector('.nova-inline-spinner')){delete button.dataset.novaFlaticonDecorated;return;}
+      if(button.querySelector('img')){button.dataset.novaFlaticonDecorated='1';return;}
+      delete button.dataset.novaFlaticonDecorated;
       const iconName=flaticonActionIconForButton(button);
       if(!iconName)return;
       button.querySelectorAll('svg').forEach(svg=>svg.remove());
