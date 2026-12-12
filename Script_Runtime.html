@@ -2804,7 +2804,7 @@
     return ({new:'is-pending',confirmed:'is-confirmed',packing:'is-packing',shipped:'is-shipped',completed:'is-completed',cancelled:'is-cancelled'})[String(status||'').toLowerCase()]||'is-pending';
   }
   function customerOrderCardsMarkup(orders){
-    if(!orders.length)return '<div class="customer-orders-empty"><span class="customer-orders-empty-icon"><i class="fa-solid fa-box-open" aria-hidden="true"></i></span><b>ยังไม่มีคำสั่งซื้อ</b><span>เมื่อคุณสั่งซื้อสินค้า รายการคำสั่งซื้อจะแสดงที่นี่</span><button type="button" class="btn primary" data-action="browse">เลือกซื้อสินค้า</button></div>';
+    if(!orders.length)return '<div class="customer-orders-empty"><span class="customer-orders-empty-icon"><i class="fa-solid fa-box-open" aria-hidden="true"></i></span><b>ยังไม่มีคำสั่งซื้อ</b><span>เมื่อคุณสั่งซื้อสินค้า รายการคำสั่งซื้อจะแสดงที่นี่</span><button type="button" class="btn primary" data-action="customer-order-browse">เลือกซื้อสินค้า</button></div>';
     return '<div class="customer-orders-grid">'+orders.map(order=>{
       const items=Array.isArray(order.items)?order.items:[];
       const first=items[0]||null;
@@ -3332,9 +3332,9 @@
           </div>
         </div>
         <div class="account-shopee-nav-group">
-          <button type="button" class="account-shopee-nav-parent is-expanded ${['orders','returns'].includes(selectedSection)?'active':''}" data-action="account-section" data-section="orders" aria-expanded="true"><i class="fa-solid fa-bag-shopping" aria-hidden="true"></i><span>การซื้อของฉัน</span><i class="fa-solid fa-chevron-down account-nav-chevron" aria-hidden="true"></i></button>
+          <button type="button" class="account-shopee-nav-parent is-expanded ${['orders','order-detail','returns'].includes(selectedSection)?'active':''}" data-action="account-section" data-section="orders" aria-expanded="true"><i class="fa-solid fa-bag-shopping" aria-hidden="true"></i><span>การซื้อของฉัน</span><i class="fa-solid fa-chevron-down account-nav-chevron" aria-hidden="true"></i></button>
           <div class="account-shopee-subnav">
-            <button type="button" class="${selectedSection==='orders'?'active':''}" data-action="account-section" data-section="orders">รายการคำสั่งซื้อ <span class="account-nav-count">${orders.length}</span></button>
+            <button type="button" class="${['orders','order-detail'].includes(selectedSection)?'active':''}" data-action="account-section" data-section="orders">รายการคำสั่งซื้อ <span class="account-nav-count">${orders.length}</span></button>
             <button type="button" class="${selectedSection==='returns'?'active':''}" data-action="account-section" data-section="returns">คืนสินค้า / คืนเงิน <span class="account-nav-count">${(a.returns||[]).length}</span></button>
           </div>
         </div>
@@ -4074,6 +4074,7 @@
         return;
       }
       if(a==='change-password'){passwordModal();return}
+      if(a==='customer-order-browse'){state.view='store';state.accountSection='orders';state.selectedOrderId='';render();requestAnimationFrame(()=>document.getElementById('products-section')?.scrollIntoView({behavior:'smooth',block:'start'}));return}
       if(a==='account-section'){state.accountSection=['profile','bank','address','orders','returns','seller'].includes(String(b.dataset.section||''))?String(b.dataset.section):'profile';state.selectedOrderId='';replaceAccountContentOnly();return}
       if(a==='view-order-detail'){state.selectedOrderId=String(id||'');state.accountSection='order-detail';replaceAccountContentOnly();return}
       if(a==='back-order-list'){state.selectedOrderId='';state.accountSection='orders';replaceAccountContentOnly();return}
