@@ -4398,3 +4398,132 @@ body.nova-account-mode .account-shopee-content-body>*{min-height:min-content}
     height:auto;min-height:0;overflow:visible;overscroll-behavior:auto;
   }
 }
+
+
+/* NOVA SHOP storefront refresh: blue light theme */
+body:not(.nova-workspace-mode){--primary:#2563EB;--primary-dark:#1D4ED8;--muted:#64748B;--line:#E2E8F0;--bg:#F8FAFC}
+body:not(.nova-workspace-mode) .topbar{background:#fff!important;border-bottom:2px solid #2563EB!important;color:#1E293B}
+body:not(.nova-workspace-mode) .brand span{color:#2563EB!important}
+body:not(.nova-workspace-mode) .search-wrap input{background:#fff!important;border:1px solid #CBD5E1!important;border-radius:6px!important;padding:11px 88px 11px 13px!important}
+body:not(.nova-workspace-mode) .search-wrap input:focus{border-color:#2563EB!important;box-shadow:0 0 0 3px #2563EB18!important}
+body:not(.nova-workspace-mode) .search-symbol{right:0;top:0;height:100%;width:76px;display:grid;place-items:center;background:#2563EB!important;color:#fff!important;font-size:12px;font-weight:850;border:0;border-radius:0 5px 5px 0}
+body:not(.nova-workspace-mode) .main-nav{background:#fff!important;border-bottom:1px solid #E2E8F0!important;box-shadow:0 2px 5px #0f172a08}
+body:not(.nova-workspace-mode) .nav-link.active,
+body:not(.nova-workspace-mode) .nav-link:hover{background:#EFF6FF!important;color:#2563EB!important}
+.nova-store-auth-links{display:flex;align-items:center;gap:12px;white-space:nowrap}
+.nova-store-auth-links button{border:0;background:transparent;color:#2563EB;font-size:13px;font-weight:800;padding:7px 2px}
+.nova-store-auth-links button:hover{text-decoration:underline}
+.nova-store-auth-links>span{width:1px;height:20px;background:#CBD5E1}
+.nova-store-cart-button{border-color:#E2E8F0!important;border-radius:6px!important}
+.nova-store-profile{position:relative;display:flex;align-items:center}
+.nova-store-profile-button{display:flex;align-items:center;gap:9px;max-width:250px;padding:5px 9px;border:1px solid #DBEAFE;border-radius:7px;background:#fff;color:#1E293B;text-align:left}
+.nova-store-profile-button:hover{background:#F8FAFC;border-color:#2563EB}
+.nova-store-profile-icon{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border-radius:50%;background:#EFF6FF;color:#2563EB}
+.nova-store-profile-icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nova-store-profile-copy{display:flex;min-width:0;flex-direction:column;gap:2px}
+.nova-store-profile-copy b{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:850}
+.nova-store-profile-copy small{color:#64748B;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nova-store-profile-chevron{color:#64748B;font-size:12px}
+.nova-store-profile-menu{position:absolute;right:0;top:calc(100% + 9px);z-index:80;width:205px;padding:6px;background:#fff;border:1px solid #E2E8F0;border-radius:9px;box-shadow:0 12px 32px #0f172a1c}
+.nova-store-profile-menu:before{content:"";position:absolute;right:18px;top:-6px;width:10px;height:10px;transform:rotate(45deg);background:#fff;border-left:1px solid #E2E8F0;border-top:1px solid #E2E8F0}
+.nova-store-profile-menu button{position:relative;width:100%;display:flex;align-items:center;gap:9px;padding:10px 11px;border:0;border-radius:6px;background:transparent;color:#334155;text-align:left;font-size:12px;font-weight:700}
+.nova-store-profile-menu button:hover{background:#EFF6FF;color:#2563EB}
+.nova-store-profile-menu .logout{color:#DC2626}
+.nova-store-profile-menu .logout:hover{background:#FEF2F2;color:#B91C1C}
+.nova-store-profile-divider{height:1px;margin:4px 5px;background:#E2E8F0}
+.nova-store-auth-backdrop{position:fixed;inset:0;z-index:1500;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(15,23,42,.58);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+.nova-store-auth-dialog{position:relative;width:min(100%,500px);max-height:calc(100vh - 44px);overflow:auto;padding:24px 24px 20px;border:1px solid #E2E8F0;border-radius:14px;background:#fff;box-shadow:0 24px 70px rgba(15,23,42,.25)}
+.nova-store-auth-close{position:absolute;top:12px;right:13px;z-index:2;width:34px;height:34px;border:0;border-radius:50%;background:#F1F5F9;color:#475569;font-size:23px;line-height:1}
+.nova-store-auth-close:hover{background:#DBEAFE;color:#1D4ED8}
+.nova-store-auth-brand{margin-bottom:15px;color:#1E293B;font-size:17px;font-weight:950;letter-spacing:-.5px}
+.nova-store-auth-brand span{color:#2563EB}
+.nova-store-auth-dialog .auth-card{width:100%;max-width:none;min-width:0;padding:0;border:0;border-radius:0;box-shadow:none}
+.nova-store-auth-dialog .auth-card-head{padding-right:32px}
+.nova-store-auth-dialog .auth-help{margin-top:14px}
+body.nova-store-auth-open{overflow:hidden}
+.nova-storefront-home{padding-bottom:8px}
+.nova-store-hero-grid{display:grid;grid-template-columns:minmax(0,66fr) minmax(0,34fr);gap:8px;width:100%;height:clamp(250px,28vw,350px);margin-top:10px}
+.nova-store-hero-main{position:relative;min-width:0;height:100%;overflow:hidden;border-radius:6px;background:#DBEAFE}
+.nova-store-hero-track{display:flex;width:100%;height:100%;transition:transform .55s cubic-bezier(.22,.75,.25,1);will-change:transform}
+.nova-store-hero-slide{position:relative;display:block;flex:0 0 100%;width:100%;height:100%;overflow:hidden;color:#fff;background:linear-gradient(115deg,#1D4ED8,#60A5FA)}
+.nova-store-hero-slide>img,.nova-store-side-promo>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.nova-store-hero-slide.is-fallback{background:linear-gradient(115deg,#1E40AF 0%,#2563EB 56%,#60A5FA 100%)}
+.nova-store-hero-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(15,23,42,.65),rgba(15,23,42,.22) 62%,rgba(15,23,42,.04))}
+.nova-store-hero-copy{position:absolute;z-index:1;left:clamp(20px,4vw,52px);top:50%;display:flex;max-width:min(64%,580px);flex-direction:column;align-items:flex-start;gap:10px;transform:translateY(-50%);text-shadow:0 1px 8px rgba(15,23,42,.25)}
+.nova-store-hero-copy small{font-size:10px;font-weight:850;letter-spacing:1.6px;color:#DBEAFE}
+.nova-store-hero-copy b{font-size:clamp(22px,3vw,38px);font-weight:950;line-height:1.2}
+.nova-store-hero-copy>span{font-size:clamp(11px,1.15vw,14px);line-height:1.7;color:#F8FAFC}
+.nova-store-hero-copy strong{display:inline-flex;align-items:center;gap:8px;margin-top:7px;padding:9px 15px;border-radius:5px;background:#fff;color:#1D4ED8;font-size:11px;text-shadow:none}
+.nova-store-hero-copy strong i{font-style:normal;font-size:16px}
+.nova-store-hero-arrow{position:absolute;z-index:3;top:50%;display:grid;width:36px;height:36px;place-items:center;transform:translateY(-50%);border:1px solid #ffffff55;border-radius:50%;background:#0f172a66;color:#fff;font-size:25px;line-height:1;opacity:0;transition:opacity .18s,background .18s}
+.nova-store-hero-arrow.prev{left:12px}
+.nova-store-hero-arrow.next{right:12px}
+.nova-store-hero-main:hover .nova-store-hero-arrow,.nova-store-hero-main:focus-within .nova-store-hero-arrow{opacity:1}
+.nova-store-hero-arrow:hover{background:#2563EB}
+.nova-store-hero-dots{position:absolute;z-index:4;bottom:13px;left:50%;display:flex;align-items:center;gap:6px;transform:translateX(-50%)}
+.nova-store-hero-dot{width:7px;height:7px;padding:0;border:0;border-radius:20px;background:#ffffffa8;transition:width .2s,background .2s}
+.nova-store-hero-dot.active{width:22px;background:#2563EB}
+.nova-store-side-promos{display:grid;min-width:0;grid-template-rows:repeat(2,minmax(0,1fr));gap:8px}
+.nova-store-side-promo{position:relative;display:block;min-height:0;overflow:hidden;border-radius:6px;background:#BFDBFE;color:#fff}
+.nova-store-side-promo>img{transition:transform .35s ease}
+.nova-store-side-promo:hover>img{transform:scale(1.02)}
+.nova-store-side-promo.promo-1.is-fallback{background:linear-gradient(120deg,#0F766E,#14B8A6)}
+.nova-store-side-promo.promo-2.is-fallback{background:linear-gradient(120deg,#4338CA,#818CF8)}
+.nova-store-side-promo:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(15,23,42,.56),rgba(15,23,42,.06))}
+.nova-store-side-copy{position:absolute;z-index:1;left:16px;right:10px;top:50%;display:flex;flex-direction:column;gap:5px;transform:translateY(-50%);text-shadow:0 1px 6px #0f172a55}
+.nova-store-side-copy b{font-size:clamp(12px,1.3vw,17px);font-weight:900;line-height:1.25}
+.nova-store-side-copy small{font-size:10px;color:#F8FAFC;line-height:1.5}
+.nova-store-side-copy strong{font-size:10px;color:#fff}
+.nova-category-section{position:relative;padding:16px 15px 14px;border:1px solid #E2E8F0;border-radius:8px;background:#fff}
+.nova-category-heading{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+.nova-category-heading h2{margin:0;color:#64748B;font-size:14px;font-weight:850;white-space:nowrap}
+.nova-category-heading>span{height:1px;flex:1;background:#E2E8F0}
+.nova-category-carousel{position:relative}
+.nova-category-viewport{overflow:hidden}
+.nova-category-pages-track{display:flex;width:100%;transition:transform .35s ease}
+.nova-category-page{display:grid;flex:0 0 100%;width:100%;grid-template-columns:repeat(10,minmax(0,1fr));grid-template-rows:repeat(2,minmax(118px,auto))}
+.nova-category-card{display:flex;min-width:0;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px 5px;border:0;border-right:1px solid #F1F5F9;border-bottom:1px solid #F1F5F9;background:#fff;color:#1E293B;transition:transform .16s,box-shadow .16s,color .16s;cursor:pointer}
+.nova-category-card:nth-child(10n){border-right:0}
+.nova-category-card:hover,.nova-category-card.active{position:relative;z-index:1;transform:translateY(-2px);color:#2563EB;box-shadow:0 4px 14px rgba(37,99,235,.09)}
+.nova-category-icon{display:grid;width:55px;height:55px;flex:0 0 55px;place-items:center;overflow:hidden;border-radius:50%;background:#F1F5F9;color:#2563EB;font-size:26px}
+.nova-category-icon img{width:100%;height:100%;object-fit:cover}
+.nova-category-name{display:-webkit-box;max-width:100%;min-height:28px;overflow:hidden;color:inherit;font-size:11px;font-weight:750;line-height:1.35;text-align:center;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.nova-category-arrow{position:absolute;z-index:5;top:50%;display:grid;width:36px;height:36px;place-items:center;transform:translateY(-50%);border:1px solid #E2E8F0;border-radius:50%;background:#fff;color:#2563EB;font-size:23px;line-height:1;box-shadow:0 3px 14px rgba(15,23,42,.14)}
+.nova-category-arrow.prev{left:-17px}
+.nova-category-arrow.next{right:-17px}
+.nova-category-arrow:disabled{opacity:0;pointer-events:none}
+.nova-category-arrow:not(:disabled):hover{background:#EFF6FF;border-color:#BFDBFE}
+@media(hover:none){.nova-store-hero-arrow{opacity:1}}
+@media(max-width:900px){
+  .nova-store-hero-grid{height:260px}
+  .nova-store-hero-copy{max-width:75%}
+  .nova-store-hero-copy b{font-size:24px}
+  .nova-category-page{grid-template-rows:repeat(2,minmax(105px,auto))}
+  .nova-category-icon{width:45px;height:45px;flex-basis:45px}
+}
+@media(max-width:650px){
+  .nova-store-auth-links{gap:7px}
+  .nova-store-auth-links button{font-size:11px}
+  .nova-store-profile-button{gap:6px;padding:4px 6px;max-width:155px}
+  .nova-store-profile-icon{width:30px;height:30px;flex-basis:30px}
+  .nova-store-profile-copy b{max-width:92px;font-size:9px}
+  .nova-store-profile-copy small{max-width:92px;font-size:9px}
+  .nova-store-profile-chevron{display:none}
+  .nova-store-hero-grid{grid-template-columns:minmax(0,1fr);grid-template-rows:220px 100px;height:auto}
+  .nova-store-side-promos{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:1fr;gap:8px}
+  .nova-store-side-copy{left:10px}
+  .nova-store-side-copy b{font-size:11px}
+  .nova-store-side-copy small{font-size:9px}
+  .nova-store-hero-copy{left:18px;max-width:78%}
+  .nova-store-hero-copy b{font-size:22px}
+  .nova-store-hero-copy>span{font-size:10px}
+  .nova-store-hero-arrow{width:30px;height:30px}
+  .nova-category-section{padding:13px 10px}
+  .nova-category-page{grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(4,minmax(92px,auto))}
+  .nova-category-card:nth-child(10n){border-right:1px solid #F1F5F9}
+  .nova-category-card:nth-child(5n){border-right:0}
+  .nova-category-icon{width:38px;height:38px;flex-basis:38px;font-size:20px}
+  .nova-category-name{font-size:9px}
+  .nova-category-arrow{width:30px;height:30px}
+  .nova-store-auth-dialog{padding:22px 16px 16px}
+}
