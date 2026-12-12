@@ -280,7 +280,7 @@
     if(button.form&&button.tagName==='BUTTON'&&button.type==='submit')return false;
     const action=String(button.dataset?.action||'').trim().toLowerCase();
     // The confirmation dialog owns its own loading state; the parent action button stays busy while the request runs.
-    if(['nova-confirm-cancel','nova-confirm-overlay-close','nova-confirm-accept','nova-image-remove'].includes(action))return false;
+    if(['nova-confirm-cancel','nova-confirm-overlay-close','nova-confirm-accept','nova-image-remove','request-return'].includes(action))return false;
     if(isSaveButton(button))return true;
     const label=String(button.textContent||button.value||button.getAttribute?.('aria-label')||'').trim();
     // Opening a screen, previewing evidence, copying, changing a tab or launching a form is intentionally immediate.
