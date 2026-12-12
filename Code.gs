@@ -2909,7 +2909,7 @@ const TENANT_EXTRA_HEADERS_ = {
   Wishlists: ['wishlist_id','user_id','name','created_at','updated_at'],
   WishlistItems: ['wishlist_item_id','wishlist_id','user_id','product_id','created_at'],
   CustomerNotifications: ['notification_id','user_id','notification_type','title','message','reference_type','reference_id','is_read','created_at'],
-  CustomerPreferences: ['preference_id','user_id','role','display_name','phone','avatar_url','position_label','chat_available','sound_notifications','primary_address','bank_name','bank_account_name','bank_account_number','updated_at'],
+  CustomerPreferences: ['preference_id','user_id','role','display_name','phone','avatar_url','position_label','chat_available','sound_notifications','primary_address','bank_name','bank_account_name','bank_account_number','gender','birth_date','updated_at'],
   CustomerActivity: ['activity_id','user_id','action','details_json','created_at']
 };
 const TENANT_TABLE_KEYS_ = {
