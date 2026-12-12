@@ -276,8 +276,11 @@
   }
   function shouldLoadActionButton(button){
     if(!button)return false;
-    if(isSaveButton(button))return true;
+    // Submit controls are handled by the delegated submit listener; do not disable them before the browser submits.
+    if(button.form&&button.tagName==='BUTTON'&&button.type==='submit')return false;
     const action=String(button.dataset?.action||'').trim().toLowerCase();
+    if(['nova-confirm-cancel','nova-confirm-overlay-close','nova-image-remove'].includes(action))return false;
+    if(isSaveButton(button))return true;
     const label=String(button.textContent||button.value||button.getAttribute?.('aria-label')||'').trim();
     const mutationAction=/(?:^|[-_])(?:confirm|approve|reject|refund|return-status|toggle|delete|remove|cancel|create|add|register|login|checkout|submit|reset|verify|clear|publish|archive|restore)(?:$|[-_])/i.test(action);
     const mutationLabel=/(ยืนยัน|อนุมัติ|ปฏิเสธ|รับสินค้าแล้ว|คืนเงิน|ลบรายการ|สมัคร(?:สมาชิก|ผู้ขาย)?|เข้าสู่ระบบ|สั่งซื้อ|ส่งคำขอ|เผยแพร่|ยกเลิก)/i.test(label);
