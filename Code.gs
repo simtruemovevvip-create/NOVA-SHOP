@@ -29,8 +29,8 @@ function invalidateRequestRecordCache_(ss, table) {
 
 const APP_CONFIG = {
   NAME: 'NOVA SHOP',
-  APP_VERSION: '1.8.8',
-  VERSION: '1.5.9', // Shopee-style customer profile fields and verified email changes.
+  APP_VERSION: '1.8.9',
+  VERSION: '1.6.0', // Customer order tracking details and status history.
   SESSION_HOURS: 24,
   MAX_IMAGE_BYTES: 3 * 1024 * 1024,
   DEFAULT_COMMISSION: 5,
@@ -48,7 +48,8 @@ const TABLES = {
   Categories: ['category_id','name','slug','parent_id','status','sort_order','created_at'],
   Products: ['product_id','shop_id','category_id','category_name','name','slug','description','price','compare_at_price','stock','sku','image_url','video_url','gallery_json','status','featured','is_demo','created_at','updated_at'],
   CartItems: ['cart_item_id','user_id','product_id','quantity','updated_at'],
-  Orders: ['order_id','checkout_group_id','customer_id','shop_id','subtotal','shipping_fee','discount_amount','total_amount','commission_amount','vendor_net_amount','shipping_name','shipping_phone','shipping_address','payment_method','payment_status','status','tracking_number','note','balance_credited','created_at','updated_at'],
+  Orders: ['order_id','checkout_group_id','customer_id','shop_id','subtotal','shipping_fee','discount_amount','total_amount','commission_amount','vendor_net_amount','shipping_name','shipping_phone','shipping_address','payment_method','payment_status','status','shipping_carrier','tracking_number','note','balance_credited','created_at','updated_at'],
+  OrderStatusHistory: ['history_id','order_id','status','note','created_by','created_role','created_at'],
   OrderItems: ['order_item_id','order_id','product_id','product_name','product_image','unit_price','quantity','line_total','created_at'],
   Payments: ['payment_id','order_id','method','amount','status','reference','proof_url','created_at','updated_at'],
   Reviews: ['review_id','product_id','order_id','customer_id','rating','comment','status','created_at'],
@@ -699,7 +700,8 @@ function getAccountData(token) {
     const data = {user:publicUser_(user),orders:[],cart:[],wishlist:[],preferences:publicAccountPreferences_(prefs,user),sessions:accountSessions_(ss,user,token,user.role==='admin'),twoFactorEnabled:String(user.two_factor_enabled||'false')==='true'};
     if (user.role==='admin') { const props=PropertiesService.getScriptProperties(); const hash=props.getProperty('NOVA_API_KEY_HASH')||''; const last4=props.getProperty('NOVA_API_KEY_LAST4')||''; data.systemAccess={apiKeyConfigured:!!hash,apiKeyLast4:last4,webhookUrl:configuredWebAppUrl_(),maintenanceMode:String(settingsObject_(ss).maintenance_mode||'false')==='true'}; }
     const allOrders=records_(ss,'Orders'), allItems=records_(ss,'OrderItems'), allShops=records_(ss,'Shops'), allPayments=records_(ss,'Payments');
-    const mapOrders=rows=>publicOrders_(rows,ss,allItems,allShops,allPayments);
+    const allOrderHistory=records_(ss,'OrderStatusHistory');
+    const mapOrders=rows=>publicOrders_(rows,ss,allItems,allShops,allPayments,allOrderHistory);
     if (user.role === 'customer') {
       const application=allShops.find(shop=>String(shop.owner_user_id)===String(user.user_id)&&!chatBool_(shop.is_official))||null;
       data.shopApplication=application?{shopId:String(application.shop_id),name:String(application.shop_name||''),description:String(application.description||''),status:String(application.status||''),createdAt:String(application.created_at||''),updatedAt:String(application.updated_at||'')}:null;
@@ -1134,7 +1136,8 @@ function createOrder(token, form) {
       const total=Math.max(0,subtotal+shipping-groupDiscount);
       const commission=Math.max(0,Math.round((subtotal-groupDiscount)*rate)/100),net=Math.max(0,subtotal-groupDiscount-commission);
       const orderId=id_('ORD'),now=now_();
-      append_(ss,'Orders',{order_id:orderId,checkout_group_id:groupId,customer_id:user.user_id,shop_id:shopId,subtotal,shipping_fee:shipping,discount_amount:groupDiscount,total_amount:total,commission_amount:commission,vendor_net_amount:net,shipping_name:name,shipping_phone:phone,shipping_address:address,payment_method:method,payment_status:'pending',status:'new',tracking_number:'',note:clean_(form&&form.note,500),balance_credited:false,created_at:now,updated_at:now});
+      append_(ss,'Orders',{order_id:orderId,checkout_group_id:groupId,customer_id:user.user_id,shop_id:shopId,subtotal,shipping_fee:shipping,discount_amount:groupDiscount,total_amount:total,commission_amount:commission,vendor_net_amount:net,shipping_name:name,shipping_phone:phone,shipping_address:address,payment_method:method,payment_status:'pending',status:'new',shipping_carrier:'',tracking_number:'',note:clean_(form&&form.note,500),balance_credited:false,created_at:now,updated_at:now});
+      recordOrderStatusEvent_(ss,orderId,'new','รับคำสั่งซื้อแล้ว',user.user_id,user.role,now);
       group.items.forEach(x=>{
         const unitPrice=effectiveProductPrice_(ss,x.product,allDeals);
         append_(ss,'OrderItems',{order_item_id:id_('ITM'),order_id:orderId,product_id:x.product.product_id,product_name:x.product.name,product_image:x.product.image_url,unit_price:unitPrice,quantity:x.quantity,line_total:unitPrice*x.quantity,created_at:now});
@@ -1282,26 +1285,85 @@ function uploadPaymentProof(token, orderId, dataUrl, fileName) {
   }catch(err){return fail_(err);}
 }
 
-function updateOrderStatus(token, orderId, status, trackingNumber) {
+function recordOrderStatusEvent_(ss,orderId,status,note,userId,role,createdAt){
+  append_(ss,'OrderStatusHistory',{
+    history_id:id_('OH'),order_id:String(orderId),status:String(status||''),
+    note:clean_(note||'',300),created_by:String(userId||''),
+    created_role:String(role||'system'),created_at:String(createdAt||now_())
+  });
+}
+
+function updateOrderStatus(token, orderId, status, trackingNumber, shippingCarrier) {
   try {
     const ss=db_(),user=auth_(token);requireRole_(user,['vendor','admin']);
     const order=findBy_(ss,'Orders','order_id',String(orderId));if(!order)throw new Error('ไม่พบคำสั่งซื้อ');
-    if(user.role==='vendor'){const shop=findBy_(ss,'Shops','owner_user_id',user.user_id);if(!shop||shop.shop_id!==order.shop_id)throw new Error('ไม่มีสิทธิ์แก้ไขคำสั่งซื้อนี้');}
-    const allowed=['new','confirmed','packing','shipped','completed','cancelled'];if(!allowed.includes(status))throw new Error('สถานะไม่ถูกต้อง');
+    if(user.role==='vendor'){
+      const shop=findBy_(ss,'Shops','owner_user_id',user.user_id);
+      if(!shop||shop.shop_id!==order.shop_id)throw new Error('ไม่มีสิทธิ์แก้ไขคำสั่งซื้อนี้');
+    }
+    const allowed=['new','confirmed','packing','shipped','completed','cancelled'];
+    if(!allowed.includes(status))throw new Error('สถานะไม่ถูกต้อง');
     const transitions={new:['confirmed','cancelled'],confirmed:['packing','cancelled'],packing:['shipped','cancelled'],shipped:['completed'],completed:[],cancelled:[]};
-    if(status!==order.status&&!(transitions[order.status]||[]).includes(status))throw new Error('ไม่สามารถเปลี่ยนสถานะจาก '+order.status+' ไปยังสถานะที่เลือกได้');
-    if(status==='cancelled'&&order.status!=='cancelled') restoreOrderStock_(ss,order,user.user_id);
-    const patch={status,tracking_number:clean_(trackingNumber,100),updated_at:now_()};
-    if(status==='completed'&&order.payment_method==='cod'){
+    if(status!==order.status&&!(transitions[order.status]||[]).includes(status)){
+      throw new Error('ไม่สามารถเปลี่ยนสถานะจาก '+order.status+' ไปยังสถานะที่เลือกได้');
+    }
+    if(status==='cancelled'&&order.status!=='cancelled')restoreOrderStock_(ss,order,user.user_id);
+    const now=now_();
+    const nextCarrier=clean_(shippingCarrier,100),nextTracking=clean_(trackingNumber,100);
+    const carrierChanged=String(order.shipping_carrier||'')!==nextCarrier;
+    const trackingChanged=String(order.tracking_number||'')!==nextTracking;
+    const patch={status,shipping_carrier:nextCarrier,tracking_number:nextTracking,updated_at:now};
+    if(status==='completed'&&order.payment_method==='cod'&&order.payment_status!=='paid'){
       patch.payment_status='paid';
-      const payment=findBy_(ss,'Payments','order_id',order.order_id);if(payment)updateById_(ss,'Payments','payment_id',payment.payment_id,{status:'paid',updated_at:now_()});
+      const payment=findBy_(ss,'Payments','order_id',order.order_id);
+      if(payment)updateById_(ss,'Payments','payment_id',payment.payment_id,{status:'paid',updated_at:now});
+      recordOrderStatusEvent_(ss,order.order_id,'payment_paid','ชำระเงินปลายทางเรียบร้อยแล้ว',user.user_id,user.role,now);
     }
     updateById_(ss,'Orders','order_id',order.order_id,patch);
-    if(status!==order.status)createCustomerNotification_(ss,order.customer_id,'order_status','อัปเดตสถานะคำสั่งซื้อ','คำสั่งซื้อ '+order.order_id+' เปลี่ยนสถานะเป็น '+status,'order',order.order_id);
+    if(status!==order.status){
+      const labels={confirmed:'ร้านค้ายืนยันคำสั่งซื้อ',packing:'ร้านค้ากำลังเตรียมสินค้า',shipped:'ร้านค้าจัดส่งสินค้าแล้ว',completed:'จัดส่งสำเร็จ',cancelled:'คำสั่งซื้อถูกยกเลิก'};
+      recordOrderStatusEvent_(ss,order.order_id,status,labels[status]||'อัปเดตสถานะคำสั่งซื้อ',user.user_id,user.role,now);
+      createCustomerNotification_(ss,order.customer_id,'order_status','อัปเดตสถานะคำสั่งซื้อ','คำสั่งซื้อ '+order.order_id+' เปลี่ยนสถานะเป็น '+status,'order',order.order_id);
+    }else if(carrierChanged||trackingChanged){
+      recordOrderStatusEvent_(ss,order.order_id,status,'อัปเดตข้อมูลการจัดส่ง',user.user_id,user.role,now);
+      createCustomerNotification_(ss,order.customer_id,'shipping_update','อัปเดตข้อมูลจัดส่ง','มีการอัปเดตข้อมูลจัดส่งของคำสั่งซื้อ '+order.order_id,'order',order.order_id);
+    }
     if(status==='completed'&&(patch.payment_status==='paid'||order.payment_status==='paid'))creditVendorBalance_(ss,order.order_id);
-    logActivity_(ss,user.user_id,user.role,'UPDATE_ORDER_STATUS',{orderId,status});
-    return ok_({message:'อัปเดตสถานะแล้ว'});
+    logActivity_(ss,user.user_id,user.role,'UPDATE_ORDER_STATUS',{orderId:order.order_id,status,trackingNumber:nextTracking,shippingCarrier:nextCarrier});
+    return ok_({message:'อัปเดตคำสั่งซื้อแล้ว'});
   }catch(err){return fail_(err);}
+}
+
+function confirmOrderReceived(token,orderId){
+  const lock=LockService.getScriptLock();let locked=false;
+  try{
+    lock.waitLock(15000);locked=true;
+    const ss=db_(),user=auth_(token);requireRole_(user,['customer']);
+    const order=findBy_(ss,'Orders','order_id',String(orderId));
+    if(!order||String(order.customer_id)!==String(user.user_id))throw new Error('ไม่พบคำสั่งซื้อ');
+    if(String(order.status)==='completed')return ok_({message:'คำสั่งซื้อนี้ยืนยันรับสินค้าแล้ว'});
+    if(String(order.status)!=='shipped')throw new Error('ยืนยันรับสินค้าได้เมื่อร้านค้าจัดส่งสินค้าแล้วเท่านั้น');
+    const now=now_(),payment=findBy_(ss,'Payments','order_id',order.order_id);
+    const patch={status:'completed',updated_at:now};
+    if(String(order.payment_method)==='cod'){
+      patch.payment_status='paid';
+      if(payment&&String(payment.status)!=='paid'){
+        updateById_(ss,'Payments','payment_id',payment.payment_id,{status:'paid',updated_at:now});
+      }
+      if(String(order.payment_status)!=='paid'){
+        recordOrderStatusEvent_(ss,order.order_id,'payment_paid','ชำระเงินปลายทางเมื่อยืนยันรับสินค้า',user.user_id,user.role,now);
+      }
+    }else if(String(order.payment_status)!=='paid'){
+      throw new Error('ยังไม่ได้รับการยืนยันการชำระเงินจากร้านค้าหรือผู้ดูแลระบบ');
+    }
+    updateById_(ss,'Orders','order_id',order.order_id,patch);
+    recordOrderStatusEvent_(ss,order.order_id,'completed','ลูกค้ายืนยันรับสินค้าแล้ว',user.user_id,user.role,now);
+    creditVendorBalance_(ss,order.order_id);
+    createCustomerNotification_(ss,user.user_id,'order_completed','ยืนยันรับสินค้าแล้ว','คุณยืนยันรับสินค้าสำหรับคำสั่งซื้อ '+order.order_id+' เรียบร้อยแล้ว','order',order.order_id);
+    logActivity_(ss,user.user_id,user.role,'CONFIRM_ORDER_RECEIVED',{orderId:order.order_id});
+    return ok_({message:'ยืนยันรับสินค้าเรียบร้อยแล้ว'});
+  }catch(err){return fail_(err);}
+  finally{if(locked)lock.releaseLock();}
 }
 
 function getPaymentProofData(token, orderId) {
@@ -1332,6 +1394,7 @@ function confirmOrderPayment(token, orderId) {
     if(!payment||!payment.proof_url)throw new Error('ลูกค้ายังไม่ได้ส่งหลักฐานการโอนเงิน');
     updateById_(ss,'Orders','order_id',order.order_id,{payment_status:'paid',updated_at:now_()});
     updateById_(ss,'Payments','payment_id',payment.payment_id,{status:'paid',updated_at:now_()});
+    recordOrderStatusEvent_(ss,order.order_id,'payment_paid','ยืนยันการชำระเงินแล้ว',user.user_id,user.role,now_());
     createCustomerNotification_(ss,order.customer_id,'payment_confirmed','ยืนยันการชำระเงินแล้ว','ระบบยืนยันการชำระเงินของคำสั่งซื้อ '+order.order_id+' แล้ว','order',order.order_id);
     if(order.status==='completed')creditVendorBalance_(ss,order.order_id);
     logActivity_(ss,user.user_id,user.role,'CONFIRM_PAYMENT',{orderId:order.order_id});
@@ -3932,13 +3995,14 @@ function cleanupCheckedOutCartItems_(master,cartDb,userId){
   }
 }
 function cartForUser_(ss,userId){const user=findBy_(ss,'Users','user_id',userId),cartDb=user&&user.role==='customer'?customerStorageForUser_(ss,user):ss;cleanupCheckedOutCartItems_(ss,cartDb,userId);const products=records_(ss,'Products'),shops=records_(ss,'Shops'),deals=records_(ss,'FlashDeals');return records_(cartDb,'CartItems').filter(c=>String(c.user_id)===String(userId)).map(c=>{const p=products.find(x=>x.product_id===c.product_id);const shop=p?shops.find(s=>s.shop_id===p.shop_id):null;return p?{product:publicProduct_(p,shops,ss,deals),quantity:Number(c.quantity)||0,shopName:shop?shop.shop_name:''}:null;}).filter(Boolean);}
-function publicOrders_(orders,ss,allItems,allShops,allPayments){
+function publicOrders_(orders,ss,allItems,allShops,allPayments,allHistory){
   const rows=orders||[];
   const orderIds=new Set(rows.map(o=>String(o.order_id)));
   const itemRows=allItems||records_(ss,'OrderItems');
   const shopRows=allShops||records_(ss,'Shops');
   const paymentRows=allPayments||records_(ss,'Payments');
-  const itemsByOrder=Object.create(null),shopById=Object.create(null),paymentByOrder=Object.create(null);
+  const historyRows=allHistory||records_(ss,'OrderStatusHistory');
+  const itemsByOrder=Object.create(null),shopById=Object.create(null),paymentByOrder=Object.create(null),historyByOrder=Object.create(null);
   itemRows.forEach(item=>{
     const key=String(item.order_id||'');
     if(!orderIds.has(key))return;
@@ -3953,16 +4017,39 @@ function publicOrders_(orders,ss,allItems,allShops,allPayments){
     const key=String(payment.order_id||'');
     if(orderIds.has(key)&&!paymentByOrder[key])paymentByOrder[key]=payment;
   });
+  historyRows.forEach(event=>{
+    const key=String(event.order_id||'');
+    if(!orderIds.has(key))return;
+    if(!historyByOrder[key])historyByOrder[key]=[];
+    historyByOrder[key].push({
+      status:String(event.status||''),note:String(event.note||''),
+      createdAt:String(event.created_at||''),role:String(event.created_role||'')
+    });
+  });
   return rows.map(o=>{
     const key=String(o.order_id||''),shop=shopById[String(o.shop_id)]||{},payment=paymentByOrder[key]||{};
+    let events=(historyByOrder[key]||[]).sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt)));
+    // For legacy orders, use only dates already present in the order/payment records.
+    if(!events.length){
+      events=[{status:'new',note:'รับคำสั่งซื้อแล้ว',createdAt:String(o.created_at||''),role:'system'}];
+      if(String(payment.status||o.payment_status)==='paid'){
+        events.push({status:'payment_paid',note:'ยืนยันการชำระเงินแล้ว',createdAt:String(payment.updated_at||o.updated_at||''),role:'system'});
+      }
+      if(String(o.status||'new')!=='new'){
+        events.push({status:String(o.status),note:'สถานะล่าสุดของคำสั่งซื้อ',createdAt:String(o.updated_at||''),role:'system'});
+      }
+    }
     return {
       orderId:o.order_id,checkoutGroupId:o.checkout_group_id,shopId:o.shop_id,
-      shopName:shop.shop_name||'',subtotal:Number(o.subtotal),shippingFee:Number(o.shipping_fee),
+      shopName:shop.shop_name||'',shopLogoUrl:shop.logo_url||'',
+      subtotal:Number(o.subtotal),shippingFee:Number(o.shipping_fee),discount:Number(o.discount_amount),
       total:Number(o.total_amount),commission:Number(o.commission_amount),vendorNet:Number(o.vendor_net_amount),
       shippingName:o.shipping_name,shippingPhone:normalizePhone_(o.shipping_phone),address:o.shipping_address,
       paymentMethod:o.payment_method,paymentStatus:o.payment_status,hasProof:!!payment.proof_url,
-      balanceCredited:String(o.balance_credited)==='true',status:o.status,trackingNumber:o.tracking_number,
-      createdAt:o.created_at,items:itemsByOrder[key]||[]
+      balanceCredited:String(o.balance_credited)==='true',status:o.status,
+      shippingCarrier:String(o.shipping_carrier||''),trackingNumber:o.tracking_number,
+      createdAt:o.created_at,updatedAt:o.updated_at,events,
+      items:itemsByOrder[key]||[]
     };
   });
 }
