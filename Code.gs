@@ -29,8 +29,8 @@ function invalidateRequestRecordCache_(ss, table) {
 
 const APP_CONFIG = {
   NAME: 'NOVA SHOP',
-  APP_VERSION: '1.8.8',
-  VERSION: '1.5.9', // Return evidence schema migration and payment status visibility.
+  APP_VERSION: '1.8.9',
+  VERSION: '1.5.10', // Customer profile fields and shipping carrier schema migration.
   SESSION_HOURS: 24,
   MAX_IMAGE_BYTES: 3 * 1024 * 1024,
   DEFAULT_COMMISSION: 5,
