@@ -3163,6 +3163,7 @@
     const profileBody=`<form id="account-profile-form" class="account-form account-profile-settings-form">
       <div class="account-profile-columns">
         <div class="account-profile-form-column">
+          <div class="account-profile-section-heading"><span class="account-profile-section-heading-icon"><i class="fa-solid fa-user-pen" aria-hidden="true"></i></span><div><b>ข้อมูลส่วนตัว</b><small>แก้ไขรายละเอียดและข้อมูลบัญชีของคุณ</small></div></div>
           <div class="account-profile-row"><label class="account-profile-field-label" for="account-username">ชื่อผู้ใช้</label><div class="account-profile-field-control"><input id="account-username" class="field account-readonly-field" value="${esc(u.username||'')}" readonly><small>ชื่อผู้ใช้ใช้สำหรับเข้าสู่ระบบ และไม่สามารถเปลี่ยนแปลงได้</small></div></div>
           <div class="account-profile-row"><label class="account-profile-field-label" for="account-profile-name">ชื่อ</label><div class="account-profile-field-control"><input id="account-profile-name" class="field" name="name" required maxlength="100" value="${esc(p.displayName||u.name||'')}" autocomplete="name"></div></div>
           <div class="account-profile-row"><span class="account-profile-field-label">อีเมล</span><div class="account-profile-inline-value"><span>${esc(maskedEmail)}</span><button type="button" class="account-text-link" data-action="change-account-email">เปลี่ยน</button></div></div>
