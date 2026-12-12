@@ -3556,7 +3556,8 @@
     state.authTwoFactorRequired=false;state.authLoginDraft=null;
     stopChatRealtime();stopCustomerChatRealtime();stopSidebarNotificationPolling();
     state.customerChatOpen=false;state.customerChatExpanded=false;state.customerChatSelectedThreadId='';
-    state.customerChatData=null;state.customerChatTargetShopId='';state.customerChatContextProductId='';
+    state.customerChatData=null;state.customerChatThreadCache={};state.customerChatTargetShopId='';state.customerChatContextProductId='';
+    state.chatWorkspaceCache={};state.chatThreadCache={};
     state.customerChatPinnedProduct=null;state.customerChatInquiryProduct=null;state.customerChatInquiryProducts=[];
     state.customerChatInquiryHidden=false;state.customerChatPickerSelectedId='';state.customerChatPickerSelectedIds=[];
     state.customerChatProductPickerOpen=false;state.customerChatProductSearch='';state.customerChatHeaderPopoverOpen=false;
@@ -3666,7 +3667,7 @@
       if(b.tagName==='BUTTON'&&b.dataset.action&&!actionBusyButton&&b.dataset.novaActionPending==='1')return;
       if(a==='nova-image-choose'){b.closest('[data-nova-image-upload]')?.querySelector('[data-nova-image-file]')?.click();return;}
       if(a==='nova-image-remove'){const wrap=b.closest('[data-nova-image-upload]'),url=wrap?.querySelector('[data-image-url]'),preview=wrap?.querySelector('[data-image-preview]'),empty=wrap?.querySelector('[data-image-empty]'),picker=wrap?.querySelector('[data-nova-image-file]');if(url)url.value='';if(preview){preview.removeAttribute('src');preview.hidden=true;}if(url)url.dispatchEvent(new Event('input',{bubbles:true}));if(empty)empty.hidden=false;if(picker){picker.value='';picker._novaUploadPromise=null;}if(wrap){wrap.dataset.uploadState='';setImageUploadStatus(wrap,'');wrap.querySelectorAll('button').forEach(x=>x.disabled=false);}if(wrap?.dataset.fieldName==='imageUrl'&&wrap.closest('#product-form'))state.productImage='';toast('นำรูปภาพออกจากแบบฟอร์มแล้ว','info');return;}
-      if(a==='customer-chat-open'){state.customerChatOpen=true;paintCustomerChatWidget();loadCustomerChatWorkspace({forcePaint:true}).catch(()=>{});return;}
+      if(a==='customer-chat-open'){state.customerChatOpen=true;paintCustomerChatWidget();loadCustomerChatWorkspace({forcePaint:true}).catch(()=>{});scheduleCustomerChatRealtime(300);return;}
       if(a==='customer-chat-minimize'){state.customerChatOpen=false;state.customerChatExpanded=false;paintCustomerChatWidget();return;}
       if(a==='customer-chat-popout'){state.customerChatExpanded=!state.customerChatExpanded;paintCustomerChatWidget();return;}
       if(a==='customer-chat-toggle-profile'){state.customerChatHeaderPopoverOpen=!state.customerChatHeaderPopoverOpen;paintCustomerChatWidget();return;}
