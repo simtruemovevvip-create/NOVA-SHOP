@@ -3796,3 +3796,152 @@ body[data-theme="dark"] .seller-row-actions .btn{border-color:#394657}
   .account-profile-form-column{grid-row:2;padding:21px 15px 24px}
   .account-profile-section-heading{margin-bottom:17px}
 }
+
+
+/* NOVA SHOP — complete customer account sidebar navigation. */
+.account-shopee-nav{
+  display:grid;
+  gap:8px;
+}
+.account-shopee-nav-group{
+  min-width:0;
+  padding:0 0 9px;
+  border-bottom:1px solid #f1f5f9;
+}
+.account-shopee-nav-group:last-child{
+  padding-bottom:0;
+  border-bottom:0;
+}
+.account-shopee-nav-parent{
+  min-height:39px;
+  transition:background .15s ease,color .15s ease;
+}
+.account-shopee-nav-parent:hover,
+.account-shopee-nav-parent.active{
+  background:#f8fafc;
+  color:#1f2937;
+}
+.account-shopee-nav-parent.active>i:first-child{
+  color:#2563EB;
+}
+.account-shopee-nav-parent .account-nav-chevron{
+  transition:transform .15s ease;
+}
+.account-shopee-subnav button{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  min-height:34px;
+}
+.account-shopee-subnav button>i{
+  width:14px;
+  color:#94a3b8;
+  font-size:10px;
+  text-align:center;
+}
+.account-nav-count{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:20px;
+  height:19px;
+  padding:0 6px;
+  border-radius:999px;
+  background:#f1f5f9;
+  color:#64748b;
+  font:600 10px 'Kanit',sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+.account-shopee-subnav button.active .account-nav-count{
+  background:#dbeafe;
+  color:#1d4ed8;
+}
+.account-shopee-content-body>.account-card.account-orders-card{
+  margin:0;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+}
+.account-shopee-content-body>.account-card.account-orders-card>.account-card-head{
+  padding:18px 24px;
+  border-bottom:1px solid #eef2f7;
+  background:#f8fafc;
+}
+.account-shopee-content-body>.account-card.account-orders-card>.account-card-body{
+  padding:20px 24px 24px;
+  background:#fff;
+}
+.account-module-empty{
+  min-height:190px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  padding:26px 16px;
+  color:#94a3b8;
+  text-align:center;
+}
+.account-module-empty>i{
+  margin-bottom:5px;
+  color:#cbd5e1;
+  font-size:30px;
+}
+.account-module-empty>b{
+  color:#475569;
+  font-size:13px;
+  font-weight:650;
+}
+.account-module-empty>span{
+  max-width:310px;
+  color:#94a3b8;
+  font-size:11px;
+  line-height:1.6;
+}
+@media(max-width:720px){
+  .account-shopee-nav{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    align-items:start;
+    gap:8px 10px;
+  }
+  .account-shopee-nav-group{
+    min-width:0;
+    padding:0 0 7px;
+  }
+  .account-shopee-nav-group:first-child{
+    grid-row:span 2;
+  }
+  .account-shopee-nav-parent{
+    align-items:flex-start;
+    min-height:37px;
+    padding:9px 7px;
+    font-size:12px;
+  }
+  .account-shopee-nav-parent .account-nav-chevron{
+    margin-top:4px;
+  }
+  .account-shopee-subnav{
+    grid-template-columns:1fr;
+    padding:3px 0 0 20px;
+  }
+  .account-shopee-subnav button{
+    min-height:31px;
+    padding:6px 7px;
+    font-size:11px;
+  }
+  .account-shopee-content-body>.account-card.account-orders-card>.account-card-head{
+    padding:15px;
+  }
+  .account-shopee-content-body>.account-card.account-orders-card>.account-card-body{
+    padding:15px;
+  }
+}
+@media(max-width:390px){
+  .account-shopee-nav{
+    grid-template-columns:1fr;
+  }
+  .account-shopee-nav-group:first-child{
+    grid-row:auto;
+  }
+}
