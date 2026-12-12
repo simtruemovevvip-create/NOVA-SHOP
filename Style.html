@@ -4124,3 +4124,167 @@ body[data-theme="dark"] .customer-order-tracking-page{background:#F8FAFC!importa
   .customer-order-post-actions{gap:6px}
   .customer-order-post-actions>button{flex:1 1 calc(50% - 6px);justify-content:center}
 }
+
+
+/* NOVA SHOP — customer account address form, return cards, and back-only header. */
+.account-back-only-bar{
+  position:relative;z-index:5;
+  min-height:52px;
+  border-bottom:1px solid #e5eaf1;
+  background:#fff;
+}
+.account-back-only-inner{
+  min-height:52px;
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+}
+.account-back-only-inner>button{
+  display:inline-flex;align-items:center;gap:9px;
+  min-height:34px;padding:6px 10px;
+  border:0;border-radius:7px;background:transparent;
+  color:#475569;font:600 12px 'Kanit',sans-serif;cursor:pointer;
+}
+.account-back-only-inner>button:hover{background:#eff6ff;color:#2563EB}
+.account-shopee-identity-actions{
+  display:flex;align-items:center;flex-wrap:wrap;gap:7px;
+}
+.account-shopee-identity-actions button{
+  display:inline-flex;align-items:center;gap:5px;
+  width:max-content;min-height:26px;padding:4px 7px;
+  border:1px solid #dbeafe;border-radius:6px;background:#fff;
+  color:#2563EB;font:500 10px 'Kanit',sans-serif;cursor:pointer;
+}
+.account-shopee-identity-actions button:hover{background:#eff6ff;border-color:#93c5fd}
+.account-address-editor{
+  max-width:880px;padding:22px 24px 25px;
+}
+.account-address-form-section{
+  padding:19px 0 17px;
+  border-bottom:1px solid #eef2f7;
+}
+.account-address-section-title{
+  display:flex;align-items:center;gap:9px;
+  margin-bottom:15px;color:#334155;
+}
+.account-address-section-title>i{
+  width:28px;height:28px;display:grid;place-items:center;
+  border-radius:7px;background:#eff6ff;color:#2563EB;font-size:12px;
+}
+.account-address-section-title>b{font-size:12px;font-weight:750}
+.account-address-grid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:13px 15px;
+}
+.account-address-grid .form-group,
+.account-address-extra{display:grid;gap:6px;min-width:0;margin:0}
+.account-address-grid .field,
+.account-address-extra .field{
+  width:100%;min-width:0;min-height:39px;
+  border:1px solid #dbe2ea;border-radius:7px;
+  background:#fff;color:#1f2937;
+  font:12px 'Kanit',sans-serif;padding:8px 11px;box-shadow:none;
+}
+.account-address-grid .field:focus,
+.account-address-extra .field:focus{
+  outline:0;border-color:#60a5fa;box-shadow:0 0 0 3px rgba(37,99,235,.09);
+}
+.account-address-extra{margin-top:15px}
+.account-address-extra textarea.field{min-height:82px;resize:vertical;line-height:1.6}
+.account-address-form-footer{
+  display:flex;align-items:center;justify-content:space-between;
+  gap:12px;margin-top:18px;
+}
+.account-address-form-footer>span{
+  display:flex;align-items:center;gap:7px;
+  color:#94a3b8;font-size:10px;line-height:1.5;
+}
+.account-address-form-footer>span>i{color:#2563EB}
+.account-address-form-footer .account-blue-save{flex:0 0 auto}
+.customer-return-history{display:grid;gap:15px;padding:22px 24px 26px}
+.customer-return-history-head{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+}
+.customer-return-history-head h2{margin:0;color:#111827;font-size:17px;font-weight:750}
+.customer-return-history-head>span{
+  flex:0 0 auto;padding:5px 10px;border-radius:999px;
+  background:#eff6ff;color:#2563EB;font-size:10px;font-weight:700;
+}
+.customer-returns-grid{display:grid;grid-template-columns:1fr;gap:12px}
+.customer-return-card{
+  min-width:0;padding:16px 17px;
+  border:1px solid #e5eaf1;border-radius:10px;background:#fff;
+  transition:border-color .15s ease,box-shadow .15s ease;
+}
+.customer-return-card:hover{border-color:#bfdbfe;box-shadow:0 5px 15px rgba(37,99,235,.045)}
+.customer-return-card-head{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding-bottom:11px;border-bottom:1px solid #f1f5f9;
+}
+.customer-return-card-head>div{display:grid;gap:4px;min-width:0}
+.customer-return-id{display:flex;align-items:center;gap:6px;color:#94a3b8;font-size:10px}
+.customer-return-id>i{color:#2563EB}
+.customer-return-card-head>div>b{overflow:hidden;color:#334155;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.customer-return-status{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:24px;padding:4px 9px;border:1px solid #bfdbfe;border-radius:999px;
+  background:#eff6ff;color:#2563EB;font-size:10px;font-weight:700;white-space:nowrap;
+}
+.customer-return-status.is-pending{border-color:#fde68a;background:#fffbeb;color:#a16207}
+.customer-return-status.is-approved{border-color:#bfdbfe;background:#eff6ff;color:#2563EB}
+.customer-return-status.is-rejected{border-color:#fecaca;background:#fef2f2;color:#b91c1c}
+.customer-return-status.is-received{border-color:#c7d2fe;background:#eef2ff;color:#4338ca}
+.customer-return-status.is-refunded{border-color:#bbf7d0;background:#f0fdf4;color:#15803d}
+.customer-return-card-main{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;
+  gap:12px;padding:13px 0;border-bottom:1px solid #f1f5f9;
+}
+.customer-return-card-main>div{display:grid;gap:4px;min-width:0}
+.customer-return-card-main small,.customer-return-card-detail small{color:#94a3b8;font-size:9px}
+.customer-return-card-main b{overflow:hidden;color:#334155;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.customer-return-amount{text-align:right}
+.customer-return-amount>b{color:#2563EB;font-size:13px}
+.customer-return-card-detail{display:grid;gap:7px;padding:12px 0}
+.customer-return-card-detail>div:first-child{display:grid;gap:4px}
+.customer-return-card-detail>div:first-child>b{color:#475569;font-size:11px}
+.customer-return-card-detail>p{margin:0;color:#64748b;font-size:10px;line-height:1.6;overflow-wrap:anywhere}
+.customer-return-admin-note{
+  display:grid;gap:4px;padding:9px 10px;border-radius:7px;background:#f8fafc;
+}
+.customer-return-admin-note>span{color:#475569;font-size:10px;line-height:1.55}
+.customer-return-card-foot{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding-top:10px;border-top:1px solid #f1f5f9;
+}
+.customer-return-card-foot>span{color:#94a3b8;font-size:9px}
+.customer-return-view-order{
+  display:inline-flex;align-items:center;gap:6px;padding:4px 0;
+  border:0;background:transparent;color:#2563EB;font:600 10px 'Kanit',sans-serif;cursor:pointer;
+}
+.customer-return-view-order:hover{text-decoration:underline}
+.customer-order-history-head{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+}
+.customer-order-history-head h2{margin:0;color:#111827;font-size:17px;font-weight:750}
+@media(max-width:720px){
+  .account-back-only-bar,.account-back-only-inner{min-height:46px}
+  .account-back-only-inner{padding-left:12px;padding-right:12px}
+  .account-shopee-identity-actions{gap:5px}
+  .account-address-editor{padding:17px 14px 20px}
+  .account-address-grid{grid-template-columns:1fr;gap:11px}
+  .account-address-form-footer{align-items:stretch;flex-direction:column}
+  .account-address-form-footer .account-blue-save{width:100%}
+  .customer-return-history{padding:17px 14px 20px}
+  .customer-return-card{padding:13px}
+  .customer-return-card-main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .customer-return-amount{grid-column:1/-1;text-align:left}
+}
+@media(max-width:390px){
+  .customer-return-card-head{align-items:flex-start;flex-direction:column}
+  .customer-return-card-main{grid-template-columns:1fr}
+  .customer-return-amount{grid-column:auto}
+  .customer-return-card-foot{align-items:flex-start;flex-direction:column}
+}
+@media(prefers-reduced-motion:reduce){
+  .customer-return-card{transition:none}
+}
