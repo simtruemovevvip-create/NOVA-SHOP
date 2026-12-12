@@ -3532,3 +3532,53 @@ body[data-theme="dark"] .seller-row-actions .btn{border-color:#394657}
 @media(prefers-reduced-motion:reduce){
   .nova-table-top-scroll{scroll-behavior:auto}
 }
+
+
+/* Return/refund evidence — responsive image and video preview cards. */
+.nova-return-evidence-gallery{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));
+  gap:12px;
+  min-width:0;
+}
+.nova-return-evidence-item{
+  display:grid;
+  align-content:start;
+  gap:9px;
+  min-width:0;
+  padding:12px;
+  border:1px solid var(--line);
+  border-radius:12px;
+  background:var(--surface-2);
+}
+.nova-return-evidence-item img{
+  display:block;
+  width:100%;
+  max-height:360px;
+  object-fit:contain;
+  border-radius:8px;
+  background:var(--surface);
+}
+.nova-return-evidence-item iframe{
+  display:block;
+  width:100%;
+  aspect-ratio:16/9;
+  min-height:180px;
+  border:0;
+  border-radius:8px;
+  background:#0b0f17;
+}
+.nova-return-evidence-item>a{
+  width:max-content;
+  max-width:100%;
+  color:#2563eb;
+  font-size:12px;
+  font-weight:650;
+  overflow-wrap:anywhere;
+}
+body[data-theme="dark"] .nova-return-evidence-item>a{color:#93c5fd}
+@media(max-width:560px){
+  .nova-return-evidence-gallery{grid-template-columns:minmax(0,1fr)}
+  .nova-return-evidence-item{padding:9px}
+  .nova-return-evidence-item iframe{min-height:160px}
+}
