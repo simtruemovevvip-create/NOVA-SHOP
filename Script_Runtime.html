@@ -3423,16 +3423,31 @@
     });
   }
   let activeConfirmDialogResolve=null;
+  let acceptedConfirmDialogOpen=false;
+  function closeAcceptedConfirmDialog(){
+    if(!acceptedConfirmDialogOpen)return;
+    acceptedConfirmDialogOpen=false;
+    const root=$('#modal-root');
+    if(root)root.innerHTML='';
+    if(state.modal==='center-confirm-dialog')state.modal=null;
+    document.body.classList.remove('center-modal-open');
+  }
   function showConfirmDialog(options={}){
     const cfg=Object.assign({title:'ยืนยันรายการ',description:'คุณต้องการดำเนินการต่อหรือไม่?',confirmLabel:'ยืนยัน',cancelLabel:'ยกเลิก',danger:false},options||{});
     return new Promise(resolve=>{
       if(activeConfirmDialogResolve){const previous=activeConfirmDialogResolve;activeConfirmDialogResolve=null;previous(false);}
+      acceptedConfirmDialogOpen=false;
       const root=$('#modal-root');if(!root){resolve(false);return;}
       activeConfirmDialogResolve=resolve;
       root.innerHTML=`<div class="nova-center-dialog-backdrop" data-action="nova-confirm-overlay-close"><section class="nova-center-dialog" role="alertdialog" aria-modal="true" aria-labelledby="nova-confirm-dialog-title"><header class="nova-center-dialog-head"><div><h2 id="nova-confirm-dialog-title">${esc(cfg.title)}</h2><p>${esc(cfg.description)}</p></div><button type="button" class="nova-center-dialog-x" data-action="nova-confirm-cancel" aria-label="ปิด">×</button></header><div class="nova-center-dialog-foot"><button type="button" class="btn" data-action="nova-confirm-cancel">${esc(cfg.cancelLabel)}</button><button type="button" class="btn ${cfg.danger?'danger':'primary'}" data-action="nova-confirm-accept">${esc(cfg.confirmLabel)}</button></div></section></div>`;
       state.modal='center-confirm-dialog';document.body.classList.add('center-modal-open');
       let confirming=false;
-      const finish=value=>{const done=activeConfirmDialogResolve;activeConfirmDialogResolve=null;root.innerHTML='';state.modal=null;document.body.classList.remove('center-modal-open');if(done)done(value);};
+      const finish=value=>{
+        const done=activeConfirmDialogResolve;activeConfirmDialogResolve=null;
+        root.innerHTML='';state.modal=null;document.body.classList.remove('center-modal-open');
+        acceptedConfirmDialogOpen=false;
+        if(done)done(value);
+      };
       const cancelButtons=[...root.querySelectorAll('[data-action="nova-confirm-cancel"],[data-action="nova-confirm-overlay-close"]')];
       const acceptButton=root.querySelector('[data-action="nova-confirm-accept"]');
       cancelButtons.forEach(el=>el.addEventListener('click',event=>{
@@ -3445,14 +3460,18 @@
         confirming=true;
         startInlineButtonLoading(acceptButton,'กำลังยืนยัน...');
         cancelButtons.forEach(el=>{el.disabled=true;el.style.pointerEvents='none';});
-        // Allow the inline spinner to paint before the caller starts its server action.
+        const backdrop=root.querySelector('.nova-center-dialog-backdrop');
+        if(backdrop)backdrop.setAttribute('aria-busy','true');
+        // Keep the confirmation open and loading until the action started by the caller finishes.
         await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
-        finish(true);
+        const done=activeConfirmDialogResolve;activeConfirmDialogResolve=null;
+        acceptedConfirmDialogOpen=true;
+        if(done)done(true);
       });
       requestAnimationFrame(()=>acceptButton?.focus());
     });
   }
-  function closeModal(){if(state.passwordChangeRequired||(state.modal==='chat-broadcast-progress'&&state.chatBroadcastState?.sending))return;if(activeInputDialogResolve){const done=activeInputDialogResolve;activeInputDialogResolve=null;done(null);}if(activeConfirmDialogResolve){const done=activeConfirmDialogResolve;activeConfirmDialogResolve=null;done(false);}$('#modal-root').innerHTML='';state.modal=null;document.body.classList.remove('drawer-open','center-modal-open')}
+  function closeModal(){if(state.passwordChangeRequired||(state.modal==='chat-broadcast-progress'&&state.chatBroadcastState?.sending))return;if(activeInputDialogResolve){const done=activeInputDialogResolve;activeInputDialogResolve=null;done(null);}if(activeConfirmDialogResolve){const done=activeConfirmDialogResolve;activeConfirmDialogResolve=null;done(false);}acceptedConfirmDialogOpen=false;$('#modal-root').innerHTML='';state.modal=null;document.body.classList.remove('drawer-open','center-modal-open')}
   function enhanceDrawerFields(){
     // Forms intentionally show only the field label and its input control.
     const root=$('#modal-root');if(!root)return;
@@ -4287,7 +4306,7 @@
       if(a==='open-backup'){window.open(b.dataset.url,'_blank');return}
       if(a==='export-subscribers'){exportCsv('nova-subscribers.csv',['email','status','source','created_at'],state.adminData?.subscribers||[]);return}
     }catch(err){toast(err.message||'เกิดข้อผิดพลาด','error')}
-    finally{endActionButton(actionBusyButton);}
+    finally{endActionButton(actionBusyButton);closeAcceptedConfirmDialog();}
   });
 
   document.addEventListener('change',e=>{
@@ -4765,7 +4784,7 @@
       }
       if(a==='toggle-chat-contact-block'){await toggleChatContactBlock(id);return;}
     }catch(err){toast(err.message||'เกิดข้อผิดพลาด','error');}
-    finally{endActionButton(actionBusyButton);}
+    finally{endActionButton(actionBusyButton);closeAcceptedConfirmDialog();}
   });
   document.addEventListener('input',e=>{
     if(e.target.id==='chat-broadcast-search'){if(state.chatBroadcastState?.loaded)chatBroadcastRenderRecipients();return;}
