@@ -1325,7 +1325,7 @@ function updateOrderStatus(token, orderId, status, trackingNumber, shippingCarri
       recordOrderStatusEvent_(ss,order.order_id,status,labels[status]||'อัปเดตสถานะคำสั่งซื้อ',user.user_id,user.role,now);
       createCustomerNotification_(ss,order.customer_id,'order_status','อัปเดตสถานะคำสั่งซื้อ','คำสั่งซื้อ '+order.order_id+' เปลี่ยนสถานะเป็น '+status,'order',order.order_id);
     }else if(carrierChanged||trackingChanged){
-      recordOrderStatusEvent_(ss,order.order_id,status,'อัปเดตข้อมูลการจัดส่ง',user.user_id,user.role,now);
+      recordOrderStatusEvent_(ss,order.order_id,'shipping_update','อัปเดตข้อมูลการจัดส่ง',user.user_id,user.role,now);
       createCustomerNotification_(ss,order.customer_id,'shipping_update','อัปเดตข้อมูลจัดส่ง','มีการอัปเดตข้อมูลจัดส่งของคำสั่งซื้อ '+order.order_id,'order',order.order_id);
     }
     if(status==='completed'&&(patch.payment_status==='paid'||order.payment_status==='paid'))creditVendorBalance_(ss,order.order_id);
