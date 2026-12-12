@@ -1531,10 +1531,13 @@ function getAdminModuleData(token, module) {
         const orderRows=orders(), shopRows=shops();
         data.payments=payments().slice().sort(descDate_).map(p=>{
           const o=orderRows.find(x=>x.order_id===p.order_id)||{};
+          const method=String(p.method||o.payment_method||'').trim().toLowerCase();
+          const status=String(p.status||o.payment_status||'pending').trim().toLowerCase();
           return {
             payment_id:p.payment_id,order_id:p.order_id,orderId:p.order_id,
-            method:p.method,amount:Number(p.amount)||0,status:p.status,
-            hasProof:!!p.proof_url,created_at:p.created_at,updated_at:p.updated_at,
+            method,amount:Number(p.amount)||Number(o.total_amount)||0,status,
+            paymentStatus:String(o.payment_status||status).trim().toLowerCase(),
+            hasProof:!!String(p.proof_url||'').trim(),created_at:p.created_at,updated_at:p.updated_at,
             customerName:o.shipping_name||'',customerPhone:o.shipping_phone||'',
             shopName:(shopRows.find(s=>s.shop_id===o.shop_id)||{}).shop_name||'',
             orderStatus:o.status||''
