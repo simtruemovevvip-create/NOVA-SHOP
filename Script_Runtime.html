@@ -198,7 +198,7 @@
     const image=source?`<img src="${esc(source.url)}" data-fallbacks="${esc(JSON.stringify(source.fallbacks||[]))}" alt="${esc(safeDisplayText(product?.name,'สินค้า'))}" loading="lazy" onerror="window.novaProductImageFallback(this)">`:'';
     return `<div class="nova-product-table-thumb" style="width:${size}px;height:${size}px">${image}${placeholder}</div>`;
   }
-  const statusText={new:'รอดำเนินการ',confirmed:'ยืนยันแล้ว',packing:'กำลังเตรียมสินค้า',shipped:'จัดส่งแล้ว',completed:'สำเร็จ',cancelled:'ยกเลิก',pending:'รออนุมัติ',approved:'อนุมัติแล้ว',rejected:'ไม่อนุมัติ',suspended:'ระงับ',active:'ใช้งาน',inactive:'ปิดใช้งาน',paid:'ชำระแล้ว',unpaid:'ยังไม่ชำระ',success:'สำเร็จ',failed:'ไม่สำเร็จ',processing:'กำลังดำเนินการ',delivered:'จัดส่งสำเร็จ',refunded:'คืนเงินแล้ว',refunding:'กำลังคืนเงิน',open:'เปิดใช้งาน',closed:'ปิดใช้งาน',draft:'แบบร่าง',published:'เผยแพร่',hidden:'ซ่อน',verified:'ตรวจสอบแล้ว',unverified:'ยังไม่ตรวจสอบ',low:'ใกล้หมด',normal:'ปกติ',out_of_stock:'สินค้าหมด',waiting:'รอดำเนินการ',approved_pending:'รออนุมัติ',requested:'ส่งคำขอแล้ว',received:'รับสินค้าแล้ว',reviewing:'กำลังตรวจสอบ',awaiting_payment:'รอชำระเงิน',payment_pending:'รอตรวจสอบการชำระเงิน',returned:'ส่งคืนแล้ว',expired:'หมดอายุ',scheduled:'ตั้งเวลาไว้',ended:'สิ้นสุดแล้ว',paused:'หยุดชั่วคราว',available:'พร้อมใช้งาน',unavailable:'ไม่พร้อมใช้งาน',enabled:'เปิดใช้งาน',disabled:'ปิดใช้งาน',hidden:'ซ่อน',published:'เผยแพร่',unpublished:'ไม่เผยแพร่',awaiting_approval:'รออนุมัติ',return_requested:'ขอคืนสินค้าแล้ว',refund_pending:'รอคืนเงิน'};
+  const statusText={deleted:'ลบแล้ว',revoked:'เพิกถอนแล้ว',blocked:'บล็อกแล้ว',new:'รอดำเนินการ',confirmed:'ยืนยันแล้ว',packing:'กำลังเตรียมสินค้า',shipped:'จัดส่งแล้ว',completed:'สำเร็จ',cancelled:'ยกเลิก',pending:'รออนุมัติ',approved:'อนุมัติแล้ว',rejected:'ไม่อนุมัติ',suspended:'ระงับ',active:'ใช้งาน',inactive:'ปิดใช้งาน',paid:'ชำระแล้ว',unpaid:'ยังไม่ชำระ',success:'สำเร็จ',failed:'ไม่สำเร็จ',processing:'กำลังดำเนินการ',delivered:'จัดส่งสำเร็จ',refunded:'คืนเงินแล้ว',refunding:'กำลังคืนเงิน',open:'เปิดใช้งาน',closed:'ปิดใช้งาน',draft:'แบบร่าง',published:'เผยแพร่',hidden:'ซ่อน',verified:'ตรวจสอบแล้ว',unverified:'ยังไม่ตรวจสอบ',low:'ใกล้หมด',normal:'ปกติ',out_of_stock:'สินค้าหมด',waiting:'รอดำเนินการ',approved_pending:'รออนุมัติ',requested:'ส่งคำขอแล้ว',received:'รับสินค้าแล้ว',reviewing:'กำลังตรวจสอบ',awaiting_payment:'รอชำระเงิน',payment_pending:'รอตรวจสอบการชำระเงิน',returned:'ส่งคืนแล้ว',expired:'หมดอายุ',scheduled:'ตั้งเวลาไว้',ended:'สิ้นสุดแล้ว',paused:'หยุดชั่วคราว',available:'พร้อมใช้งาน',unavailable:'ไม่พร้อมใช้งาน',enabled:'เปิดใช้งาน',disabled:'ปิดใช้งาน',hidden:'ซ่อน',published:'เผยแพร่',unpublished:'ไม่เผยแพร่',awaiting_approval:'รออนุมัติ',return_requested:'ขอคืนสินค้าแล้ว',refund_pending:'รอคืนเงิน'};
   const API_TIMEOUT_MS = 35000;
   const call=(name,...args)=>new Promise((resolve,reject)=>{
     const startedAt=Date.now();
@@ -3331,6 +3331,39 @@
         </div>
         <details class="nova-columns-menu"><summary title="เลือกคอลัมน์">${novaActionIcon('view')}<span>คอลัมน์</span></summary><div class="nova-columns-popover">${columnOptions}</div></details>`;
       wrapper.insertBefore(toolbar,scroll);
+      const topScroll=document.createElement('div');
+      topScroll.className='nova-table-top-scroll';
+      topScroll.tabIndex=0;
+      topScroll.setAttribute('role','scrollbar');
+      topScroll.setAttribute('aria-label','เลื่อนตารางในแนวนอน');
+      topScroll.setAttribute('aria-orientation','horizontal');
+      const topScrollInner=document.createElement('div');
+      topScrollInner.className='nova-table-top-scroll-inner';
+      topScroll.appendChild(topScrollInner);
+      wrapper.insertBefore(topScroll,scroll);
+      let syncingHorizontalScroll=false;
+      const syncTopScrollWidth=()=>{
+        const fullWidth=Math.max(scroll.clientWidth,table.scrollWidth,scroll.scrollWidth);
+        topScrollInner.style.width=fullWidth+'px';
+        const overflow=fullWidth>scroll.clientWidth+2;
+        topScroll.classList.toggle('is-overflowing',overflow);
+        topScroll.setAttribute('aria-valuenow',String(Math.round(scroll.scrollLeft||0)));
+        topScroll.setAttribute('aria-valuemax',String(Math.max(0,Math.round(fullWidth-scroll.clientWidth))));
+      };
+      topScroll.addEventListener('scroll',()=>{
+        if(syncingHorizontalScroll)return;
+        syncingHorizontalScroll=true;scroll.scrollLeft=topScroll.scrollLeft;syncingHorizontalScroll=false;
+      },{passive:true});
+      scroll.addEventListener('scroll',()=>{
+        if(syncingHorizontalScroll)return;
+        syncingHorizontalScroll=true;topScroll.scrollLeft=scroll.scrollLeft;syncingHorizontalScroll=false;
+        topScroll.setAttribute('aria-valuenow',String(Math.round(scroll.scrollLeft||0)));
+      },{passive:true});
+      if(typeof ResizeObserver!=='undefined'){
+        const topScrollObserver=new ResizeObserver(()=>syncTopScrollWidth());
+        topScrollObserver.observe(table);topScrollObserver.observe(scroll);
+        wrapper._novaTopScrollObserver=topScrollObserver;
+      }
       const pagination=document.createElement('div');pagination.className='nova-table-pagination';pagination.innerHTML='<span class="nova-table-count">แสดง 0–0 จาก 0 รายการ</span><div class="nova-page-buttons"><button type="button" class="nova-page-prev" aria-label="หน้าก่อนหน้า">‹</button><div class="nova-page-numbers"></div><button type="button" class="nova-page-next" aria-label="หน้าถัดไป">›</button></div>';
       wrapper.appendChild(pagination);
       // Summary rows are useful only when a table contains money/price columns.
@@ -3377,6 +3410,7 @@
         btn.classList.add('nova-icon-action','nova-icon-'+tone);btn.title=label;btn.setAttribute('aria-label',label);btn.innerHTML=novaActionIcon(kind);
       }));
       updateNovaTable(wrapper);
+      requestAnimationFrame(syncTopScrollWidth);
     });
     enhanceInlineFormsAsDrawers(root);
     enhanceWorkspacePageHeading(root);
