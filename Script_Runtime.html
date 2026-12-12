@@ -942,8 +942,8 @@
       scheduleBackgroundPreload();
     }catch(err){
       state.workspaceInitialLoading=false;
-      document.body.classList.remove('nova-workspace-mode');
-      document.documentElement.classList.remove('nova-workspace-mode');
+      document.body.classList.remove('nova-workspace-mode','nova-account-mode');
+      document.documentElement.classList.remove('nova-workspace-mode','nova-account-mode');
       $('#app').innerHTML=`<div class="wrap" style="padding:60px 0"><div class="panel"><div style="font-size:30px">⚠️</div><h2>ยังเชื่อมต่อฐานข้อมูลไม่ได้</h2><p class="muted">${esc(err.message||'เกิดข้อผิดพลาดระหว่างเชื่อมต่อ')}</p><p class="small">ตรวจสอบการเชื่อมต่อฐานข้อมูลและการ Deploy แล้วลองใหม่อีกครั้ง</p><button class="btn primary" style="margin-top:14px" type="button" onclick="window.novaRetryInit&&window.novaRetryInit()">ลองเชื่อมต่ออีกครั้ง</button></div></div>`;
     }
   }
@@ -3417,6 +3417,8 @@
       $('#app').innerHTML=authPage();$('#modal-root').innerHTML='';state.modal=null;document.body.classList.remove('drawer-open');state.cartOpen=false;syncGlobalState();return;
     }
     if(state.view==='admin'||state.view==='vendor'){
+      document.body.classList.remove('nova-account-mode');
+      document.documentElement.classList.remove('nova-account-mode');
       document.body.classList.add('nova-workspace-mode');
       document.documentElement.classList.add('nova-workspace-mode');
       applyTheme();$('#app').innerHTML=state.view==='vendor'?vendorPage():adminPage();$('#modal-root').innerHTML='';state.modal=null;document.body.classList.remove('drawer-open');
@@ -3433,6 +3435,8 @@
     stopChatRealtime();
     document.body.classList.remove('nova-workspace-mode');
     document.documentElement.classList.remove('nova-workspace-mode');
+    document.body.classList.toggle('nova-account-mode',state.view==='account');
+    document.documentElement.classList.toggle('nova-account-mode',state.view==='account');
     let content=state.view==='account'?accountPage():state.view==='shop'?shopStorefrontPage():store();$('#app').innerHTML=(state.view==='account'?accountBackOnlyBar():nav())+content+customerChatWidgetMarkup();$('#modal-root').innerHTML='';state.modal=null;document.body.classList.remove('drawer-open');requestAnimationFrame(()=>enhanceWorkspaceTables());if(state.cartOpen)renderCart();syncGlobalState();
   }
   function openModal(content,wide=false){
