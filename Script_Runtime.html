@@ -64,7 +64,7 @@
   const prefGet = key => { try { return window.localStorage.getItem(key) || ''; } catch(e) { return ''; } };
   const prefSet = (key,value) => { try { window.localStorage.setItem(key,value); } catch(e) {} };
   let savedGroups={};try{savedGroups=JSON.parse(prefGet('nova_sidebar_groups')||'{}')||{};}catch(e){}
-  const state = {token:storageGet('nova_token')||String(window.NOVA_PREAUTH_TOKEN||''),user:null,data:null,account:null,accountLoadedAt:0,accountStale:false,accountRequest:null,view:'store',authMode:'login',authTwoFactorRequired:false,authLoginDraft:null,resetIdentifier:'',category:'ทั้งหมด',query:'',sort:'popular',modal:null,accountSection:'profile',pendingAccountEmail:'',cartOpen:false,wishlist:[],selectedProduct:null,editProduct:null,productImage:'',orders:[],adminTab:'dashboard',adminData:null,adminCache:{},adminCacheAt:{},adminRequests:{},memberDetail:null,memberReturnTab:'roles',passwordChangeRequired:false,chatThreadId:'',chatThreadMenuId:'',chatData:null,chatWorkspaceCache:{},chatThreadCache:{},chatRailTab:'chat',chatFilter:'all',chatPartyFilter:'all',chatSupportMode:false,chatSearch:'',chatNoteDraft:null,chatPollTimer:null,chatPollScope:'',chatPollBusy:false,chatPollQueued:false,chatPollQueuedOptions:null,chatPollVersion:0,chatLastSignature:'',chatMarkedThreads:{},chatPendingEcho:[],chatCrmExpanded:prefGet('nova_chat_crm_expanded')!=='0',chatEmojiOpen:false,chatAttachmentDraft:null,forceShopId:'',shopId:'',shopCategory:'ทั้งหมด',shopReturnView:'store',adminShopfrontData:null,vendorTab:'overview',vendorCache:{},vendorCacheAt:{},vendorRequests:{},vendorModuleError:'',busy:false,theme:prefGet('nova_theme')||'light',sidebarCollapsed:prefGet('nova_sidebar_collapsed')==='1',mobileSidebarOpen:false,sidebarGroups:savedGroups,workspacePopover:'',sidebarNotificationCounts:{},sidebarNotificationTimer:null,chatOptimisticCRM:{},chatOptimisticThreadPrefs:{},chatQuickAutocomplete:null,
+  const state = {token:storageGet('nova_token')||String(window.NOVA_PREAUTH_TOKEN||''),user:null,data:null,account:null,accountLoadedAt:0,accountStale:false,accountRequest:null,view:'store',authMode:'login',authTwoFactorRequired:false,authLoginDraft:null,resetIdentifier:'',category:'ทั้งหมด',query:'',sort:'popular',modal:null,accountSection:'profile',selectedOrderId:'',pendingAccountEmail:'',cartOpen:false,wishlist:[],selectedProduct:null,editProduct:null,productImage:'',orders:[],adminTab:'dashboard',adminData:null,adminCache:{},adminCacheAt:{},adminRequests:{},memberDetail:null,memberReturnTab:'roles',passwordChangeRequired:false,chatThreadId:'',chatThreadMenuId:'',chatData:null,chatWorkspaceCache:{},chatThreadCache:{},chatRailTab:'chat',chatFilter:'all',chatPartyFilter:'all',chatSupportMode:false,chatSearch:'',chatNoteDraft:null,chatPollTimer:null,chatPollScope:'',chatPollBusy:false,chatPollQueued:false,chatPollQueuedOptions:null,chatPollVersion:0,chatLastSignature:'',chatMarkedThreads:{},chatPendingEcho:[],chatCrmExpanded:prefGet('nova_chat_crm_expanded')!=='0',chatEmojiOpen:false,chatAttachmentDraft:null,forceShopId:'',shopId:'',shopCategory:'ทั้งหมด',shopReturnView:'store',adminShopfrontData:null,vendorTab:'overview',vendorCache:{},vendorCacheAt:{},vendorRequests:{},vendorModuleError:'',busy:false,theme:prefGet('nova_theme')||'light',sidebarCollapsed:prefGet('nova_sidebar_collapsed')==='1',mobileSidebarOpen:false,sidebarGroups:savedGroups,workspacePopover:'',sidebarNotificationCounts:{},sidebarNotificationTimer:null,chatOptimisticCRM:{},chatOptimisticThreadPrefs:{},chatQuickAutocomplete:null,
     customerChatOpen:false,customerChatExpanded:false,customerChatSelectedThreadId:'',customerChatData:null,customerChatTargetShopId:'',customerChatContextProductId:'',customerChatPinnedProduct:null,customerChatInquiryProduct:null,customerChatInquiryProducts:[],customerChatInquiryHidden:false,customerChatDraft:'',customerChatAttachment:null,customerChatAttachedOrder:'',customerChatEmojiOpen:false,customerChatProductPickerOpen:false,customerChatOrderPickerOpen:false,customerChatPinnedCollapsed:false,customerChatShowThreadList:true,customerChatSearch:'',customerChatFilter:'all',customerChatProductSearch:'',customerChatPickerSelectedId:'',customerChatPickerSelectedIds:[],customerChatHeaderPopoverOpen:false,customerChatProductSending:false,customerChatPollTimer:null,customerChatPollBusy:false,customerChatPollQueued:false,customerChatPollQueuedOptions:null,customerChatThreadCache:{},customerChatSignature:'',customerChatLastPoll:0,chatHistoryLoading:false,vendorLoadingModule:'',cartSelectedProductIds:null,cartCouponCode:'',cartCouponPreview:null,cartCouponBusy:false,bootBusy:false,workspaceInitialLoading:false,announcementDismissed:{},pendingWorkspaceViewport:null};
   function readWorkspaceRoute(){
     try{const raw=storageGet('nova_workspace_route')||prefGet('nova_workspace_route')||'{}';return JSON.parse(raw)||{};}catch(e){return {};}
@@ -2790,6 +2790,99 @@
   function paymentMethodLabel(method){return ({cod:'เก็บเงินปลายทาง',bank_transfer:'โอนเงินผ่านธนาคาร',promptpay:'พร้อมเพย์',card:'บัตรเครดิต/เดบิต'})[String(method||'').toLowerCase()]||safeDisplayText(method,'ไม่ระบุ');}
   function paymentStatusBadge(status){const value=String(status||'pending').toLowerCase();return badge(value==='pending'?'payment_pending':value);}
   function orderTable(orders,actions,canVerify=false){return table(['เลขคำสั่งซื้อ','ลูกค้า','โทรศัพท์','การชำระเงิน','สถานะชำระเงิน','สถานะคำสั่งซื้อ','วันที่สั่งซื้อ','ยอดรวม','การจัดการ'],orders.map(o=>`<tr><td><b>${esc(o.orderId)}</b></td><td><b>${esc(o.shippingName||'-')}</b></td><td>${esc(o.shippingPhone||'-')}</td><td>${esc(paymentMethodLabel(o.paymentMethod))}</td><td>${paymentStatusBadge(o.paymentStatus)}</td><td>${badge(o.status)}</td><td>${adminDate(o.createdAt)}</td><td class="nova-numeric-cell"><b>${cash(o.total)}</b></td><td>${actions?`<button class="btn sm" data-action="update-order" data-id="${esc(o.orderId)}" title="อัปเดตคำสั่งซื้อ">อัปเดต</button>${canVerify&&o.paymentMethod==='bank_transfer'&&o.paymentStatus!=='paid'&&o.status!=='cancelled'&&o.hasProof?` <button class="btn sm primary" data-action="confirm-payment" data-id="${esc(o.orderId)}">ยืนยันรับเงิน</button>`:''}`:`${esc(o.trackingNumber||'-')}${o.paymentMethod==='bank_transfer'&&o.paymentStatus!=='paid'?(o.hasProof?` <span class="status pending">ส่งหลักฐานแล้ว</span>`:` <button class="btn sm primary" data-action="upload-payment-proof" data-id="${esc(o.orderId)}">อัปโหลดสลิป</button>`):''}${o.status==='completed'?` <button class="btn sm" data-action="request-return" data-id="${esc(o.orderId)}">ขอคืนสินค้า</button>`:''}${o.status==='completed'?(o.items||[]).map(i=>` <button class="btn sm" data-action="write-review" data-id="${esc(o.orderId)}" data-product-id="${esc(i.productId)}">รีวิว ${esc(i.name)}</button>`).join(''):''}`}</td></tr>`).join(''))}
+
+  function customerOrderDate(value){
+    if(!value)return '-';
+    const date=new Date(value);
+    if(!isFinite(date.getTime()))return safeDisplayText(value,'-');
+    return date.toLocaleString('th-TH',{dateStyle:'medium',timeStyle:'short'});
+  }
+  function customerOrderStatusLabel(status){
+    return ({new:'รอร้านค้ายืนยัน',confirmed:'ยืนยันคำสั่งซื้อแล้ว',packing:'กำลังเตรียมสินค้า',shipped:'กำลังจัดส่ง',completed:'จัดส่งสำเร็จ',cancelled:'ยกเลิกแล้ว'})[String(status||'').toLowerCase()]||'อัปเดตสถานะ';
+  }
+  function customerOrderStatusClass(status){
+    return ({new:'is-pending',confirmed:'is-confirmed',packing:'is-packing',shipped:'is-shipped',completed:'is-completed',cancelled:'is-cancelled'})[String(status||'').toLowerCase()]||'is-pending';
+  }
+  function customerOrderCardsMarkup(orders){
+    if(!orders.length)return '<div class="customer-orders-empty"><span class="customer-orders-empty-icon"><i class="fa-solid fa-box-open" aria-hidden="true"></i></span><b>ยังไม่มีคำสั่งซื้อ</b><span>เมื่อคุณสั่งซื้อสินค้า รายการคำสั่งซื้อจะแสดงที่นี่</span><button type="button" class="btn primary" data-action="browse">เลือกซื้อสินค้า</button></div>';
+    return '<div class="customer-orders-grid">'+orders.map(order=>{
+      const items=Array.isArray(order.items)?order.items:[];
+      const first=items[0]||null;
+      const status=String(order.status||'new');
+      const statusClass=customerOrderStatusClass(status);
+      const otherCount=Math.max(0,items.length-1);
+      const itemText=first?esc(first.name||'สินค้า')+(otherCount?' และอีก '+otherCount+' รายการ':''):'ไม่มีรายละเอียดสินค้า';
+      const payment=String(order.paymentStatus||'pending')==='paid'?'ชำระเงินแล้ว':'รอชำระเงิน';
+      return '<article class="customer-order-card">'+
+        '<div class="customer-order-card-head"><div class="customer-order-card-shop"><i class="fa-solid fa-store" aria-hidden="true"></i><b>'+esc(order.shopName||'ร้านค้า')+'</b><span>·</span><span class="customer-order-date">'+esc(customerOrderDate(order.createdAt))+'</span></div><span class="customer-order-status '+statusClass+'">'+esc(customerOrderStatusLabel(status))+'</span></div>'+
+        '<div class="customer-order-card-main">'+
+          '<div class="customer-order-card-thumb">'+(first?productImageMarkup(first,66):'<i class="fa-solid fa-box" aria-hidden="true"></i>')+'</div>'+
+          '<div class="customer-order-card-info"><b>'+itemText+'</b><span>เลขที่คำสั่งซื้อ: '+esc(order.orderId||'-')+'</span><small>'+items.reduce((sum,item)=>sum+(Number(item.quantity)||0),0)+' ชิ้น · '+esc(payment)+'</small></div>'+
+          '<div class="customer-order-card-total"><small>ยอดสุทธิ</small><b>'+cash(order.total)+'</b></div>'+
+        '</div>'+
+        '<div class="customer-order-card-foot">'+
+          '<div>'+(order.trackingNumber?'<span><i class="fa-solid fa-truck" aria-hidden="true"></i> '+esc(order.trackingNumber)+'</span>':'<span class="customer-order-muted">เลขพัสดุ: '+(status==='shipped'?'รออัปเดต':'ยังไม่มี')+'</span>')+'</div>'+
+          '<div class="customer-order-card-actions">'+(order.paymentMethod==='bank_transfer'&&order.paymentStatus!=='paid'&&status!=='cancelled'?(order.hasProof?'<span class="customer-order-proof-pending">รอตรวจสอบสลิป</span>':'<button type="button" class="btn sm" data-action="upload-payment-proof" data-id="'+esc(order.orderId)+'">อัปโหลดสลิป</button>'):'')+
+          '<button type="button" class="customer-order-open" data-action="view-order-detail" data-id="'+esc(order.orderId)+'">ดูรายละเอียด <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button></div>'+
+        '</div>'+
+      '</article>';
+    }).join('')+'</div>';
+  }
+  function customerOrderTrackingMarkup(order){
+    if(!order)return '<div class="customer-order-not-found"><i class="fa-solid fa-receipt" aria-hidden="true"></i><b>ไม่พบคำสั่งซื้อ</b><button type="button" class="btn" data-action="back-order-list">กลับไปประวัติคำสั่งซื้อ</button></div>';
+    const status=String(order.status||'new'),cancelled=status==='cancelled',completed=status==='completed';
+    const paid=String(order.paymentStatus||'')==='paid';
+    const shipped=['shipped','completed'].includes(status);
+    const activeStep=completed?4:shipped?3:(paid?2:1);
+    const steps=[
+      {label:'สั่งซื้อสำเร็จ',icon:'fa-bag-shopping'},
+      {label:'ชำระเงินแล้ว',icon:'fa-credit-card'},
+      {label:'กำลังจัดส่ง',icon:'fa-truck'},
+      {label:'จัดส่งสำเร็จ',icon:'fa-circle-check'}
+    ];
+    const progress=cancelled?0:Math.round(((activeStep-1)/3)*100);
+    const stepper=cancelled?'':('<div class="customer-order-stepper" style="--order-step-progress:'+progress+'%"><div class="customer-order-stepper-track"><span></span></div>'+
+      steps.map((step,index)=>{
+        const number=index+1,done=(number===1)||(number===2&&paid)||(number===3&&shipped)||(number===4&&completed);
+        const active=number===activeStep&&!done;
+        const cls=done?'is-done':active?'is-active':'is-upcoming';
+        return '<div class="customer-order-step '+cls+'"><span class="customer-order-step-icon"><i class="fa-solid '+step.icon+'" aria-hidden="true"></i></span><b>'+step.label+'</b></div>';
+      }).join('')+'</div>');
+    const events=(Array.isArray(order.events)?order.events:[]).slice().sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||'')));
+    const eventLabel={new:'รับคำสั่งซื้อแล้ว',confirmed:'ร้านค้ายืนยันคำสั่งซื้อ',packing:'กำลังเตรียมสินค้า',shipped:'ส่งมอบให้บริษัทขนส่งแล้ว',completed:'จัดส่งสำเร็จ',cancelled:'คำสั่งซื้อถูกยกเลิก',payment_paid:'ยืนยันการชำระเงินแล้ว'};
+    const timeline=events.length?'<div class="customer-order-timeline">'+events.slice().reverse().map((event,index)=>{
+      const label=eventLabel[event.status]||'อัปเดตสถานะ';
+      return '<div class="customer-order-timeline-event '+(index===0?'is-latest':'')+'"><span class="customer-order-timeline-dot"></span><div><b>'+esc(label)+'</b><p>'+esc(event.note||label)+'</p><time>'+esc(customerOrderDate(event.createdAt))+'</time></div></div>';
+    }).join('')+'</div>':'<div class="customer-order-timeline-empty">ยังไม่มีประวัติอัปเดตการจัดส่ง</div>';
+    const items=Array.isArray(order.items)?order.items:[];
+    const itemRows=items.map(item=>{
+      const quantity=Number(item.quantity)||0,unit=Number(item.unitPrice)||0,line=Number(item.lineTotal)||unit*quantity;
+      return '<div class="customer-order-product-row"><div class="customer-order-product-image">'+productImageMarkup(item,62)+'</div><div class="customer-order-product-info"><b>'+esc(item.name||'สินค้า')+'</b><span>จำนวน '+fmt(quantity)+' ชิ้น</span><small>'+cash(unit)+' / ชิ้น</small></div><strong>'+cash(line)+'</strong></div>';
+    }).join('');
+    const discount=Number(order.discount)||0;
+    const canConfirm=status==='shipped'&&(String(order.paymentMethod)==='cod'||paid);
+    const confirmLabel=completed?'ยืนยันรับสินค้าแล้ว':cancelled?'ไม่สามารถยืนยันได้':canConfirm?'ยืนยันรับสินค้า':'รอสินค้าจัดส่ง';
+    const statusClass=customerOrderStatusClass(status);
+    return '<div class="customer-order-tracking-page">'+
+      '<div class="customer-order-detail-topbar"><button type="button" class="customer-order-back" data-action="back-order-list"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> กลับรายการ</button><div class="customer-order-detail-heading"><span>เลขที่คำสั่งซื้อ</span><div><b>'+esc(order.orderId||'-')+'</b><button type="button" class="customer-order-copy" data-action="copy-order-value" data-copy-value="'+esc(order.orderId||'')+'" title="คัดลอกเลขคำสั่งซื้อ" aria-label="คัดลอกเลขคำสั่งซื้อ"><i class="fa-regular fa-copy" aria-hidden="true"></i></button></div></div><span class="customer-order-status '+statusClass+'">'+esc(customerOrderStatusLabel(status))+'</span></div>'+
+      (cancelled?'<div class="customer-order-cancelled-note"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> คำสั่งซื้อนี้ถูกยกเลิกแล้ว</div>':stepper)+
+      '<div class="customer-order-detail-grid">'+
+        '<div class="customer-order-left-column">'+
+          '<section class="customer-order-detail-panel"><header><span class="customer-order-panel-icon"><i class="fa-solid fa-location-dot" aria-hidden="true"></i></span><div><b>ที่อยู่จัดส่ง</b><small>ข้อมูลผู้รับและสถานที่จัดส่งสินค้า</small></div></header><div class="customer-order-address"><b>'+esc(order.shippingName||'ผู้รับสินค้า')+'</b><span>'+esc(order.shippingPhone||'ยังไม่ได้ระบุเบอร์โทร')+'</span><p>'+esc(order.address||'ยังไม่ได้ระบุที่อยู่จัดส่ง')+'</p></div></section>'+
+          '<section class="customer-order-detail-panel"><header><span class="customer-order-panel-icon"><i class="fa-solid fa-truck-fast" aria-hidden="true"></i></span><div><b>ข้อมูลการจัดส่ง</b><small>บริษัทขนส่งและหมายเลขติดตามพัสดุ</small></div></header><div class="customer-order-shipping-info"><div><small>บริษัทขนส่ง</small><b>'+esc(order.shippingCarrier||'รอร้านค้าอัปเดตข้อมูล')+'</b></div><div><small>เลขพัสดุ</small><div class="customer-order-tracking-number"><b>'+esc(order.trackingNumber||'ยังไม่มีเลขพัสดุ')+'</b>'+(order.trackingNumber?'<button type="button" class="customer-order-copy" data-action="copy-order-value" data-copy-value="'+esc(order.trackingNumber)+'" aria-label="คัดลอกเลขพัสดุ">คัดลอก</button>':'')+'</div></div></div></section>'+
+          '<section class="customer-order-detail-panel"><header><span class="customer-order-panel-icon"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i></span><div><b>ไทม์ไลน์สถานะพัสดุ</b><small>ประวัติการดำเนินการของคำสั่งซื้อ</small></div></header>'+timeline+'</section>'+
+        '</div>'+
+        '<div class="customer-order-right-column">'+
+          '<section class="customer-order-detail-panel"><header><span class="customer-order-panel-icon"><i class="fa-solid fa-store" aria-hidden="true"></i></span><div><b>'+esc(order.shopName||'ร้านค้า')+'</b><small>รายการสินค้าที่สั่งซื้อ</small></div></header><div class="customer-order-products">'+(itemRows||'<div class="customer-order-timeline-empty">ไม่พบรายการสินค้าในคำสั่งซื้อนี้</div>')+'</div>'+
+          '<div class="customer-order-summary"><div><span>ยอดรวมสินค้า</span><b>'+cash(order.subtotal)+'</b></div><div><span>ค่าจัดส่ง</span><b>'+cash(order.shippingFee)+'</b></div>'+(discount>0?'<div><span>ส่วนลด</span><b class="customer-order-discount">−'+cash(discount)+'</b></div>':'')+'<div class="customer-order-net"><span>ยอดเงินสุทธิ</span><strong>'+cash(order.total)+'</strong></div></div>'+
+          '<div class="customer-order-payment-meta"><span>วิธีชำระเงิน</span><b>'+esc(paymentMethodLabel(order.paymentMethod))+'</b><span>สถานะชำระเงิน</span><b class="'+(paid?'is-paid':'is-unpaid')+'">'+(paid?'ชำระเงินแล้ว':'รอตรวจสอบ / ชำระเงิน')+'</b></div>'+
+          '<div class="customer-order-detail-actions"><button type="button" class="customer-order-contact-btn" data-action="contact-order-shop" data-id="'+esc(order.orderId)+'"><i class="fa-regular fa-comments" aria-hidden="true"></i> ติดต่อร้านค้า</button><button type="button" class="customer-order-confirm-btn" data-action="confirm-order-received" data-id="'+esc(order.orderId)+'" '+(!canConfirm||completed||cancelled?'disabled':'')+' title="'+(!canConfirm&&!completed&&!cancelled?'ยืนยันได้หลังจัดส่งแล้วและชำระเงินได้รับการยืนยัน':confirmLabel)+'"><i class="fa-solid '+(completed?'fa-circle-check':'fa-box-open')+'" aria-hidden="true"></i> '+confirmLabel+'</button></div>'+
+          (completed?'<div class="customer-order-received-note"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> คุณยืนยันรับสินค้าเรียบร้อยแล้ว</div>':'')+
+          '</section>'+
+        '</div>'+
+      '</div>'+
+    '</div>';
+  }
   function accountAvatar(url,name,size=64){
     const initials=String(name||'N').trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase()||'N';
     return `<div class="account-avatar" style="width:${size}px;height:${size}px"><span>${esc(initials)}</span>${url?`<img src="${esc(url)}" alt="รูปโปรไฟล์" loading="lazy" onerror="this.style.display='none'">`:''}</div>`;
@@ -3198,20 +3291,21 @@
             ? `<div class="notice warning">ขณะนี้ปิดรับสมัครร้านค้า กรุณาติดตามประกาศจากผู้ดูแลระบบ</div>`
             : `${shopApplicationStatus==='rejected'?'<div class="notice warning">คำขอก่อนหน้านี้ไม่ได้รับอนุมัติ คุณสามารถแก้ไขข้อมูลและส่งคำขอใหม่ได้</div>':'<p class="account-secondary">สมัครเปิดร้านค้าโดยใช้บัญชีลูกค้าปัจจุบันได้ ไม่ต้องสมัครสมาชิกใหม่</p>'}${shopApplicationForm}`;
     const shopApplicationCard=accountCard('สมัครเป็นร้านค้า','Become a Seller',shopApplicationBody,'store');
-    const orderCard=`<section class="account-card account-orders-card" id="account-orders"><header class="account-card-head"><span class="account-card-icon">${lineIcon('package',18)}</span><div><h3>ประวัติคำสั่งซื้อ</h3><p>ติดตามสถานะรายการที่คุณสั่งซื้อ</p></div></header><div class="account-card-body">${orderTable(orders,false)}</div></section>`;
+    const orderCard=`<section class="customer-order-history"><div class="customer-order-history-head"><div><h2>ประวัติคำสั่งซื้อ</h2><p>เลือกคำสั่งซื้อเพื่อดูรายละเอียดและติดตามสถานะการจัดส่ง</p></div><span>${orders.length} รายการ</span></div>${customerOrderCardsMarkup(orders)}</section>`;
     const returnRows=(a.returns||[]).map(r=>`<tr><td>${esc(r.return_id)}</td><td>${esc(r.order_id)}</td><td>${esc(r.reason)}</td><td>${cash(r.refund_amount)}</td><td>${badge(r.status)}</td><td>${adminDate(r.updated_at)}</td></tr>`).join('');
     const returnCard=`<section class="account-card account-orders-card"><header class="account-card-head"><span class="account-card-icon">${lineIcon('rotate-ccw',18)}</span><div><h3>คำขอคืนสินค้า / คืนเงิน</h3><p>ติดตามสถานะการคืนสินค้า</p></div></header><div class="account-card-body">${returnRows?table(['เลขคำขอ','คำสั่งซื้อ','เหตุผล','ยอดคืน','สถานะ','อัปเดตล่าสุด'],returnRows):'<div class="account-module-empty"><i class="fa-solid fa-box-open" aria-hidden="true"></i><b>ยังไม่มีคำขอคืนสินค้า</b><span>เมื่อคุณยื่นคำขอคืนสินค้า รายการจะแสดงที่นี่</span></div>'}</div></section>`;
-    const selectedSection=['profile','bank','address','orders','returns','seller'].includes(String(state.accountSection||'profile'))?String(state.accountSection||'profile'):'profile';
+    const selectedSection=['profile','bank','address','orders','order-detail','returns','seller'].includes(String(state.accountSection||'profile'))?String(state.accountSection||'profile'):'profile';
     state.accountSection=selectedSection;
     const sectionMarkup={
       profile:profileBody,bank:bankBody,address:addressBody,
-      orders:orderCard,returns:returnCard,seller:shopApplicationCard
+      orders:orderCard,'order-detail':customerOrderTrackingMarkup(orders.find(order=>String(order.orderId)===String(state.selectedOrderId||''))),returns:returnCard,seller:shopApplicationCard
     }[selectedSection]||profileBody;
     const sectionDescription={
       profile:'จัดการข้อมูลส่วนตัวและช่องทางติดต่อของคุณ',
       bank:'จัดการบัญชีธนาคารสำหรับรับเงินคืน',
       address:'จัดการที่อยู่สำหรับจัดส่งสินค้า',
       orders:'ตรวจสอบและติดตามสถานะคำสั่งซื้อทั้งหมด',
+      'order-detail':'ติดตามสถานะการชำระเงิน การจัดส่ง และรายละเอียดสินค้า',
       returns:'ตรวจสอบคำขอคืนสินค้าและสถานะการคืนเงิน',
       seller:'สมัครเปิดร้านค้าโดยใช้บัญชีลูกค้าปัจจุบัน'
     }[selectedSection]||'จัดการบัญชีของคุณ';
@@ -3245,7 +3339,7 @@
     return `<div class="dashboard-shell account-dashboard account-customer-shopee"><main class="wrap account-page account-page-customer" data-account-content>${announcementSurfaceMarkup('customer','account')}
       <div class="account-shopee-layout">${sidebar}
         <section class="account-shopee-content-card">
-          <header class="account-shopee-content-head"><h1>ข้อมูลของฉัน</h1><p>${sectionDescription}</p></header>
+          <header class="account-shopee-content-head"><h1>${selectedSection==='order-detail'?'ติดตามคำสั่งซื้อและรายละเอียดออเดอร์':selectedSection==='orders'?'ประวัติคำสั่งซื้อ':'ข้อมูลของฉัน'}</h1><p>${sectionDescription}</p></header>
           <div class="account-shopee-content-body">${sectionMarkup}</div>
         </section>
       </div>
@@ -3779,7 +3873,7 @@
     const backdrop=document.querySelector('#modal-root .drawer-backdrop');if(backdrop)backdrop.style.pointerEvents='none';
   }
 
-  function orderUpdateModal(orderId){const o=(state.account?.orders||[]).concat(state.adminData?.orders||state.adminData?.recentOrders||[]).find(x=>x.orderId===orderId);if(!o)return;openModal(`<div class="modal-head"><h2>อัปเดตคำสั่งซื้อ</h2><button class="close-btn" data-action="close-modal">×</button></div><div class="modal-body"><p class="small muted">${esc(o.orderId)} · ${cash(o.total)}</p><form id="order-update-form"><input type="hidden" name="orderId" value="${esc(o.orderId)}"><div class="form-group"><label class="field-label">สถานะคำสั่งซื้อ</label><select class="field" name="status">${[['new','รอดำเนินการ'],['confirmed','ยืนยันแล้ว'],['packing','กำลังเตรียมสินค้า'],['shipped','จัดส่งแล้ว'],['completed','สำเร็จ'],['cancelled','ยกเลิก']].map(x=>`<option value="${x[0]}" ${o.status===x[0]?'selected':''}>${x[1]}</option>`).join('')}</select></div><div class="form-group"><label class="field-label">เลขพัสดุ</label><input class="field" name="tracking" value="${esc(o.trackingNumber||'')}"></div><button class="btn primary block">บันทึกสถานะ</button></form></div>`)}
+  function orderUpdateModal(orderId){const o=(state.account?.orders||[]).concat(state.adminData?.orders||state.adminData?.recentOrders||[]).find(x=>x.orderId===orderId);if(!o)return;openModal(`<div class="modal-head"><h2>อัปเดตคำสั่งซื้อ</h2><button class="close-btn" data-action="close-modal">×</button></div><div class="modal-body"><p class="small muted">${esc(o.orderId)} · ${cash(o.total)}</p><form id="order-update-form"><input type="hidden" name="orderId" value="${esc(o.orderId)}"><div class="form-group"><label class="field-label">สถานะคำสั่งซื้อ</label><select class="field" name="status">${[['new','รอดำเนินการ'],['confirmed','ยืนยันแล้ว'],['packing','กำลังเตรียมสินค้า'],['shipped','กำลังจัดส่ง'],['completed','จัดส่งสำเร็จ'],['cancelled','ยกเลิก']].map(x=>`<option value="${x[0]}" ${o.status===x[0]?'selected':''}>${x[1]}</option>`).join('')}</select></div><div class="form-group"><label class="field-label">บริษัทขนส่ง</label><input class="field" name="shippingCarrier" maxlength="100" value="${esc(o.shippingCarrier||'')}" placeholder="เช่น ไปรษณีย์ไทย, Flash, J&T"></div><div class="form-group"><label class="field-label">เลขพัสดุ</label><input class="field" name="tracking" maxlength="100" value="${esc(o.trackingNumber||'')}" placeholder="กรอกหมายเลขติดตามพัสดุ"></div><button class="btn primary block">บันทึกสถานะและข้อมูลขนส่ง</button></form></div>`)}
   function categoryModal(category=null){
     const editing=!!category;
     openModal(`<div class="modal-head"><div><h2>${editing?'แก้ไขหมวดหมู่สินค้า':'เพิ่มหมวดหมู่สินค้า'}</h2><div class="small muted" style="margin-top:4px">กำหนดชื่อและลำดับการแสดงหมวดหมู่</div></div></div><div class="modal-body"><form id="admin-category-form">${editing?`<input type="hidden" name="categoryId" value="${esc(category.category_id)}">`:''}<div class="form-group"><label class="field-label">ชื่อหมวดหมู่ *</label><input class="field" name="name" required maxlength="100" value="${esc(category?.name||'')}" placeholder="ระบุชื่อหมวดหมู่"></div><div class="form-group"><label class="field-label">ลำดับการแสดง</label><input class="field" name="sortOrder" type="number" min="0" value="${esc(category?.sort_order??0)}" placeholder="0"></div></form></div>`);
@@ -3970,7 +4064,12 @@
         return;
       }
       if(a==='change-password'){passwordModal();return}
-      if(a==='account-section'){state.accountSection=['profile','bank','address','orders','returns','seller'].includes(String(b.dataset.section||''))?String(b.dataset.section):'profile';replaceAccountContentOnly();return}
+      if(a==='account-section'){state.accountSection=['profile','bank','address','orders','returns','seller'].includes(String(b.dataset.section||''))?String(b.dataset.section):'profile';state.selectedOrderId='';replaceAccountContentOnly();return}
+      if(a==='view-order-detail'){state.selectedOrderId=String(id||'');state.accountSection='order-detail';replaceAccountContentOnly();return}
+      if(a==='back-order-list'){state.selectedOrderId='';state.accountSection='orders';replaceAccountContentOnly();return}
+      if(a==='copy-order-value'){const value=String(b.dataset.copyValue||'');if(!value)throw new Error('ไม่พบข้อมูลที่ต้องการคัดลอก');await navigator.clipboard.writeText(value);toast('คัดลอกข้อมูลแล้ว');return}
+      if(a==='contact-order-shop'){if(!state.user||state.user.role!=='customer'){closeModal();authModal('login');toast('กรุณาเข้าสู่ระบบลูกค้าก่อนติดต่อร้านค้า','error');return}const order=(state.account?.orders||[]).find(x=>String(x.orderId)===String(id));if(!order)throw new Error('ไม่พบคำสั่งซื้อ');const first=order.items?.[0];const product=first?Object.assign({},first,{shopId:order.shopId,shopName:order.shopName}):null;openCustomerChatWidget(order.shopId,order.shopName,product);state.customerChatAttachedOrder=order.orderId;paintCustomerChatWidget();return}
+      if(a==='confirm-order-received'){if(!await showConfirmDialog({title:'ยืนยันรับสินค้า',description:'ยืนยันว่าสินค้าตามคำสั่งซื้อนี้ได้รับครบถ้วนแล้วใช่หรือไม่? เมื่อยืนยันแล้วจะไม่สามารถเปลี่ยนสถานะกลับได้',confirmLabel:'ยืนยันรับสินค้า'}))return;await run('confirmOrderReceived',state.token,id);await refreshAccount();state.accountSection='order-detail';state.selectedOrderId=String(id||'');replaceAccountContentOnly();toast('ยืนยันรับสินค้าเรียบร้อยแล้ว');return}
       if(a==='account-focus-field'){const field=document.getElementById(String(b.dataset.field||''));if(field){field.focus();field.scrollIntoView({behavior:'smooth',block:'center'});}return}
       if(a==='change-account-email'){state.pendingAccountEmail='';openAccountEmailChangeModal('request');return}
       if(a==='logout'){cancelBackgroundPreload();state.workspaceInitialLoading=false;state.workspacePopover='';state.mobileSidebarOpen=false;stopCustomerChatRealtime();state.customerChatOpen=false;state.customerChatData=null;state.customerChatSelectedThreadId='';state.customerChatTargetShopId='';state.customerChatInquiryProduct=null;state.customerChatPinnedProduct=null;state.customerChatDraft='';state.customerChatAttachment=null;state.customerChatAttachedOrder='';stopSidebarNotificationPolling();await run('logoutUser',state.token);state.token='';state.user=null;state.account=null;state.accountLoadedAt=0;state.accountStale=false;state.accountRequest=null;state.data.user=null;state.adminCache={};state.adminCacheAt={};state.adminRequests={};state.vendorCache={};state.vendorCacheAt={};state.vendorRequests={};state.vendorModuleError='';state.adminData=null;state.chatWorkspaceCache={};state.chatThreadCache={};state.adminShopfrontData=null;state.customerChatData=null;state.customerChatThreadCache={};state.chatData=null;storageRemove('nova_token');clearWorkspaceRoute();state.view=(APP_ROLE==='shop'||APP_ROLE==='admin')?'auth':'store';render();toast('ออกจากระบบแล้ว');return}
@@ -4325,7 +4424,7 @@
       if(f.id==='reset-password-form'){const data=Object.fromEntries(fd.entries());const r=await run('resetPasswordWithCode',data.identifier,data.code,data.newPassword);state.authMode='login';state.view='auth';render();toast(r.message||'เปลี่ยนรหัสผ่านแล้ว');return}
       if(f.id==='checkout-form'){const data=Object.fromEntries(fd.entries());const r=await run('createOrder',state.token,data);closeModal();state.cartOpen=false;state.modal=null;state.cartSelectedProductIds=null;state.cartCouponCode='';state.cartCouponPreview=null;document.body.classList.remove('drawer-open');let refreshNote=r.cartCleanupPending?' (คำสั่งซื้อถูกบันทึกแล้ว ระบบจะพยายามล้างตะกร้าอีกครั้งเมื่อโหลดข้อมูลครั้งถัดไป)':'';try{await refreshAccount();}catch(refreshError){refreshNote=refreshNote||' (คำสั่งซื้อถูกบันทึกแล้ว แต่โหลดข้อมูลบัญชีล่าสุดไม่สำเร็จ)';console.warn('Order created; account refresh failed:',refreshError);}try{await refreshPublic();}catch(refreshError){refreshNote=refreshNote||' (คำสั่งซื้อถูกบันทึกแล้ว แต่โหลดข้อมูลสินค้าใหม่ไม่สำเร็จ)';console.warn('Order created; public data refresh failed:',refreshError);}state.view='account';render();toast('สั่งซื้อสำเร็จ เลขอ้างอิง '+(r.orderIds||[]).join(', ')+refreshNote,'success');return}
       if(f.id==='product-form'){let imageUrl=String(fd.get('imageUrl')||state.productImage||''),saved=null;const data=Object.fromEntries(fd.entries());data.productId=state.editProduct?.productId||'';const optimisticId=data.productId||('LOCAL-PRODUCT-'+Date.now());const rollback=optimisticPatchProduct(data,optimisticId,imageUrl);try{if(imageUrl&&imageUrl.startsWith('data:')){const up=await run('uploadPublicImage',state.token,imageUrl,'product.jpg');imageUrl=up.url}data.imageUrl=imageUrl;saved=await run('saveProduct',state.token,data);if(saved?.product){const realId=String(saved.product.productId||optimisticId);const localRows=[state.data?.products,state.account?.products,state.adminData?.products].filter(Array.isArray);localRows.forEach(rows=>{const at=rows.findIndex(x=>String(x.productId||x.product_id||'')===String(optimisticId));if(at>=0){rows[at]=Object.assign({},rows[at],saved.product,{productId:realId,shopName:rows[at].shopName||''});}});}}catch(error){rollback();throw error;}const skuNote=saved?.product?.sku?' · SKU '+saved.product.sku:'';await finishWorkspaceSave({moduleId:state.view==='admin'?state.adminTab:'',refreshAccountData:state.view==='vendor',refreshPublicData:true,message:'บันทึกสินค้าเรียบร้อย'+skuNote});return}
-      if(f.id==='order-update-form'){const data=Object.fromEntries(fd.entries());const rollback=optimisticPatchRows([state.account?.orders,state.adminData?.orders,state.adminData?.recentOrders,state.adminData?.officialOrders],data.orderId,['orderId','order_id'],{status:data.status,trackingNumber:data.tracking,tracking_number:data.tracking});repaintOptimisticWorkspace();try{await run('updateOrderStatus',state.token,data.orderId,data.status,data.tracking);}catch(error){rollback();repaintOptimisticWorkspace();throw error;}await finishWorkspaceSave({moduleId:state.view==='admin'?state.adminTab:'',refreshAccountData:state.view==='vendor',message:'อัปเดตคำสั่งซื้อแล้ว'});return}
+      if(f.id==='order-update-form'){const data=Object.fromEntries(fd.entries());const rollback=optimisticPatchRows([state.account?.orders,state.adminData?.orders,state.adminData?.recentOrders,state.adminData?.officialOrders],data.orderId,['orderId','order_id'],{status:data.status,shippingCarrier:data.shippingCarrier,shipping_carrier:data.shippingCarrier,trackingNumber:data.tracking,tracking_number:data.tracking});repaintOptimisticWorkspace();try{await run('updateOrderStatus',state.token,data.orderId,data.status,data.tracking,data.shippingCarrier);}catch(error){rollback();repaintOptimisticWorkspace();throw error;}await finishWorkspaceSave({moduleId:state.view==='admin'?state.adminTab:'',refreshAccountData:state.view==='vendor',message:'อัปเดตคำสั่งซื้อแล้ว'});return}
       if(f.id==='admin-category-form'){const categoryData=Object.fromEntries(fd.entries());await run('saveCategory',state.token,categoryData);await finishWorkspaceSave({moduleId:'categories',message:categoryData.categoryId?'แก้ไขหมวดหมู่แล้ว':'เพิ่มหมวดหมู่แล้ว'});return}
       if(f.id==='admin-chat-form'){await run('sendChatMessage',state.token,Object.fromEntries(fd.entries()));await finishWorkspaceSave({moduleId:state.adminTab,message:'ส่งข้อความแล้ว'});return}
       if(f.id==='official-store-form'){await run('updateOfficialStore',state.token,Object.fromEntries(fd.entries()));await finishWorkspaceSave({moduleId:'official-store',refreshPublicData:true,message:'บันทึกข้อมูลร้านค้าทางการแล้ว'});return}
