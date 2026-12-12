@@ -29,8 +29,8 @@ function invalidateRequestRecordCache_(ss, table) {
 
 const APP_CONFIG = {
   NAME: 'NOVA SHOP',
-  APP_VERSION: '1.8.9',
-  VERSION: '1.6.0', // Customer order tracking details and status history.
+  APP_VERSION: '1.8.10',
+  VERSION: '1.7.0', // Structured customer shipping address fields.
   SESSION_HOURS: 24,
   MAX_IMAGE_BYTES: 3 * 1024 * 1024,
   DEFAULT_COMMISSION: 5,
@@ -69,7 +69,8 @@ const TABLES = {
   Announcements: ['announcement_id','title','message','type','display_mode','image_url','target_url','audience','page_target','sort_order','start_at','end_at','status','created_at','updated_at'],
   Subscribers: ['subscriber_id','email','status','source','created_at','updated_at'],
   Backups: ['backup_id','file_id','file_name','size_bytes','created_at','created_by','status'],
-  AccountPreferences: ['preference_id','user_id','role','display_name','phone','avatar_url','position_label','chat_available','sound_notifications','primary_address','bank_name','bank_account_name','bank_account_number','updated_at'],
+  AccountPreferences: ['preference_id','user_id','role','display_name','phone','avatar_url','position_label','chat_available','sound_notifications','primary_address','address_label','address_recipient_name','address_phone','address_house_number','address_building','address_moo','address_soi','address_road','address_subdistrict','address_district','address_province','address_postal_code','address_landmark','address_additional_details','bank_name','bank_account_name','bank_account_number','updated_at'],
+  CustomerAddresses: ['address_id','user_id','label','recipient_name','phone','address_line','house_number','building','moo','soi','road','subdistrict','district','province','postal_code','landmark','additional_details','is_default','created_at','updated_at'],
   WebhookEvents: ['event_id','event_name','payload_json','received_at','source'],
   TenantConnections: ['connection_id','tenant_type','tenant_id','shop_id','spreadsheet_id','api_key_hash','api_key_last4','status','created_at','updated_at'],
   ConnectionProfiles: ['profile_id','scope_type','scope_id','connection_name','spreadsheet_id','folder_id','web_app_url','use_for_uploads','status','created_at','updated_at']
@@ -713,7 +714,7 @@ function getAccountData(token) {
       data.cart = cartForUser_(ss,user.user_id);
       data.wishlist = customerWishlistProductIds_(ss,user);
       const customerDb=customerStorageForUser_(ss,user);
-      data.addresses=customerDb.getId()===ss.getId()?[]:records_(customerDb,'CustomerAddresses').filter(a=>String(a.user_id)===String(user.user_id)).sort((a,b)=>Number(String(b.is_default)==='true')-Number(String(a.is_default)==='true'));
+      data.addresses=records_(customerDb,'CustomerAddresses').filter(a=>String(a.user_id)===String(user.user_id)).sort((a,b)=>Number(String(b.is_default)==='true')-Number(String(a.is_default)==='true'));
       data.notifications=customerDb.getId()===ss.getId()?[]:records_(customerDb,'CustomerNotifications').filter(n=>String(n.user_id)===String(user.user_id)).sort(descDate_).slice(0,50);
     } else if (user.role === 'vendor') {
       const shop = findBy_(ss,'Shops','owner_user_id',user.user_id);
@@ -799,7 +800,34 @@ function getAccountPreferences_(ss,user){
   return row;
 }
 function publicAccountPreferences_(p,user){
-  const bankNumber=String(p.bank_account_number||'');return {displayName:String(p.display_name||user.name||''),phone:normalizePhone_(p.phone||user.phone||''),avatarUrl:String(p.avatar_url||''),positionLabel:String(p.position_label||(user.role==='vendor'?'เจ้าของร้าน':'')),chatAvailable:String(p.chat_available)==='false'?false:true,soundNotifications:String(p.sound_notifications)==='false'?false:true,primaryAddress:String(p.primary_address||''),bankName:String(p.bank_name||''),bankAccountName:String(p.bank_account_name||''),hasBankAccount:!!bankNumber,bankAccountLast4:bankNumber.slice(-4)};
+  const bankNumber=String(p.bank_account_number||'');
+  return {
+    displayName:String(p.display_name||user.name||''),
+    phone:normalizePhone_(p.phone||user.phone||''),
+    avatarUrl:String(p.avatar_url||''),
+    positionLabel:String(p.position_label||(user.role==='vendor'?'เจ้าของร้าน':'')),
+    chatAvailable:String(p.chat_available)==='false'?false:true,
+    soundNotifications:String(p.sound_notifications)==='false'?false:true,
+    primaryAddress:String(p.primary_address||''),
+    addressLabel:String(p.address_label||'ที่อยู่หลัก'),
+    addressRecipientName:String(p.address_recipient_name||user.name||''),
+    addressPhone:normalizePhone_(p.address_phone||user.phone||''),
+    addressHouseNumber:String(p.address_house_number||''),
+    addressBuilding:String(p.address_building||''),
+    addressMoo:String(p.address_moo||''),
+    addressSoi:String(p.address_soi||''),
+    addressRoad:String(p.address_road||''),
+    addressSubdistrict:String(p.address_subdistrict||''),
+    addressDistrict:String(p.address_district||''),
+    addressProvince:String(p.address_province||''),
+    addressPostalCode:String(p.address_postal_code||''),
+    addressLandmark:String(p.address_landmark||''),
+    addressAdditionalDetails:String(p.address_additional_details||''),
+    bankName:String(p.bank_name||''),
+    bankAccountName:String(p.bank_account_name||''),
+    hasBankAccount:!!bankNumber,
+    bankAccountLast4:bankNumber.slice(-4)
+  };
 }
 function accountSessions_(ss,user,currentToken,includeHistory){
   const currentHash=tokenHash_(currentToken),now=Date.now();
@@ -899,6 +927,61 @@ function updateAccountPreferences(token,form){
     return ok_({preferences:publicAccountPreferences_(getAccountPreferences_(ss,user),user)});
   }catch(err){return fail_(err);}
 }
+function saveCustomerAddress(token,form){
+  const lock=LockService.getScriptLock();let locked=false;
+  try{
+    lock.waitLock(12000);locked=true;
+    const ss=db_(),user=auth_(token);requireRole_(user,['customer']);
+    const value=form||{};
+    const recipientName=clean_(value.recipientName,120);
+    const phone=normalizePhone_(value.phone);
+    const houseNumber=clean_(value.houseNumber,120);
+    const subdistrict=clean_(value.subdistrict,120);
+    const district=clean_(value.district,120);
+    const province=clean_(value.province,120);
+    const postalCode=clean_(value.postalCode,5);
+    if(!recipientName)throw new Error('กรุณาระบุชื่อผู้รับสินค้า');
+    if(!phone||phone.replace(/\D/g,'').length<6)throw new Error('กรุณาระบุเบอร์โทรศัพท์ผู้รับให้ถูกต้อง');
+    if(!houseNumber)throw new Error('กรุณาระบุบ้านเลขที่');
+    if(!subdistrict)throw new Error('กรุณาระบุแขวง / ตำบล');
+    if(!district)throw new Error('กรุณาระบุเขต / อำเภอ');
+    if(!province)throw new Error('กรุณาระบุจังหวัด');
+    if(!/^\d{5}$/.test(postalCode))throw new Error('กรุณากรอกรหัสไปรษณีย์ 5 หลัก');
+    const address={
+      label:clean_(value.label||'ที่อยู่หลัก',40),recipient_name:recipientName,phone,
+      house_number:houseNumber,building:clean_(value.building,250),moo:clean_(value.moo,50),
+      soi:clean_(value.soi,120),road:clean_(value.road,120),
+      subdistrict,district,province,postal_code:postalCode,
+      landmark:clean_(value.landmark,250),additional_details:clean_(value.additionalDetails,1000)
+    };
+    const addressLine=[
+      address.house_number,address.building,address.moo?'หมู่ '+address.moo:'',
+      address.soi?'ซอย '+address.soi:'',address.road?'ถนน '+address.road:'',
+      'แขวง/ตำบล '+address.subdistrict,'เขต/อำเภอ '+address.district,
+      address.province,address.postal_code,address.landmark?'จุดสังเกต '+address.landmark:'',
+      address.additional_details
+    ].filter(Boolean).join(' ');
+    address.address_line=clean_(addressLine,1500);
+    const store=accountPreferenceStore_(ss,user),pref=getAccountPreferences_(ss,user);
+    const prefPatch={
+      primary_address:address.address_line,address_label:address.label,
+      address_recipient_name:address.recipient_name,address_phone:address.phone,
+      address_house_number:address.house_number,address_building:address.building,
+      address_moo:address.moo,address_soi:address.soi,address_road:address.road,
+      address_subdistrict:address.subdistrict,address_district:address.district,
+      address_province:address.province,address_postal_code:address.postal_code,
+      address_landmark:address.landmark,address_additional_details:address.additional_details,
+      updated_at:now_()
+    };
+    updateById_(store.ss,store.table,'preference_id',pref.preference_id,prefPatch);
+    upsertCustomerDefaultAddress_(ss,user,address);
+    logActivity_(ss,user.user_id,user.role,'SAVE_CUSTOMER_ADDRESS',{label:address.label,province:address.province,postalCode:address.postal_code});
+    const updated=getAccountPreferences_(ss,user);
+    return ok_({message:'บันทึกที่อยู่จัดส่งเรียบร้อยแล้ว',preferences:publicAccountPreferences_(updated,user),address});
+  }catch(err){return fail_(err);}
+  finally{if(locked)lock.releaseLock();}
+}
+
 function revokeAccountSession(token,sessionId){
   try{
     const ss=db_(),user=auth_(token),row=records_(ss,'Sessions').find(x=>String(x.session_id)===String(sessionId)&&String(x.user_id)===String(user.user_id)&&x.status==='active');
@@ -2919,13 +3002,13 @@ const TENANT_STORE_TABLES_ = {
 const TENANT_EXTRA_HEADERS_ = {
   Customers: ['user_id','username','email','name','phone','avatar_url','status','created_at','updated_at'],
   VendorProfile: ['user_id','shop_id','username','email','name','status','created_at','updated_at'],
-  CustomerAddresses: ['address_id','user_id','label','recipient_name','phone','address_line','is_default','created_at','updated_at'],
+  CustomerAddresses: ['address_id','user_id','label','recipient_name','phone','address_line','house_number','building','moo','soi','road','subdistrict','district','province','postal_code','landmark','additional_details','is_default','created_at','updated_at'],
   Carts: ['cart_id','user_id','status','created_at','updated_at'],
   CartItems: ['cart_item_id','cart_id','user_id','product_id','quantity','updated_at'],
   Wishlists: ['wishlist_id','user_id','name','created_at','updated_at'],
   WishlistItems: ['wishlist_item_id','wishlist_id','user_id','product_id','created_at'],
   CustomerNotifications: ['notification_id','user_id','notification_type','title','message','reference_type','reference_id','is_read','created_at'],
-  CustomerPreferences: ['preference_id','user_id','role','display_name','phone','avatar_url','position_label','chat_available','sound_notifications','primary_address','bank_name','bank_account_name','bank_account_number','updated_at'],
+  CustomerPreferences: ['preference_id','user_id','role','display_name','phone','avatar_url','position_label','chat_available','sound_notifications','primary_address','address_label','address_recipient_name','address_phone','address_house_number','address_building','address_moo','address_soi','address_road','address_subdistrict','address_district','address_province','address_postal_code','address_landmark','address_additional_details','bank_name','bank_account_name','bank_account_number','updated_at'],
   CustomerActivity: ['activity_id','user_id','action','details_json','created_at']
 };
 const TENANT_TABLE_KEYS_ = {
@@ -2966,11 +3049,18 @@ function customerWishlistProductIds_(master,user) {
 }
 function upsertCustomerDefaultAddress_(master,user,address) {
   try{
-    const connection=tenantConnection_(master,'customer','CUSTOMER');
-    if(!connection)return false;
     const customerDb=customerStorageForUser_(master,user),value=address||{};
     let row=records_(customerDb,'CustomerAddresses').find(item=>String(item.user_id)===String(user.user_id)&&String(item.is_default)==='true');
-    const patch={label:'ที่อยู่หลัก',recipient_name:clean_(value.recipient_name||user.name,120),phone:normalizePhone_(value.phone||user.phone||''),address_line:clean_(value.address_line,1000),is_default:true,updated_at:now_()};
+    const patch={
+      label:clean_(value.label||row?.label||'ที่อยู่หลัก',40),
+      recipient_name:clean_(value.recipient_name!==undefined?value.recipient_name:(row?.recipient_name||user.name),120),
+      phone:normalizePhone_(value.phone!==undefined?value.phone:(row?.phone||user.phone||'')),
+      address_line:clean_(value.address_line!==undefined?value.address_line:(row?.address_line||''),1500),
+      is_default:true,updated_at:now_()
+    };
+    ['house_number','building','moo','soi','road','subdistrict','district','province','postal_code','landmark','additional_details'].forEach(key=>{
+      patch[key]=clean_(value[key]!==undefined?value[key]:(row?.[key]||''),key==='additional_details'?1000:250);
+    });
     if(row)updateById_(customerDb,'CustomerAddresses','address_id',row.address_id,patch);
     else append_(customerDb,'CustomerAddresses',Object.assign({address_id:id_('ADDR'),user_id:user.user_id,created_at:now_()},patch));
     return true;
