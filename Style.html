@@ -3534,3 +3534,198 @@ body[data-theme="dark"] .seller-row-actions .btn{border-color:#394657}
 @media(prefers-reduced-motion:reduce){
   .nova-table-top-scroll{scroll-behavior:auto}
 }
+
+
+/* NOVA SHOP — Shopee-inspired customer account profile (light mode). */
+.account-dashboard.account-customer-shopee{
+  background:#F8FAFC!important;
+  color:#1f2937;
+  min-height:calc(100vh - 70px);
+  padding:26px 0 44px;
+}
+.account-page-customer{max-width:1240px;padding:0 20px}
+.account-shopee-layout{
+  display:grid;
+  grid-template-columns:238px minmax(0,1fr);
+  align-items:start;
+  gap:20px;
+}
+.account-shopee-sidebar{
+  min-width:0;
+  background:#fff;
+  border:1px solid #e5e7eb;
+  border-radius:12px;
+  padding:18px 16px;
+  box-shadow:0 2px 8px rgba(15,23,42,.035);
+}
+.account-shopee-identity{
+  display:flex;
+  align-items:center;
+  gap:11px;
+  padding:2px 2px 17px;
+  border-bottom:1px solid #eef0f4;
+}
+.account-shopee-identity .account-avatar{
+  width:48px!important;height:48px!important;flex-basis:48px!important;
+  border:1px solid #e5e7eb;background:#f1f5f9;color:#64748b;
+}
+.account-shopee-identity>div:last-child{display:grid;min-width:0;gap:5px}
+.account-shopee-identity b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#1f2937;font-size:13px;font-weight:750}
+.account-shopee-identity button{
+  display:inline-flex;align-items:center;gap:5px;width:max-content;
+  border:0;background:transparent;padding:0;color:#2563EB;font:11px 'Kanit',sans-serif;cursor:pointer;
+}
+.account-shopee-nav{padding-top:13px}
+.account-shopee-nav-parent{
+  display:flex;align-items:center;gap:10px;width:100%;padding:10px 8px;
+  border:0;border-radius:8px;background:transparent;color:#374151;text-align:left;
+  font:600 13px 'Kanit',sans-serif;cursor:pointer;
+}
+.account-shopee-nav-parent>i:first-child{width:18px;color:#2563EB;text-align:center}
+.account-nav-chevron{margin-left:auto;color:#9ca3af;font-size:11px}
+.account-shopee-subnav{display:grid;gap:2px;padding:5px 0 4px 35px}
+.account-shopee-subnav button{
+  width:100%;padding:8px 9px;border:0;border-radius:7px;background:transparent;
+  color:#64748b;text-align:left;font:12px 'Kanit',sans-serif;cursor:pointer;transition:background .15s,color .15s;
+}
+.account-shopee-subnav button:hover{background:#f8fafc;color:#2563EB}
+.account-shopee-subnav button.active{background:#eff6ff;color:#2563EB;font-weight:750}
+.account-shopee-content-card{
+  min-width:0;overflow:hidden;background:#fff;border:1px solid #e5e7eb;
+  border-radius:12px;box-shadow:0 2px 8px rgba(15,23,42,.035);
+}
+.account-shopee-content-head{padding:21px 25px 16px;border-bottom:1px solid #e5e7eb}
+.account-shopee-content-head h1{margin:0;color:#111827;font-size:20px;font-weight:750;line-height:1.35}
+.account-shopee-content-head p{margin:5px 0 0;color:#94a3b8;font-size:11px;line-height:1.6}
+.account-shopee-content-body{padding:0}
+.account-profile-settings-form{width:100%}
+.account-profile-columns{
+  display:grid;grid-template-columns:minmax(0,7fr) minmax(215px,3fr);
+  align-items:stretch;min-width:0;
+}
+.account-profile-form-column{min-width:0;padding:25px 25px 24px 22px}
+.account-profile-photo-column{
+  min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  padding:30px 18px 24px;border-left:1px solid #eef0f4;text-align:center;
+}
+.account-profile-row{
+  display:grid;grid-template-columns:132px minmax(0,1fr);align-items:start;
+  gap:17px;margin:0 0 19px;min-width:0;
+}
+.account-profile-field-label{
+  display:block;padding-top:10px;text-align:right;color:#64748b;
+  font-size:12px;font-weight:500;line-height:1.5;
+}
+.account-profile-field-control{min-width:0}
+.account-profile-field-control .field,
+.account-profile-inline-value .field{
+  width:100%;height:39px;min-width:0;border:1px solid #dbe2ea;border-radius:7px;
+  background:#fff;color:#1f2937;font:12px 'Kanit',sans-serif;padding:8px 11px;
+  box-shadow:none;
+}
+.account-profile-field-control .field:focus,
+.account-profile-inline-value .field:focus,
+.account-address-editor .field:focus{
+  outline:0;border-color:#60a5fa;box-shadow:0 0 0 3px rgba(37,99,235,.09);
+}
+.account-profile-field-control small{
+  display:block;margin-top:5px;color:#9ca3af;font-size:10px;line-height:1.55;
+}
+.account-profile-field-control .account-readonly-field{background:#f8fafc;color:#64748b}
+.account-profile-inline-value{
+  min-width:0;min-height:39px;display:flex;align-items:center;gap:11px;flex-wrap:wrap;
+  color:#374151;font-size:12px;
+}
+.account-text-link{
+  flex:0 0 auto;padding:4px 0;border:0;background:transparent;color:#2563EB;
+  font:12px 'Kanit',sans-serif;cursor:pointer;
+}
+.account-text-link:hover{text-decoration:underline}
+.account-profile-radio-group{display:flex;align-items:center;gap:22px;min-height:39px;flex-wrap:wrap}
+.account-profile-radio-group label{display:inline-flex;align-items:center;gap:7px;color:#374151;font-size:12px;cursor:pointer}
+.account-profile-radio-group input{width:15px;height:15px;margin:0;accent-color:#2563EB}
+.account-profile-birthday{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.account-profile-birthday .field{height:39px;padding:7px 9px;color:#374151}
+.account-profile-save-row{justify-content:flex-start;margin:25px 0 0 149px}
+.account-blue-save{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-width:112px;min-height:39px;padding:9px 22px!important;
+  border:1px solid #2563EB!important;border-radius:7px!important;
+  background:#2563EB!important;color:#fff!important;
+  box-shadow:0 2px 4px rgba(37,99,235,.14);
+  font:600 12px 'Kanit',sans-serif;
+}
+.account-blue-save:hover{background:#1d4ed8!important;border-color:#1d4ed8!important}
+.account-blue-save .fa-solid{font-size:12px}
+.account-profile-photo-column .account-photo-title{
+  margin:2px 0 17px;color:#64748b;font-size:12px;font-weight:600;
+}
+.account-profile-photo-upload{width:100%;max-width:220px}
+.account-profile-photo-upload .nova-image-upload{display:flex;flex-direction:column;align-items:center;gap:12px;margin:0}
+.account-profile-photo-upload .nova-image-upload-preview{
+  width:100px;height:100px;flex:0 0 100px;border-radius:50%;
+  border:1px solid #e5e7eb;background:#f8fafc;color:#94a3b8;
+}
+.account-profile-photo-upload .nova-image-upload-preview img{
+  object-fit:cover;border-radius:50%;
+}
+.account-profile-photo-upload .nova-image-upload-controls{width:100%;align-items:center;gap:8px}
+.account-profile-photo-upload .nova-image-upload-url{display:none}
+.account-profile-photo-upload .nova-image-upload-actions{justify-content:center;gap:7px}
+.account-profile-photo-upload .nova-image-upload-pick{
+  min-height:34px;padding:7px 17px;border:1px solid #cbd5e1;border-radius:7px;
+  background:#fff;color:#475569;font:12px 'Kanit',sans-serif;
+}
+.account-profile-photo-upload .nova-image-upload-pick:hover{border-color:#2563EB;color:#2563EB;background:#eff6ff}
+.account-profile-photo-upload .nova-image-upload-remove{min-height:32px;padding:6px 12px}
+.account-profile-photo-upload .nova-image-upload-help{max-width:205px;text-align:center;color:#9ca3af;font:10px/1.6 'Kanit',sans-serif}
+.account-profile-photo-upload .nova-image-upload-status{font-size:10px}
+.account-address-editor{max-width:720px;padding:25px}
+.account-address-intro{display:flex;align-items:center;gap:12px;margin:0 0 22px;padding:14px;background:#f8fafc;border:1px solid #e5e7eb;border-radius:9px}
+.account-address-icon{width:36px;height:36px;flex:0 0 36px;display:grid;place-items:center;border-radius:9px;background:#eff6ff;color:#2563EB}
+.account-address-intro>div:last-child{display:grid;gap:3px}
+.account-address-intro b{color:#1f2937;font-size:13px}
+.account-address-intro small{color:#94a3b8;font-size:10px;line-height:1.5}
+.account-address-label{display:block;margin:0 0 7px;color:#64748b;font-size:12px}
+.account-address-editor textarea.field{min-height:125px;background:#fff;color:#1f2937;border-color:#dbe2ea}
+.account-address-editor .account-form-actions{justify-content:flex-start;margin-top:16px}
+.account-shopee-extras{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:18px}
+.account-shopee-extras .account-orders-card{margin-top:0;min-width:0}
+.account-shopee-extras .account-card{background:#fff;border-color:#e5e7eb}
+.account-shopee-extras .account-card-head,.account-shopee-extras .account-card-body{background:#fff;color:#1f2937}
+.account-shopee-extras .account-card-head h3{color:#1f2937}
+.account-shopee-extras .account-card-head p{color:#94a3b8}
+.account-shopee-extras .account-card-body{color:#374151}
+@media(max-width:920px){
+  .account-shopee-layout{grid-template-columns:205px minmax(0,1fr);gap:14px}
+  .account-profile-columns{grid-template-columns:minmax(0,1fr) 185px}
+  .account-profile-form-column{padding:22px 17px}
+  .account-profile-row{grid-template-columns:105px minmax(0,1fr);gap:12px}
+  .account-profile-save-row{margin-left:117px}
+}
+@media(max-width:720px){
+  .account-dashboard.account-customer-shopee{padding:16px 0 30px}
+  .account-page-customer{padding:0 12px}
+  .account-shopee-layout{grid-template-columns:1fr;gap:12px}
+  .account-shopee-sidebar{padding:12px}
+  .account-shopee-identity{padding-bottom:11px}
+  .account-shopee-nav{padding-top:8px}
+  .account-shopee-subnav{grid-template-columns:repeat(2,minmax(0,1fr));padding:4px 0 0 26px}
+  .account-shopee-subnav button{padding:7px 8px}
+  .account-shopee-content-head{padding:17px 17px 13px}
+  .account-shopee-content-head h1{font-size:18px}
+  .account-profile-columns{grid-template-columns:1fr}
+  .account-profile-photo-column{grid-row:1;border-left:0;border-bottom:1px solid #eef0f4;padding:18px 14px}
+  .account-profile-photo-column .account-photo-title{margin:0 0 10px}
+  .account-profile-form-column{padding:20px 15px}
+  .account-profile-row{grid-template-columns:1fr;gap:6px;margin-bottom:16px}
+  .account-profile-field-label{padding-top:0;text-align:left}
+  .account-profile-save-row{margin:20px 0 0;justify-content:flex-start}
+  .account-shopee-extras{grid-template-columns:1fr;gap:12px}
+  .account-address-editor{padding:18px 15px}
+}
+@media(max-width:390px){
+  .account-profile-birthday{gap:5px}
+  .account-profile-birthday .field{font-size:11px;padding:7px 5px}
+  .account-profile-radio-group{gap:14px}
+}
