@@ -1224,7 +1224,9 @@ function updateOrderStatus(token, orderId, status, trackingNumber) {
     const transitions={new:['confirmed','cancelled'],confirmed:['packing','cancelled'],packing:['shipped','cancelled'],shipped:['completed'],completed:[],cancelled:[]};
     if(status!==order.status&&!(transitions[order.status]||[]).includes(status))throw new Error('ไม่สามารถเปลี่ยนสถานะจาก '+order.status+' ไปยังสถานะที่เลือกได้');
     if(status==='cancelled'&&order.status!=='cancelled') restoreOrderStock_(ss,order,user.user_id);
-    const patch={status,tracking_number:clean_(trackingNumber,100),updated_at:now_()};
+    // Keep the previously confirmed tracking number when a status-only update submits an empty field.
+    const suppliedTracking=clean_(trackingNumber,100);
+    const patch={status,tracking_number:suppliedTracking||clean_(order.tracking_number,100),updated_at:now_()};
     if(status==='completed'&&order.payment_method==='cod'){
       patch.payment_status='paid';
       const payment=findBy_(ss,'Payments','order_id',order.order_id);if(payment)updateById_(ss,'Payments','payment_id',payment.payment_id,{status:'paid',updated_at:now_()});
