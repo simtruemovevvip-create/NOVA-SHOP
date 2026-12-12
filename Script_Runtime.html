@@ -3186,22 +3186,6 @@
         </aside>
       </div>
     </form>`;
-    const selectedSection=['profile','bank','address'].includes(String(state.accountSection||'profile'))?String(state.accountSection||'profile'):'profile';
-    state.accountSection=selectedSection;
-    const sectionMarkup=selectedSection==='bank'?bankBody:selectedSection==='address'?addressBody:profileBody;
-    const sectionDescription=selectedSection==='bank'?'จัดการบัญชีธนาคารสำหรับรับเงินคืน':selectedSection==='address'?'จัดการที่อยู่สำหรับจัดส่งสินค้า':'จัดการข้อมูลส่วนตัวและช่องทางติดต่อของคุณ';
-    const sidebar=`<aside class="account-shopee-sidebar">
-      <div class="account-shopee-identity">${accountAvatar(avatar,p.displayName||u.name,48)}<div><b>${esc(p.displayName||u.name||'สมาชิก')}</b><button type="button" data-action="account-section" data-section="profile"><i class="fa-solid fa-pen" aria-hidden="true"></i> แก้ไขโปรไฟล์</button></div></div>
-      <nav class="account-shopee-nav" aria-label="เมนูบัญชี">
-        <button type="button" class="account-shopee-nav-parent is-expanded" data-action="account-section" data-section="profile"><i class="fa-solid fa-user" aria-hidden="true"></i><span>บัญชีของฉัน</span><i class="fa-solid fa-chevron-down account-nav-chevron" aria-hidden="true"></i></button>
-        <div class="account-shopee-subnav">
-          <button type="button" class="${selectedSection==='profile'?'active':''}" data-action="account-section" data-section="profile">ประวัติ</button>
-          <button type="button" class="${selectedSection==='bank'?'active':''}" data-action="account-section" data-section="bank">บัญชีธนาคาร</button>
-          <button type="button" class="${selectedSection==='address'?'active':''}" data-action="account-section" data-section="address">ที่อยู่</button>
-          <button type="button" data-action="change-password">เปลี่ยนรหัสผ่าน</button>
-        </div>
-      </nav>
-    </aside>`;
     const shopApplication=a.shopApplication||null,shopApplicationStatus=String(shopApplication?.status||'');
     const shopApplicationForm=`<form id="shop-application-form" class="account-form"><div class="account-form-grid"><label class="form-group account-span-2"><span class="field-label">ชื่อร้านค้า *</span><input class="field" name="shopName" required maxlength="120" value="${esc(shopApplication?.name||'')}" placeholder="ชื่อร้านค้าของคุณ"></label><label class="form-group account-span-2"><span class="field-label">รายละเอียดร้านค้า</span><textarea class="field" name="description" rows="3" maxlength="1000" placeholder="แนะนำร้านค้า สินค้า หรือบริการของคุณ">${esc(shopApplication?.description||'')}</textarea></label></div><div class="account-form-actions"><button class="btn primary" type="submit">${shopApplicationStatus==='rejected'?'ส่งคำขอสมัครอีกครั้ง':'ส่งคำขอเปิดร้านค้า'}</button></div></form>`;
     const shopApplicationBody=shopApplicationStatus==='pending'
@@ -3216,7 +3200,48 @@
     const shopApplicationCard=accountCard('สมัครเป็นร้านค้า','Become a Seller',shopApplicationBody,'store');
     const orderCard=`<section class="account-card account-orders-card" id="account-orders"><header class="account-card-head"><span class="account-card-icon">${lineIcon('package',18)}</span><div><h3>ประวัติคำสั่งซื้อ</h3><p>ติดตามสถานะรายการที่คุณสั่งซื้อ</p></div></header><div class="account-card-body">${orderTable(orders,false)}</div></section>`;
     const returnRows=(a.returns||[]).map(r=>`<tr><td>${esc(r.return_id)}</td><td>${esc(r.order_id)}</td><td>${esc(r.reason)}</td><td>${cash(r.refund_amount)}</td><td>${badge(r.status)}</td><td>${adminDate(r.updated_at)}</td></tr>`).join('');
-    const returnCard=(a.returns||[]).length?`<section class="account-card account-orders-card"><header class="account-card-head"><span class="account-card-icon">${lineIcon('rotate-ccw',18)}</span><div><h3>คำขอคืนสินค้า / คืนเงิน</h3><p>ติดตามสถานะการคืนสินค้า</p></div></header><div class="account-card-body">${table(['เลขคำขอ','คำสั่งซื้อ','เหตุผล','ยอดคืน','สถานะ','อัปเดตล่าสุด'],returnRows)}</div></section>`:'';
+    const returnCard=`<section class="account-card account-orders-card"><header class="account-card-head"><span class="account-card-icon">${lineIcon('rotate-ccw',18)}</span><div><h3>คำขอคืนสินค้า / คืนเงิน</h3><p>ติดตามสถานะการคืนสินค้า</p></div></header><div class="account-card-body">${returnRows?table(['เลขคำขอ','คำสั่งซื้อ','เหตุผล','ยอดคืน','สถานะ','อัปเดตล่าสุด'],returnRows):'<div class="account-module-empty"><i class="fa-solid fa-box-open" aria-hidden="true"></i><b>ยังไม่มีคำขอคืนสินค้า</b><span>เมื่อคุณยื่นคำขอคืนสินค้า รายการจะแสดงที่นี่</span></div>'}</div></section>`;
+    const selectedSection=['profile','bank','address','orders','returns','seller'].includes(String(state.accountSection||'profile'))?String(state.accountSection||'profile'):'profile';
+    state.accountSection=selectedSection;
+    const sectionMarkup={
+      profile:profileBody,bank:bankBody,address:addressBody,
+      orders:orderCard,returns:returnCard,seller:shopApplicationCard
+    }[selectedSection]||profileBody;
+    const sectionDescription={
+      profile:'จัดการข้อมูลส่วนตัวและช่องทางติดต่อของคุณ',
+      bank:'จัดการบัญชีธนาคารสำหรับรับเงินคืน',
+      address:'จัดการที่อยู่สำหรับจัดส่งสินค้า',
+      orders:'ตรวจสอบและติดตามสถานะคำสั่งซื้อทั้งหมด',
+      returns:'ตรวจสอบคำขอคืนสินค้าและสถานะการคืนเงิน',
+      seller:'สมัครเปิดร้านค้าโดยใช้บัญชีลูกค้าปัจจุบัน'
+    }[selectedSection]||'จัดการบัญชีของคุณ';
+    const sidebar=`<aside class="account-shopee-sidebar">
+      <div class="account-shopee-identity">${accountAvatar(avatar,p.displayName||u.name,48)}<div><b>${esc(p.displayName||u.name||'สมาชิก')}</b><button type="button" data-action="account-section" data-section="profile"><i class="fa-solid fa-pen" aria-hidden="true"></i> แก้ไขโปรไฟล์</button></div></div>
+      <nav class="account-shopee-nav" aria-label="เมนูลูกค้า">
+        <div class="account-shopee-nav-group">
+          <button type="button" class="account-shopee-nav-parent is-expanded ${['profile','bank','address'].includes(selectedSection)?'active':''}" data-action="account-section" data-section="profile" aria-expanded="true"><i class="fa-solid fa-user" aria-hidden="true"></i><span>บัญชีของฉัน</span><i class="fa-solid fa-chevron-down account-nav-chevron" aria-hidden="true"></i></button>
+          <div class="account-shopee-subnav">
+            <button type="button" class="${selectedSection==='profile'?'active':''}" data-action="account-section" data-section="profile">ข้อมูลส่วนตัว</button>
+            <button type="button" class="${selectedSection==='bank'?'active':''}" data-action="account-section" data-section="bank">บัญชีธนาคาร</button>
+            <button type="button" class="${selectedSection==='address'?'active':''}" data-action="account-section" data-section="address">ที่อยู่จัดส่ง</button>
+            <button type="button" data-action="change-password"><i class="fa-solid fa-lock" aria-hidden="true"></i> เปลี่ยนรหัสผ่าน</button>
+          </div>
+        </div>
+        <div class="account-shopee-nav-group">
+          <button type="button" class="account-shopee-nav-parent is-expanded ${['orders','returns'].includes(selectedSection)?'active':''}" data-action="account-section" data-section="orders" aria-expanded="true"><i class="fa-solid fa-bag-shopping" aria-hidden="true"></i><span>การซื้อของฉัน</span><i class="fa-solid fa-chevron-down account-nav-chevron" aria-hidden="true"></i></button>
+          <div class="account-shopee-subnav">
+            <button type="button" class="${selectedSection==='orders'?'active':''}" data-action="account-section" data-section="orders">รายการคำสั่งซื้อ <span class="account-nav-count">${orders.length}</span></button>
+            <button type="button" class="${selectedSection==='returns'?'active':''}" data-action="account-section" data-section="returns">คืนสินค้า / คืนเงิน <span class="account-nav-count">${(a.returns||[]).length}</span></button>
+          </div>
+        </div>
+        <div class="account-shopee-nav-group">
+          <button type="button" class="account-shopee-nav-parent is-expanded ${selectedSection==='seller'?'active':''}" data-action="account-section" data-section="seller" aria-expanded="true"><i class="fa-solid fa-store" aria-hidden="true"></i><span>ร้านค้าของฉัน</span><i class="fa-solid fa-chevron-down account-nav-chevron" aria-hidden="true"></i></button>
+          <div class="account-shopee-subnav">
+            <button type="button" class="${selectedSection==='seller'?'active':''}" data-action="account-section" data-section="seller">สมัครเป็นผู้ขาย</button>
+          </div>
+        </div>
+      </nav>
+    </aside>`;
     return `<div class="dashboard-shell account-dashboard account-customer-shopee"><main class="wrap account-page account-page-customer" data-account-content>${announcementSurfaceMarkup('customer','account')}
       <div class="account-shopee-layout">${sidebar}
         <section class="account-shopee-content-card">
@@ -3224,7 +3249,6 @@
           <div class="account-shopee-content-body">${sectionMarkup}</div>
         </section>
       </div>
-      <div class="account-shopee-extras">${shopApplicationCard}${orderCard}${returnCard}</div>
     </main></div>`;
 
   }
@@ -3946,7 +3970,7 @@
         return;
       }
       if(a==='change-password'){passwordModal();return}
-      if(a==='account-section'){state.accountSection=['profile','bank','address'].includes(String(b.dataset.section||''))?String(b.dataset.section):'profile';replaceAccountContentOnly();return}
+      if(a==='account-section'){state.accountSection=['profile','bank','address','orders','returns','seller'].includes(String(b.dataset.section||''))?String(b.dataset.section):'profile';replaceAccountContentOnly();return}
       if(a==='account-focus-field'){const field=document.getElementById(String(b.dataset.field||''));if(field){field.focus();field.scrollIntoView({behavior:'smooth',block:'center'});}return}
       if(a==='change-account-email'){state.pendingAccountEmail='';openAccountEmailChangeModal('request');return}
       if(a==='logout'){cancelBackgroundPreload();state.workspaceInitialLoading=false;state.workspacePopover='';state.mobileSidebarOpen=false;stopCustomerChatRealtime();state.customerChatOpen=false;state.customerChatData=null;state.customerChatSelectedThreadId='';state.customerChatTargetShopId='';state.customerChatInquiryProduct=null;state.customerChatPinnedProduct=null;state.customerChatDraft='';state.customerChatAttachment=null;state.customerChatAttachedOrder='';stopSidebarNotificationPolling();await run('logoutUser',state.token);state.token='';state.user=null;state.account=null;state.accountLoadedAt=0;state.accountStale=false;state.accountRequest=null;state.data.user=null;state.adminCache={};state.adminCacheAt={};state.adminRequests={};state.vendorCache={};state.vendorCacheAt={};state.vendorRequests={};state.vendorModuleError='';state.adminData=null;state.chatWorkspaceCache={};state.chatThreadCache={};state.adminShopfrontData=null;state.customerChatData=null;state.customerChatThreadCache={};state.chatData=null;storageRemove('nova_token');clearWorkspaceRoute();state.view=(APP_ROLE==='shop'||APP_ROLE==='admin')?'auth':'store';render();toast('ออกจากระบบแล้ว');return}
