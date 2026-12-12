@@ -948,6 +948,7 @@
     }
   }
   function nav(){return `<header class="topbar"><div class="wrap top-inner"><button class="brand" data-view="store" style="border:0;background:none;padding:0">NOVA<span>SHOP</span></button><div class="tagline">ช้อปปิ้งครบ จบในที่เดียว</div><div class="search-wrap"><input id="search-box" class="field" placeholder="ค้นหาสินค้า แบรนด์ หรือร้านค้า..." value="${esc(state.query)}"><button class="search-symbol" type="button" data-action="search-submit">ค้นหา</button></div><div class="header-actions"><button class="btn" data-action="cart">🛒 <span class="hide-mobile">ตะกร้า</span> <b id="cart-count" style="color:var(--primary)">${cartCount()}</b></button>${state.user?`<button class="btn hide-mobile" data-action="account">♙ ${esc(state.user.name.split(' ')[0])}</button><button class="btn hide-mobile" data-action="logout">ออกจากระบบ</button>`:`<button class="btn" data-action="auth">เข้าสู่ระบบ</button>`}</div></div></header><div class="main-nav"><div class="wrap nav-inner"><button class="nav-link ${state.view==='store'?'active':''}" data-view="store">หน้าร้านค้า</button>${state.user?.role==='vendor'?`<button class="nav-link ${state.view==='vendor'?'active':''}" data-view="vendor">🏪 ร้านค้าของฉัน</button>`:''}${state.user?.role==='admin'?`<button class="nav-link ${state.view==='admin'?'active':''}" data-view="admin">⚙ เจ้าของระบบ</button>`:''}${state.user?`<button class="nav-link ${state.view==='account'?'active':''}" data-view="account">บัญชีของฉัน</button><button class="nav-link mobile-only" data-action="logout">ออกจากระบบ</button>`:''}<span class="nav-spacer"></span><span class="small muted desktop-only">Marketplace · ${esc(state.data?.settings?.platform_name||'NOVA SHOP')}</span></div></div>`}
+  function accountBackOnlyBar(){return `<header class="account-back-only-bar"><div class="wrap account-back-only-inner"><button type="button" data-action="account-back-store"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>ย้อนกลับ</span></button></div></header>`}
   function cartCount(){return (state.account?.cart||[]).reduce((s,x)=>s+Number(x.quantity),0)}
   function syncGlobalState(){const badge=$('#cart-count');if(badge)badge.textContent=String(cartCount());const countNode=$('[data-global-cart-count]');if(countNode)countNode.textContent=String(cartCount());}
   function snapshotCart(){return (state.account?.cart||[]).map(row=>Object.assign({},row,{product:row.product?Object.assign({},row.product):row.product}));}
@@ -3261,7 +3262,34 @@
     const birthDays=Array.from({length:31},(_,i)=>i+1).map(day=>`<option value="${String(day).padStart(2,'0')}" ${String(day).padStart(2,'0')===birthDay?'selected':''}>${day}</option>`).join('');
     const birthMonths=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'].map((month,i)=>`<option value="${String(i+1).padStart(2,'0')}" ${String(i+1).padStart(2,'0')===birthMonth?'selected':''}>${month}</option>`).join('');
     const bankBody=`<div class="account-bank-summary"><span class="account-bank-mark">${lineIcon('landmark',20)}</span><div><small>บัญชีที่ผูกไว้</small><b>${esc(p.bankName||'ยังไม่ได้ระบุธนาคาร')}</b><span>${esc(p.bankAccountName||'')}</span><strong>${esc(masked)}</strong></div></div><form id="account-bank-form" class="account-form"><div class="account-form-grid"><label class="form-group"><span class="field-label">ธนาคาร</span><input class="field" name="bankName" maxlength="100" value="${esc(p.bankName||'')}"></label><label class="form-group"><span class="field-label">ชื่อบัญชี</span><input class="field" name="bankAccountName" maxlength="150" value="${esc(p.bankAccountName||'')}"></label><label class="form-group account-span-2"><span class="field-label">เลขบัญชี</span><input class="field" name="bankAccountNumber" inputmode="numeric" maxlength="40" value="" autocomplete="off" placeholder="${hasBankAccount?`เว้นว่างเพื่อคงเลขเดิมที่ลงท้าย ${esc(bankLast4)}`:'กรอกเลขบัญชีสำหรับรับเงินคืน'}"><small class="account-secondary">ระบบจะแสดงเลขบัญชีแบบปิดบังเพื่อความปลอดภัย กรอกเฉพาะเมื่อต้องการเปลี่ยนเลขบัญชี</small></label></div><div class="account-form-actions"><button class="btn primary account-blue-save" type="submit"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> บันทึก</button></div></form>`;
-    const addressBody=`<form id="account-address-form" class="account-form account-address-editor"><div class="account-address-intro"><span class="account-address-icon"><i class="fa-solid fa-location-dot" aria-hidden="true"></i></span><div><b>ที่อยู่จัดส่งหลัก</b><small>ใช้เป็นที่อยู่เริ่มต้นสำหรับการสั่งซื้อสินค้า คุณสามารถแก้ไขได้ทุกเมื่อ</small></div></div><label class="account-address-label" for="account-primary-address">รายละเอียดที่อยู่</label><textarea class="field" id="account-primary-address" name="primaryAddress" rows="5" maxlength="1000" placeholder="บ้านเลขที่ อาคาร/หมู่บ้าน หมู่ ถนน ซอย แขวง/ตำบล เขต/อำเภอ จังหวัด และรหัสไปรษณีย์">${esc(p.primaryAddress||'')}</textarea><div class="account-form-actions"><button class="btn primary account-blue-save" type="submit"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> บันทึกที่อยู่</button></div></form>`;
+    const hasStructuredAddress=!!(p.addressHouseNumber||p.addressSubdistrict||p.addressDistrict||p.addressProvince);
+    const legacyAddressDetails=!hasStructuredAddress?String(p.primaryAddress||''):String(p.addressAdditionalDetails||'');
+    const addressBody=`<form id="account-address-form" class="account-form account-address-editor">
+      <div class="account-address-intro"><span class="account-address-icon"><i class="fa-solid fa-location-dot" aria-hidden="true"></i></span><div><b>ที่อยู่จัดส่งหลัก</b><small>กรอกข้อมูลผู้รับและที่อยู่ให้ครบถ้วน เพื่อให้ร้านค้าจัดส่งสินค้าได้ถูกต้อง</small></div></div>
+      <section class="account-address-form-section"><div class="account-address-section-title"><i class="fa-solid fa-user" aria-hidden="true"></i><b>ข้อมูลผู้รับสินค้า</b></div>
+        <div class="account-address-grid">
+          <label class="form-group"><span class="field-label">ชื่อผู้รับสินค้า *</span><input class="field" name="recipientName" required maxlength="120" autocomplete="name" value="${esc(p.addressRecipientName||p.displayName||u.name||'')}" placeholder="ชื่อ-นามสกุลผู้รับ"></label>
+          <label class="form-group"><span class="field-label">เบอร์โทรศัพท์ *</span><input class="field" name="phone" type="tel" required inputmode="tel" maxlength="40" autocomplete="tel" value="${esc(p.addressPhone||p.phone||u.phone||'')}" placeholder="เบอร์โทรศัพท์ที่ติดต่อได้"></label>
+          <label class="form-group"><span class="field-label">ประเภทที่อยู่</span><select class="field" name="label"><option value="บ้าน" ${String(p.addressLabel||'ที่อยู่หลัก')==='บ้าน'?'selected':''}>บ้าน</option><option value="ที่ทำงาน" ${p.addressLabel==='ที่ทำงาน'?'selected':''}>ที่ทำงาน</option><option value="อื่น ๆ" ${p.addressLabel==='อื่น ๆ'?'selected':''}>อื่น ๆ</option><option value="ที่อยู่หลัก" ${!p.addressLabel||p.addressLabel==='ที่อยู่หลัก'?'selected':''}>ที่อยู่หลัก</option></select></label>
+        </div>
+      </section>
+      <section class="account-address-form-section"><div class="account-address-section-title"><i class="fa-solid fa-house" aria-hidden="true"></i><b>รายละเอียดสถานที่จัดส่ง</b></div>
+        <div class="account-address-grid">
+          <label class="form-group"><span class="field-label">บ้านเลขที่ *</span><input class="field" name="houseNumber" required maxlength="120" value="${esc(p.addressHouseNumber||'')}" placeholder="เช่น 99/12"></label>
+          <label class="form-group"><span class="field-label">อาคาร / หมู่บ้าน</span><input class="field" name="building" maxlength="250" value="${esc(p.addressBuilding||'')}" placeholder="ชื่ออาคารหรือหมู่บ้าน"></label>
+          <label class="form-group"><span class="field-label">หมู่ที่</span><input class="field" name="moo" maxlength="50" value="${esc(p.addressMoo||'')}" placeholder="หมู่ที่"></label>
+          <label class="form-group"><span class="field-label">ซอย</span><input class="field" name="soi" maxlength="120" value="${esc(p.addressSoi||'')}" placeholder="ชื่อซอย"></label>
+          <label class="form-group"><span class="field-label">ถนน</span><input class="field" name="road" maxlength="120" value="${esc(p.addressRoad||'')}" placeholder="ชื่อถนน"></label>
+          <label class="form-group"><span class="field-label">แขวง / ตำบล *</span><input class="field" name="subdistrict" required maxlength="120" value="${esc(p.addressSubdistrict||'')}" placeholder="แขวง / ตำบล"></label>
+          <label class="form-group"><span class="field-label">เขต / อำเภอ *</span><input class="field" name="district" required maxlength="120" value="${esc(p.addressDistrict||'')}" placeholder="เขต / อำเภอ"></label>
+          <label class="form-group"><span class="field-label">จังหวัด *</span><input class="field" name="province" required maxlength="120" value="${esc(p.addressProvince||'')}" placeholder="จังหวัด"></label>
+          <label class="form-group"><span class="field-label">รหัสไปรษณีย์ *</span><input class="field" name="postalCode" required inputmode="numeric" pattern="[0-9]{5}" maxlength="5" value="${esc(p.addressPostalCode||'')}" placeholder="00000"></label>
+          <label class="form-group"><span class="field-label">จุดสังเกต</span><input class="field" name="landmark" maxlength="250" value="${esc(p.addressLandmark||'')}" placeholder="สถานที่ใกล้เคียง / จุดสังเกต"></label>
+        </div>
+        <label class="form-group account-address-extra"><span class="field-label">รายละเอียดเพิ่มเติม</span><textarea class="field" name="additionalDetails" rows="3" maxlength="1000" placeholder="รายละเอียดการเข้าพื้นที่ อาคาร ชั้น ห้อง หรือคำแนะนำสำหรับพนักงานจัดส่ง">${esc(legacyAddressDetails)}</textarea></label>
+      </section>
+      <div class="account-address-form-footer"><span><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> ข้อมูลที่อยู่จะถูกบันทึกในบัญชีลูกค้าของคุณ</span><button class="btn primary account-blue-save" type="submit"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> บันทึกที่อยู่</button></div>
+    </form>`;
     const avatarUpload=imageUploadField('avatarUrl','รูปโปรไฟล์',avatar,{hint:'รองรับ JPG, PNG และ WEBP ขนาดไม่เกิน 3 MB อัปโหลดไปยัง Google Drive อัตโนมัติ'}).replace('เลือกไฟล์จากเครื่อง','เลือกรูป').replace('นำรูปออก','ลบรูป');
     const profileBody=`<form id="account-profile-form" class="account-form account-profile-settings-form">
       <div class="account-profile-columns">
@@ -3301,9 +3329,22 @@
             ? `<div class="notice warning">ขณะนี้ปิดรับสมัครร้านค้า กรุณาติดตามประกาศจากผู้ดูแลระบบ</div>`
             : `${shopApplicationStatus==='rejected'?'<div class="notice warning">คำขอก่อนหน้านี้ไม่ได้รับอนุมัติ คุณสามารถแก้ไขข้อมูลและส่งคำขอใหม่ได้</div>':'<p class="account-secondary">สมัครเปิดร้านค้าโดยใช้บัญชีลูกค้าปัจจุบันได้ ไม่ต้องสมัครสมาชิกใหม่</p>'}${shopApplicationForm}`;
     const shopApplicationCard=accountCard('สมัครเป็นร้านค้า','Become a Seller',shopApplicationBody,'store');
-    const orderCard=`<section class="customer-order-history"><div class="customer-order-history-head"><div><h2>ประวัติคำสั่งซื้อ</h2><p>เลือกคำสั่งซื้อเพื่อดูรายละเอียดและติดตามสถานะการจัดส่ง</p></div><span>${orders.length} รายการ</span></div>${customerOrderCardsMarkup(orders)}</section>`;
-    const returnRows=(a.returns||[]).map(r=>`<tr><td>${esc(r.return_id)}</td><td>${esc(r.order_id)}</td><td>${esc(r.reason)}</td><td>${cash(r.refund_amount)}</td><td>${badge(r.status)}</td><td>${adminDate(r.updated_at)}</td></tr>`).join('');
-    const returnCard=`<section class="account-card account-orders-card"><header class="account-card-head"><span class="account-card-icon">${lineIcon('rotate-ccw',18)}</span><div><h3>คำขอคืนสินค้า / คืนเงิน</h3><p>ติดตามสถานะการคืนสินค้า</p></div></header><div class="account-card-body">${returnRows?table(['เลขคำขอ','คำสั่งซื้อ','เหตุผล','ยอดคืน','สถานะ','อัปเดตล่าสุด'],returnRows):'<div class="account-module-empty"><i class="fa-solid fa-box-open" aria-hidden="true"></i><b>ยังไม่มีคำขอคืนสินค้า</b><span>เมื่อคุณยื่นคำขอคืนสินค้า รายการจะแสดงที่นี่</span></div>'}</div></section>`;
+    const orderCard=`<section class="customer-order-history"><div class="customer-order-history-head"><h2>ประวัติคำสั่งซื้อ</h2><span>${orders.length} รายการ</span></div>${customerOrderCardsMarkup(orders)}</section>`;
+    const returnStatusLabels={requested:'รอตรวจสอบคำขอ',approved:'อนุมัติคำขอคืนสินค้า',rejected:'ไม่อนุมัติคำขอ',received:'ได้รับสินค้าคืนแล้ว',refunded:'คืนเงินเรียบร้อยแล้ว'};
+    const returnStatusClasses={requested:'is-pending',approved:'is-approved',rejected:'is-rejected',received:'is-received',refunded:'is-refunded'};
+    const returnCards=(a.returns||[]).map(r=>{
+      const returnStatus=String(r.status||'requested');
+      const label=returnStatusLabels[returnStatus]||safeDisplayText(returnStatus,'รอตรวจสอบ');
+      const statusClass=returnStatusClasses[returnStatus]||'is-pending';
+      const requestDate=customerOrderDate(r.created_at||r.updated_at);
+      return `<article class="customer-return-card">
+        <div class="customer-return-card-head"><div><span class="customer-return-id"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> คำขอคืนสินค้า</span><b>${esc(r.return_id||'-')}</b></div><span class="customer-return-status ${statusClass}">${esc(label)}</span></div>
+        <div class="customer-return-card-main"><div class="customer-return-order-ref"><small>เลขที่คำสั่งซื้อ</small><b>${esc(r.order_id||'-')}</b></div><div class="customer-return-date"><small>วันที่ส่งคำขอ</small><b>${esc(requestDate)}</b></div><div class="customer-return-amount"><small>ยอดเงินที่ขอคืน</small><b>${cash(r.refund_amount)}</b></div></div>
+        <div class="customer-return-card-detail"><div><small>เหตุผลการคืนสินค้า</small><b>${esc(r.reason||'ไม่ได้ระบุเหตุผล')}</b></div>${r.details?`<p>${esc(r.details)}</p>`:''}${r.admin_note?`<div class="customer-return-admin-note"><small>หมายเหตุจากผู้ดูแล</small><span>${esc(r.admin_note)}</span></div>`:''}</div>
+        <div class="customer-return-card-foot"><span>อัปเดตล่าสุด ${esc(customerOrderDate(r.updated_at||r.created_at))}</span><button type="button" class="customer-return-view-order" data-action="view-order-detail" data-id="${esc(r.order_id||'')}">ดูคำสั่งซื้อ <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button></div>
+      </article>`;
+    }).join('');
+    const returnCard=`<section class="customer-return-history"><div class="customer-return-history-head"><div><h2>คำขอคืนสินค้า / คืนเงิน</h2></div><span>${(a.returns||[]).length} รายการ</span></div>${returnCards?`<div class="customer-returns-grid">${returnCards}</div>`:'<div class="account-module-empty"><i class="fa-solid fa-box-open" aria-hidden="true"></i><b>ยังไม่มีคำขอคืนสินค้า</b><span>เมื่อคุณส่งคำขอคืนสินค้า รายการจะปรากฏในหน้านี้</span></div>'}</section>`;
     const selectedSection=['profile','bank','address','orders','order-detail','returns','seller'].includes(String(state.accountSection||'profile'))?String(state.accountSection||'profile'):'profile';
     state.accountSection=selectedSection;
     const sectionMarkup={
@@ -3320,7 +3361,7 @@
       seller:'สมัครเปิดร้านค้าโดยใช้บัญชีลูกค้าปัจจุบัน'
     }[selectedSection]||'จัดการบัญชีของคุณ';
     const sidebar=`<aside class="account-shopee-sidebar">
-      <div class="account-shopee-identity">${accountAvatar(avatar,p.displayName||u.name,48)}<div><b>${esc(p.displayName||u.name||'สมาชิก')}</b><button type="button" data-action="account-section" data-section="profile"><i class="fa-solid fa-pen" aria-hidden="true"></i> แก้ไขโปรไฟล์</button></div></div>
+      <div class="account-shopee-identity">${accountAvatar(avatar,p.displayName||u.name,48)}<div><b>${esc(p.displayName||u.name||'สมาชิก')}</b><div class="account-shopee-identity-actions"><button type="button" data-action="account-section" data-section="profile"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> แก้ไขโปรไฟล์</button></div></div></div>
       <nav class="account-shopee-nav" aria-label="เมนูลูกค้า">
         <div class="account-shopee-nav-group">
           <button type="button" class="account-shopee-nav-parent is-expanded ${['profile','bank','address'].includes(selectedSection)?'active':''}" data-action="account-section" data-section="profile" aria-expanded="true"><i class="fa-solid fa-user" aria-hidden="true"></i><span>บัญชีของฉัน</span><i class="fa-solid fa-chevron-down account-nav-chevron" aria-hidden="true"></i></button>
@@ -3392,7 +3433,7 @@
     stopChatRealtime();
     document.body.classList.remove('nova-workspace-mode');
     document.documentElement.classList.remove('nova-workspace-mode');
-    let content=state.view==='account'?accountPage():state.view==='shop'?shopStorefrontPage():store();$('#app').innerHTML=nav()+content+customerChatWidgetMarkup();$('#modal-root').innerHTML='';state.modal=null;document.body.classList.remove('drawer-open');requestAnimationFrame(()=>enhanceWorkspaceTables());if(state.cartOpen)renderCart();syncGlobalState();
+    let content=state.view==='account'?accountPage():state.view==='shop'?shopStorefrontPage():store();$('#app').innerHTML=(state.view==='account'?accountBackOnlyBar():nav())+content+customerChatWidgetMarkup();$('#modal-root').innerHTML='';state.modal=null;document.body.classList.remove('drawer-open');requestAnimationFrame(()=>enhanceWorkspaceTables());if(state.cartOpen)renderCart();syncGlobalState();
   }
   function openModal(content,wide=false){
     const template=document.createElement('template');
@@ -4073,6 +4114,7 @@
         }
         return;
       }
+      if(a==='account-back-store'){state.view='store';state.selectedOrderId='';render();return}
       if(a==='change-password'){passwordModal();return}
       if(a==='customer-order-browse'){state.view='store';state.accountSection='orders';state.selectedOrderId='';render();requestAnimationFrame(()=>document.getElementById('products-section')?.scrollIntoView({behavior:'smooth',block:'start'}));return}
       if(a==='account-section'){state.accountSection=['profile','bank','address','orders','returns','seller'].includes(String(b.dataset.section||''))?String(b.dataset.section):'profile';state.selectedOrderId='';replaceAccountContentOnly();return}
@@ -4427,7 +4469,7 @@
         toast('บันทึกโปรไฟล์เรียบร้อย');return
       }
       if(f.id==='account-bank-form'){const data=Object.fromEntries(fd.entries());const patch={bank_name:data.bankName,bank_account_name:data.bankAccountName};if(String(data.bankAccountNumber||'').trim())patch.bank_account_number=data.bankAccountNumber;await run('updateAccountPreferences',state.token,patch);await refreshAccount();replaceAccountContentOnly();toast('บันทึกบัญชีธนาคารแล้ว');return}
-      if(f.id==='account-address-form'){const data=Object.fromEntries(fd.entries());await run('updateAccountPreferences',state.token,{primary_address:data.primaryAddress||''});await refreshAccount();state.accountSection='address';replaceAccountContentOnly();toast('บันทึกที่อยู่แล้ว');return}
+      if(f.id==='account-address-form'){const data=Object.fromEntries(fd.entries());await run('saveCustomerAddress',state.token,data);await refreshAccount();state.accountSection='address';replaceAccountContentOnly();toast('บันทึกที่อยู่จัดส่งเรียบร้อยแล้ว');return}
       if(f.id==='account-email-request-form'){const data=Object.fromEntries(fd.entries());const result=await run('requestAccountEmailChange',state.token,data.email);state.pendingAccountEmail=String(result.email||data.email||'').trim();openAccountEmailChangeModal('verify',state.pendingAccountEmail);toast(result.message||'ส่งรหัสยืนยันแล้ว');return}
       if(f.id==='account-email-confirm-form'){const data=Object.fromEntries(fd.entries());const result=await run('confirmAccountEmailChange',state.token,data.email,data.code);state.pendingAccountEmail='';state.user=result.user||state.user;await refreshAccount();closeModal();state.accountSection='profile';replaceAccountContentOnly();toast(result.message||'เปลี่ยนอีเมลเรียบร้อยแล้ว');return}
       if(f.id==='shop-application-form'){await run('applyForShop',state.token,Object.fromEntries(fd.entries()));await refreshAccount();replaceAccountContentOnly();toast('ส่งคำขอเปิดร้านค้าแล้ว รอผู้ดูแลอนุมัติ');return}
