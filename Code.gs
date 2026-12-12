@@ -47,7 +47,7 @@ const TABLES = {
   Categories: ['category_id','name','slug','parent_id','status','sort_order','created_at'],
   Products: ['product_id','shop_id','category_id','category_name','name','slug','description','price','compare_at_price','stock','sku','image_url','video_url','gallery_json','status','featured','is_demo','created_at','updated_at'],
   CartItems: ['cart_item_id','user_id','product_id','quantity','updated_at'],
-  Orders: ['order_id','checkout_group_id','customer_id','shop_id','subtotal','shipping_fee','discount_amount','total_amount','commission_amount','vendor_net_amount','shipping_name','shipping_phone','shipping_address','payment_method','payment_status','status','tracking_number','note','balance_credited','created_at','updated_at'],
+  Orders: ['order_id','checkout_group_id','customer_id','shop_id','subtotal','shipping_fee','discount_amount','total_amount','commission_amount','vendor_net_amount','shipping_name','shipping_phone','shipping_address','payment_method','payment_status','status','tracking_number','shipping_carrier','note','balance_credited','created_at','updated_at'],
   OrderItems: ['order_item_id','order_id','product_id','product_name','product_image','unit_price','quantity','line_total','created_at'],
   Payments: ['payment_id','order_id','method','amount','status','reference','proof_url','created_at','updated_at'],
   Reviews: ['review_id','product_id','order_id','customer_id','rating','comment','status','created_at'],
@@ -67,7 +67,7 @@ const TABLES = {
   Announcements: ['announcement_id','title','message','type','display_mode','image_url','target_url','audience','page_target','sort_order','start_at','end_at','status','created_at','updated_at'],
   Subscribers: ['subscriber_id','email','status','source','created_at','updated_at'],
   Backups: ['backup_id','file_id','file_name','size_bytes','created_at','created_by','status'],
-  AccountPreferences: ['preference_id','user_id','role','display_name','phone','avatar_url','position_label','chat_available','sound_notifications','primary_address','bank_name','bank_account_name','bank_account_number','updated_at'],
+  AccountPreferences: ['preference_id','user_id','role','display_name','phone','avatar_url','position_label','chat_available','sound_notifications','primary_address','bank_name','bank_account_name','bank_account_number','gender','birth_date','updated_at'],
   WebhookEvents: ['event_id','event_name','payload_json','received_at','source'],
   TenantConnections: ['connection_id','tenant_type','tenant_id','shop_id','spreadsheet_id','api_key_hash','api_key_last4','status','created_at','updated_at'],
   ConnectionProfiles: ['profile_id','scope_type','scope_id','connection_name','spreadsheet_id','folder_id','web_app_url','use_for_uploads','status','created_at','updated_at']
@@ -790,13 +790,13 @@ function getAccountPreferences_(ss,user){
   const store=accountPreferenceStore_(ss,user);
   let row=records_(store.ss,store.table).find(x=>String(x.user_id)===String(user.user_id));
   if(!row){
-    row={preference_id:id_('APR'),user_id:user.user_id,role:user.role,display_name:user.name||'',phone:user.phone||'',avatar_url:'',position_label:user.role==='vendor'?'เจ้าของร้าน':'',chat_available:true,sound_notifications:true,primary_address:'',bank_name:'',bank_account_name:'',bank_account_number:'',updated_at:now_()};
+    row={preference_id:id_('APR'),user_id:user.user_id,role:user.role,display_name:user.name||'',phone:user.phone||'',avatar_url:'',position_label:user.role==='vendor'?'เจ้าของร้าน':'',chat_available:true,sound_notifications:true,primary_address:'',bank_name:'',bank_account_name:'',bank_account_number:'',gender:'',birth_date:'',updated_at:now_()};
     append_(store.ss,store.table,row);
   }
   return row;
 }
 function publicAccountPreferences_(p,user){
-  const bankNumber=String(p.bank_account_number||'');return {displayName:String(p.display_name||user.name||''),phone:normalizePhone_(p.phone||user.phone||''),avatarUrl:String(p.avatar_url||''),positionLabel:String(p.position_label||(user.role==='vendor'?'เจ้าของร้าน':'')),chatAvailable:String(p.chat_available)==='false'?false:true,soundNotifications:String(p.sound_notifications)==='false'?false:true,primaryAddress:String(p.primary_address||''),bankName:String(p.bank_name||''),bankAccountName:String(p.bank_account_name||''),hasBankAccount:!!bankNumber,bankAccountLast4:bankNumber.slice(-4)};
+  const bankNumber=String(p.bank_account_number||'');return {displayName:String(p.display_name||user.name||''),phone:normalizePhone_(p.phone||user.phone||''),avatarUrl:String(p.avatar_url||''),positionLabel:String(p.position_label||(user.role==='vendor'?'เจ้าของร้าน':'')),chatAvailable:String(p.chat_available)==='false'?false:true,soundNotifications:String(p.sound_notifications)==='false'?false:true,primaryAddress:String(p.primary_address||''),bankName:String(p.bank_name||''),bankAccountName:String(p.bank_account_name||''),hasBankAccount:!!bankNumber,bankAccountLast4:bankNumber.slice(-4),gender:String(p.gender||''),birthDate:String(p.birth_date||'')};
 }
 function accountSessions_(ss,user,currentToken,includeHistory){
   const currentHash=tokenHash_(currentToken),now=Date.now();
@@ -810,7 +810,15 @@ function updateMyAccountProfile(token,form){
     updateById_(ss,'Users','user_id',user.user_id,{name,phone,updated_at:now_()});
     const pref=getAccountPreferences_(ss,user),prefStore=accountPreferenceStore_(ss,user);
     const prefPatch={display_name:name,phone,avatar_url:avatar,updated_at:now_()};
-    if(user.role==='customer'&&form&&form.primaryAddress!==undefined)prefPatch.primary_address=clean_(form.primaryAddress,1000);
+    if(user.role==='customer'&&form){
+      if(form.primaryAddress!==undefined)prefPatch.primary_address=clean_(form.primaryAddress,1000);
+      if(form.gender!==undefined)prefPatch.gender=['male','female','other','prefer_not_to_say'].includes(String(form.gender))?String(form.gender):'';
+      if(form.birthDate!==undefined){
+        const birthDate=String(form.birthDate||'').trim();
+        if(birthDate&&!/^\d{4}-\d{2}-\d{2}$/.test(birthDate))throw new Error('วันเกิดไม่ถูกต้อง');
+        prefPatch.birth_date=birthDate;
+      }
+    }
     updateById_(prefStore.ss,prefStore.table,'preference_id',pref.preference_id,prefPatch);
     if(user.role==='customer'&&form&&form.primaryAddress!==undefined)upsertCustomerDefaultAddress_(ss,user,{address_line:clean_(form.primaryAddress,1000),recipient_name:name,phone});
     logActivity_(ss,user.user_id,user.role,'UPDATE_OWN_PROFILE',{userId:user.user_id});
@@ -818,11 +826,31 @@ function updateMyAccountProfile(token,form){
     return ok_({user:updated,preferences:publicAccountPreferences_(getAccountPreferences_(ss,findBy_(ss,'Users','user_id',user.user_id)),updated)});
   }catch(err){return fail_(err);}
 }
+function changeAccountEmail(token,newEmail,currentPassword){
+  const lock=LockService.getScriptLock();
+  try{
+    lock.waitLock(10000);
+    const ss=db_(),user=auth_(token);
+    requireRole_(user,['customer','vendor','admin']);
+    const email=clean_(newEmail,160).toLowerCase();
+    if(!/^\S+@\S+\.\S+$/.test(email))throw new Error('รูปแบบอีเมลไม่ถูกต้อง');
+    if(!String(currentPassword||'')||passwordHash_(String(currentPassword),user.salt)!==user.password_hash)throw new Error('รหัสผ่านปัจจุบันไม่ถูกต้อง');
+    const duplicate=records_(ss,'Users').find(row=>String(row.user_id)!==String(user.user_id)&&String(row.email||'').toLowerCase()===email);
+    if(duplicate)throw new Error('อีเมลนี้มีบัญชีอยู่แล้ว');
+    updateById_(ss,'Users','user_id',user.user_id,{email,updated_at:now_()});
+    logActivity_(ss,user.user_id,user.role,'CHANGE_ACCOUNT_EMAIL',{email});
+    return ok_({user:publicUser_(findBy_(ss,'Users','user_id',user.user_id)),message:'เปลี่ยนอีเมลเรียบร้อยแล้ว'});
+  }catch(err){return fail_(err);}
+  finally{try{lock.releaseLock();}catch(ignore){}}
+}
+
 function updateAccountPreferences(token,form){
   try{
     const ss=db_(),user=auth_(token),pref=getAccountPreferences_(ss,user),patch={updated_at:now_()};
-    const allowed=user.role==='vendor'?['chat_available','sound_notifications','position_label']:user.role==='customer'?['primary_address','bank_name','bank_account_name','bank_account_number']:['avatar_url'];
+    const allowed=user.role==='vendor'?['chat_available','sound_notifications','position_label']:user.role==='customer'?['primary_address','bank_name','bank_account_name','bank_account_number','gender','birth_date']:['avatar_url'];
     allowed.forEach(k=>{if(form&&form[k]!==undefined){let v=form[k];if(k==='chat_available'||k==='sound_notifications')v=v?'true':'false';else v=clean_(v,k==='primary_address'?1000:200);patch[k]=v;}});
+    if(user.role==='customer'&&patch.gender!==undefined&&!['male','female','other','prefer_not_to_say',''].includes(String(patch.gender)))throw new Error('เพศไม่ถูกต้อง');
+    if(user.role==='customer'&&patch.birth_date!==undefined&&String(patch.birth_date||'')&&!/^\d{4}-\d{2}-\d{2}$/.test(String(patch.birth_date)))throw new Error('วันเกิดไม่ถูกต้อง');
     const prefStore=accountPreferenceStore_(ss,user);
     updateById_(prefStore.ss,prefStore.table,'preference_id',pref.preference_id,patch);
     if(user.role==='customer'&&patch.primary_address!==undefined)upsertCustomerDefaultAddress_(ss,user,{address_line:patch.primary_address,recipient_name:user.name||'',phone:user.phone||''});
@@ -1215,7 +1243,7 @@ function uploadPaymentProof(token, orderId, dataUrl, fileName) {
   }catch(err){return fail_(err);}
 }
 
-function updateOrderStatus(token, orderId, status, trackingNumber) {
+function updateOrderStatus(token, orderId, status, trackingNumber, shippingCarrier) {
   try {
     const ss=db_(),user=auth_(token);requireRole_(user,['vendor','admin']);
     const order=findBy_(ss,'Orders','order_id',String(orderId));if(!order)throw new Error('ไม่พบคำสั่งซื้อ');
@@ -1226,7 +1254,8 @@ function updateOrderStatus(token, orderId, status, trackingNumber) {
     if(status==='cancelled'&&order.status!=='cancelled') restoreOrderStock_(ss,order,user.user_id);
     // Keep the previously confirmed tracking number when a status-only update submits an empty field.
     const suppliedTracking=clean_(trackingNumber,100);
-    const patch={status,tracking_number:suppliedTracking||clean_(order.tracking_number,100),updated_at:now_()};
+    const suppliedCarrier=clean_(shippingCarrier,100);
+    const patch={status,tracking_number:suppliedTracking||clean_(order.tracking_number,100),shipping_carrier:suppliedCarrier||clean_(order.shipping_carrier,100),updated_at:now_()};
     if(status==='completed'&&order.payment_method==='cod'){
       patch.payment_status='paid';
       const payment=findBy_(ss,'Payments','order_id',order.order_id);if(payment)updateById_(ss,'Payments','payment_id',payment.payment_id,{status:'paid',updated_at:now_()});
@@ -1237,6 +1266,30 @@ function updateOrderStatus(token, orderId, status, trackingNumber) {
     logActivity_(ss,user.user_id,user.role,'UPDATE_ORDER_STATUS',{orderId,status});
     return ok_({message:'อัปเดตสถานะแล้ว'});
   }catch(err){return fail_(err);}
+}
+
+function confirmOrderReceived(token,orderId){
+  const lock=LockService.getScriptLock();
+  try{
+    lock.waitLock(15000);
+    const ss=db_(),user=auth_(token);
+    requireRole_(user,['customer']);
+    const order=findBy_(ss,'Orders','order_id',String(orderId));
+    if(!order||String(order.customer_id)!==String(user.user_id))throw new Error('ไม่พบคำสั่งซื้อหรือไม่มีสิทธิ์ดำเนินการ');
+    if(order.status==='completed')return ok_({message:'ยืนยันรับสินค้าแล้ว'});
+    if(order.status!=='shipped')throw new Error('ยืนยันรับสินค้าได้เมื่อคำสั่งซื้ออยู่ในสถานะจัดส่งแล้วเท่านั้น');
+    const patch={status:'completed',updated_at:now_()};
+    if(order.payment_method==='cod'){
+      patch.payment_status='paid';
+      const payment=findBy_(ss,'Payments','order_id',order.order_id);
+      if(payment)updateById_(ss,'Payments','payment_id',payment.payment_id,{status:'paid',updated_at:now_()});
+    }
+    updateById_(ss,'Orders','order_id',order.order_id,patch);
+    if(patch.payment_status==='paid'||order.payment_status==='paid')creditVendorBalance_(ss,order.order_id);
+    logActivity_(ss,user.user_id,user.role,'CUSTOMER_CONFIRMED_ORDER_RECEIVED',{orderId:order.order_id});
+    return ok_({message:'ยืนยันรับสินค้าเรียบร้อยแล้ว'});
+  }catch(err){return fail_(err);}
+  finally{try{lock.releaseLock();}catch(ignore){}}
 }
 
 function getPaymentProofData(token, orderId) {
@@ -3955,12 +4008,12 @@ function publicOrders_(orders,ss,allItems,allShops,allPayments){
       total:Number(o.total_amount),commission:Number(o.commission_amount),vendorNet:Number(o.vendor_net_amount),
       shippingName:o.shipping_name,shippingPhone:normalizePhone_(o.shipping_phone),address:o.shipping_address,
       paymentMethod:o.payment_method,paymentStatus:o.payment_status,hasProof:!!payment.proof_url,
-      balanceCredited:String(o.balance_credited)==='true',status:o.status,trackingNumber:o.tracking_number,
+      balanceCredited:String(o.balance_credited)==='true',status:o.status,trackingNumber:o.tracking_number,shippingCarrier:o.shipping_carrier||'',updatedAt:o.updated_at||o.created_at,
       createdAt:o.created_at,items:itemsByOrder[key]||[]
     };
   });
 }
-function publicOrder_(o,ss,allItems,allShops,allPayments){const sourceItems=allItems||records_(ss,'OrderItems');const items=sourceItems.filter(i=>i.order_id===o.order_id).map(i=>({productId:i.product_id,name:i.product_name,imageUrl:i.product_image,unitPrice:Number(i.unit_price),quantity:Number(i.quantity),lineTotal:Number(i.line_total)}));const sourceShops=allShops||records_(ss,'Shops');const sourcePayments=allPayments||records_(ss,'Payments');const sh=sourceShops.find(x=>x.shop_id===o.shop_id);const payment=sourcePayments.find(x=>x.order_id===o.order_id)||{};return {orderId:o.order_id,checkoutGroupId:o.checkout_group_id,shopId:o.shop_id,shopName:sh?sh.shop_name:'',subtotal:Number(o.subtotal),shippingFee:Number(o.shipping_fee),total:Number(o.total_amount),commission:Number(o.commission_amount),vendorNet:Number(o.vendor_net_amount),shippingName:o.shipping_name,shippingPhone:normalizePhone_(o.shipping_phone),address:o.shipping_address,paymentMethod:o.payment_method,paymentStatus:o.payment_status,hasProof:!!payment.proof_url,balanceCredited:String(o.balance_credited)==='true',status:o.status,trackingNumber:o.tracking_number,createdAt:o.created_at,items};}
+function publicOrder_(o,ss,allItems,allShops,allPayments){const sourceItems=allItems||records_(ss,'OrderItems');const items=sourceItems.filter(i=>i.order_id===o.order_id).map(i=>({productId:i.product_id,name:i.product_name,imageUrl:i.product_image,unitPrice:Number(i.unit_price),quantity:Number(i.quantity),lineTotal:Number(i.line_total)}));const sourceShops=allShops||records_(ss,'Shops');const sourcePayments=allPayments||records_(ss,'Payments');const sh=sourceShops.find(x=>x.shop_id===o.shop_id);const payment=sourcePayments.find(x=>x.order_id===o.order_id)||{};return {orderId:o.order_id,checkoutGroupId:o.checkout_group_id,shopId:o.shop_id,shopName:sh?sh.shop_name:'',subtotal:Number(o.subtotal),shippingFee:Number(o.shipping_fee),total:Number(o.total_amount),commission:Number(o.commission_amount),vendorNet:Number(o.vendor_net_amount),shippingName:o.shipping_name,shippingPhone:normalizePhone_(o.shipping_phone),address:o.shipping_address,paymentMethod:o.payment_method,paymentStatus:o.payment_status,hasProof:!!payment.proof_url,balanceCredited:String(o.balance_credited)==='true',status:o.status,trackingNumber:o.tracking_number,shippingCarrier:o.shipping_carrier||'',updatedAt:o.updated_at||o.created_at,createdAt:o.created_at,items};}
 function adminStats_(ss){const users=records_(ss,'Users'),shops=records_(ss,'Shops'),products=records_(ss,'Products'),orders=records_(ss,'Orders');const total=orders.filter(o=>o.status!=='cancelled').reduce((s,o)=>s+(Number(o.total_amount)||0),0);return {sales:total,orders:orders.length,shops:shops.length,users:users.length,products:products.length,pendingShops:shops.filter(s=>s.status==='pending').length,pendingOrders:orders.filter(o=>o.status==='new').length};}
 function creditVendorBalance_(ss,orderId){
   const order=findBy_(ss,'Orders','order_id',orderId);
