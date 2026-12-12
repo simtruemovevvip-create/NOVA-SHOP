@@ -2849,7 +2849,7 @@
         return '<div class="customer-order-step '+cls+'"><span class="customer-order-step-icon"><i class="fa-solid '+step.icon+'" aria-hidden="true"></i></span><b>'+step.label+'</b></div>';
       }).join('')+'</div>');
     const events=(Array.isArray(order.events)?order.events:[]).slice().sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||'')));
-    const eventLabel={new:'รับคำสั่งซื้อแล้ว',confirmed:'ร้านค้ายืนยันคำสั่งซื้อ',packing:'กำลังเตรียมสินค้า',shipped:'ส่งมอบให้บริษัทขนส่งแล้ว',completed:'จัดส่งสำเร็จ',cancelled:'คำสั่งซื้อถูกยกเลิก',payment_paid:'ยืนยันการชำระเงินแล้ว'};
+    const eventLabel={new:'รับคำสั่งซื้อแล้ว',confirmed:'ร้านค้ายืนยันคำสั่งซื้อ',packing:'กำลังเตรียมสินค้า',shipped:'ส่งมอบให้บริษัทขนส่งแล้ว',completed:'จัดส่งสำเร็จ',cancelled:'คำสั่งซื้อถูกยกเลิก',payment_paid:'ยืนยันการชำระเงินแล้ว',shipping_update:'อัปเดตข้อมูลการจัดส่งแล้ว'};
     const timeline=events.length?'<div class="customer-order-timeline">'+events.slice().reverse().map((event,index)=>{
       const label=eventLabel[event.status]||'อัปเดตสถานะ';
       return '<div class="customer-order-timeline-event '+(index===0?'is-latest':'')+'"><span class="customer-order-timeline-dot"></span><div><b>'+esc(label)+'</b><p>'+esc(event.note||label)+'</p><time>'+esc(customerOrderDate(event.createdAt))+'</time></div></div>';
