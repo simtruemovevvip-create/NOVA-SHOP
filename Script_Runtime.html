@@ -268,12 +268,17 @@
     delete button.dataset.novaOriginalDisabled;
     delete button.dataset.novaOriginalAriaBusy;
   }
+  function isSaveButton(button){
+    if(!button)return false;
+    const action=String(button.dataset?.action||'');
+    const label=String(button.textContent||button.value||'').trim();
+    return /save/i.test(action)||/บันทึก|save/i.test(label);
+  }
   function beginActionButton(button){
-    if(!button||button.tagName!=='BUTTON'||button.dataset.novaActionPending==='1')return null;
+    if(!button||button.tagName!=='BUTTON'||button.dataset.novaActionPending==='1'||!isSaveButton(button))return null;
     button.dataset.novaActionPending='1';
     const actionLabel=NOVA_ACTION_LOADING_LABELS[String(button.dataset.action||'')];
-    const label=actionLabel||(button.dataset.adminTab||button.dataset.vendorTab||button.dataset.view?'กำลังเปิดหน้า...':'กำลังดำเนินการ...');
-    startInlineButtonLoading(button,label);
+    startInlineButtonLoading(button,actionLabel||'กำลังบันทึก...');
     return button;
   }
   function endActionButton(button){
@@ -1501,7 +1506,19 @@
         break;
       }
       case 'orders': body=adminPanel('คำสั่งซื้อทั้งหมด','เปลี่ยนสถานะได้ตามลำดับขั้นตอน และดู/ยืนยันการชำระเงิน',orderTable(orders,true,true));break;
-      case 'payments': body=adminPanel('รายการชำระเงิน','การยืนยันรับเงินเป็นการตรวจสอบโดยผู้ดูแล ต้องตรวจยอดเงินจริงก่อน',table(['Payment ID','คำสั่งซื้อ','ผู้รับ','ร้านค้า','วิธีชำระ','ยอดเงิน','หลักฐาน','สถานะ','จัดการ'],(d.payments||[]).map(p=>`<tr><td class="small">${esc(p.payment_id)}</td><td><b>${esc(p.orderId)}</b></td><td>${esc(p.customerName)}</td><td>${esc(p.shopName)}</td><td>${esc(p.method)}</td><td><b>${cash(p.amount)}</b></td><td>${p.hasProof?`<button class="btn sm" data-action="view-payment-proof" data-id="${esc(p.order_id)}">ดูหลักฐาน</button>`:'-'}</td><td>${badge(p.status)}</td><td>${p.method==='bank_transfer'&&p.status==='pending'&&p.hasProof?`<button class="btn sm primary" data-action="confirm-payment" data-id="${esc(p.order_id)}">ยืนยันรับเงิน</button>`:p.status==='paid'&&p.orderStatus==='cancelled'?`<button class="btn sm danger" data-action="refund-cancelled-order" data-id="${esc(p.order_id)}">บันทึกคืนเงิน</button>`:p.method==='bank_transfer'&&p.status==='pending'?'รอหลักฐาน':'-'}</td></tr>`).join('')));break;
+      case 'payments': body=adminPanel('รายการชำระเงิน','ตรวจสอบหลักฐานและยืนยันรับเงินจริงสำหรับคำสั่งซื้อที่โอนผ่านธนาคาร',table(['Payment ID','คำสั่งซื้อ','ผู้รับ','ร้านค้า','วิธีชำระ','ยอดเงิน','หลักฐาน','สถานะ','จัดการ'],(d.payments||[]).map(p=>{
+        const method=String(p.method||'').trim().toLowerCase(),status=String(p.status||p.paymentStatus||'pending').trim().toLowerCase();
+        const isPendingTransfer=method==='bank_transfer'&&status==='pending'&&p.orderStatus!=='cancelled';
+        const proofCell=p.hasProof
+          ?'<button type="button" class="btn sm" data-action="view-payment-proof" data-id="'+esc(p.order_id)+'">ดูหลักฐาน</button>'
+          :'<span class="small muted">ยังไม่มีหลักฐาน</span>';
+        const actionCell=isPendingTransfer
+          ?'<button type="button" class="btn sm primary" data-action="confirm-payment" data-id="'+esc(p.order_id)+'" data-has-proof="'+(p.hasProof?'1':'0')+'">ยืนยันรับเงิน</button>'
+          :status==='paid'&&p.orderStatus==='cancelled'
+            ?'<button type="button" class="btn sm danger" data-action="refund-cancelled-order" data-id="'+esc(p.order_id)+'">บันทึกคืนเงิน</button>'
+            :'-';
+        return '<tr><td class="small">'+esc(p.payment_id)+'</td><td><b>'+esc(p.orderId)+'</b></td><td>'+esc(p.customerName)+'</td><td>'+esc(p.shopName)+'</td><td>'+esc(paymentMethodLabel(method))+'</td><td><b>'+cash(p.amount)+'</b></td><td>'+proofCell+'</td><td>'+badge(status)+'</td><td>'+actionCell+'</td></tr>';
+      }).join('')));break;
       case 'shipping': body=adminPanel('ติดตามการจัดส่ง','รายการที่ยังไม่สำเร็จ/ไม่ถูกยกเลิก สามารถเพิ่มเลขพัสดุและอัปเดตสถานะ',table(['คำสั่งซื้อ','ผู้รับ','เบอร์โทร','ที่อยู่','สถานะ','เลขพัสดุ','จัดการ'],(d.orders||[]).map(o=>`<tr><td><b>${esc(o.orderId)}</b></td><td>${esc(o.shippingName)}</td><td>${esc(o.shippingPhone)}</td><td class="admin-address">${esc(o.address)}</td><td>${badge(o.status)}</td><td>${esc(o.trackingNumber||'-')}</td><td><button class="btn sm" data-action="update-order" data-id="${esc(o.orderId)}">อัปเดต</button></td></tr>`).join('')));break;
       case 'customers': body=adminPanel('ฐานข้อมูลลูกค้า','คลิกชื่อเพื่อเปิดรายละเอียดสมาชิก และจัดการสถานะบัญชี',table(['ชื่อ','Username','อีเมล','โทรศัพท์','คำสั่งซื้อ','สถานะ','จัดการ'],users.map(u=>`<tr><td><button type="button" class="table-text-link" data-action="open-member-detail" data-id="${esc(u.userId)}">${esc(u.name||'ไม่ระบุชื่อ')}</button></td><td>${esc(u.username)}</td><td>${esc(u.email)}</td><td>${esc(u.phone||'-')}</td><td>${fmt(d.orderCounts?.[u.userId]||0)}</td><td>${badge(u.status)}</td><td><button class="btn sm" data-action="toggle-user" data-id="${esc(u.userId)}" data-status="${u.status==='active'?'suspended':'active'}">${u.status==='active'?'ระงับ':'เปิดใช้งาน'}</button></td></tr>`).join('')));break;
       case 'sellers': body=adminPanel('ผู้ขายและร้านค้าทั่วไป','ดูหน้าร้านจริง ตรวจสอบเจ้าของร้าน แก้ไขข้อมูล และอนุมัติ/ระงับการใช้งาน',table(['ร้านค้า','เจ้าของร้าน','Username','สินค้า','ยอดเงินร้าน','สถานะ','จัดการ'],shops.map(s=>{
@@ -3916,7 +3933,18 @@
 
       if(a==='view-payment-proof'){const r=await run('getPaymentProofData',state.token,id);openModal(`<div class="modal-head"><h2>หลักฐานการชำระเงิน · ${esc(id)}</h2><button class="close-btn" data-action="close-modal">×</button></div><div class="modal-body"><img src="${r.dataUrl}" alt="หลักฐานการชำระเงิน" style="display:block;max-width:100%;max-height:70vh;margin:auto;object-fit:contain"></div>`);return}
       if(a==='refund-cancelled-order'){const note=await showInputDialog({title:'บันทึกการคืนเงินจริง',description:'ระบุหมายเหตุหรือเลขอ้างอิงสำหรับตรวจสอบย้อนหลัง',label:'หมายเหตุ / เลขอ้างอิง',placeholder:'กรอกหมายเหตุหรือเลขอ้างอิง (ไม่บังคับ)',value:''});if(note===null)return;if(!await showConfirmDialog({title:'ยืนยันการคืนเงินจริง',description:'ยืนยันว่าคุณได้คืนเงินจริงให้ลูกค้าแล้วใช่หรือไม่?',confirmLabel:'ยืนยันคืนเงิน',danger:true}))return;await run('processCancelledOrderRefund',state.token,id,note||'');await loadAdminModule('payments');render();toast('บันทึกคืนเงินแล้ว');return}
-      if(a==='confirm-payment'){if(await showConfirmDialog({title:'ยืนยันการรับชำระเงิน',description:'ยืนยันว่าตรวจสอบยอดเงินจริงและได้รับเงินโอนแล้วใช่หรือไม่?',confirmLabel:'ยืนยันรับเงิน'})){await run('confirmOrderPayment',state.token,id);await refreshAccount();if(state.view==='admin')await loadAdminModule(state.adminTab);render();toast('ยืนยันรับชำระเงินแล้ว')}return}
+      if(a==='confirm-payment'){
+        const payment=(state.adminData?.payments||[]).find(item=>String(item.order_id||item.orderId)===String(id));
+        if(b.dataset.hasProof==='0'||(payment&&!payment.hasProof)){toast('ยังไม่มีหลักฐานการโอนเงิน กรุณารอให้ลูกค้าแนบสลิปก่อน','error');return;}
+        if(await showConfirmDialog({title:'ยืนยันการรับชำระเงิน',description:'ยืนยันว่าตรวจสอบหลักฐาน ยอดเงินจริง และได้รับเงินโอนแล้วใช่หรือไม่?',confirmLabel:'ยืนยันรับเงิน'})){
+          await run('confirmOrderPayment',state.token,id);
+          await loadAdminModule('payments',true);
+          if(state.adminTab!=='payments')await loadAdminModule(state.adminTab,true);
+          render();
+          toast('ยืนยันรับชำระเงินแล้ว');
+        }
+        return;
+      }
       if(a==='update-order'){orderUpdateModal(id);return}
       if(a==='refresh-admin'){await fetchAdminModuleFresh(state.adminTab);replaceWorkspaceModuleOnly();toast('รีเฟรชข้อมูลแล้ว');return}
       if(a==='refresh-vendor'){await activateVendorModule(state.vendorTab,true);toast('รีเฟรชข้อมูลแล้ว');return}
@@ -4183,7 +4211,7 @@
     f.dataset.novaSubmitting='1';
     const isChatComposer=f.id==='chat-composer-form'||f.id==='customer-chat-composer-form';
     if(isChatComposer){if(f.id==='chat-composer-form')state.chatComposerSending=true;else state.customerChatComposerSending=true;}
-    const formLoadingButtons=getFormSubmitButtons(f).map(button=>startInlineButtonLoading(button,formLoadingLabel(f))).filter(Boolean);
+    const formLoadingButtons=getFormSubmitButtons(f).filter(isSaveButton).map(button=>startInlineButtonLoading(button,formLoadingLabel(f))).filter(Boolean);
     try{
       await waitForImageUploads(f);
       const fd=new FormData(f);
