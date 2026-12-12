@@ -2833,7 +2833,7 @@
     const status=String(order.status||'new'),cancelled=status==='cancelled',completed=status==='completed';
     const paid=String(order.paymentStatus||'')==='paid';
     const shipped=['shipped','completed'].includes(status);
-    const activeStep=completed?4:shipped?3:(paid?2:1);
+    const activeStep=completed?4:shipped?3:((paid||['confirmed','packing'].includes(status))?2:1);
     const steps=[
       {label:'สั่งซื้อสำเร็จ',icon:'fa-bag-shopping'},
       {label:'ชำระเงินแล้ว',icon:'fa-credit-card'},
@@ -2843,7 +2843,7 @@
     const progress=cancelled?0:Math.round(((activeStep-1)/3)*100);
     const stepper=cancelled?'':('<div class="customer-order-stepper" style="--order-step-progress:'+progress+'%"><div class="customer-order-stepper-track"><span></span></div>'+
       steps.map((step,index)=>{
-        const number=index+1,done=(number===1)||(number===2&&paid)||(number===3&&shipped)||(number===4&&completed);
+        const number=index+1,done=(number===1)||(number===2&&paid)||(number===3&&completed)||(number===4&&completed);
         const active=number===activeStep&&!done;
         const cls=done?'is-done':active?'is-active':'is-upcoming';
         return '<div class="customer-order-step '+cls+'"><span class="customer-order-step-icon"><i class="fa-solid '+step.icon+'" aria-hidden="true"></i></span><b>'+step.label+'</b></div>';
@@ -2869,7 +2869,7 @@
         items.map(item=>'<button type="button" data-action="write-review" data-id="'+esc(order.orderId)+'" data-product-id="'+esc(item.productId)+'"><i class="fa-solid fa-star" aria-hidden="true"></i> รีวิว '+esc(item.name||'สินค้า')+'</button>').join('')+
         '</div>')
       :'';
-    const confirmLabel=completed?'ยืนยันรับสินค้าแล้ว':cancelled?'ไม่สามารถยืนยันได้':canConfirm?'ยืนยันรับสินค้า':'รอสินค้าจัดส่ง';
+    const confirmLabel=completed?'ยืนยันรับสินค้าแล้ว':cancelled?'ไม่สามารถยืนยันได้':canConfirm?'ยืนยันรับสินค้า':status==='shipped'?'รอยืนยันการชำระเงิน':'รอสินค้าจัดส่ง';
     const statusClass=customerOrderStatusClass(status);
     return '<div class="customer-order-tracking-page">'+
       '<div class="customer-order-detail-topbar"><button type="button" class="customer-order-back" data-action="back-order-list"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> กลับรายการ</button><div class="customer-order-detail-heading"><span>เลขที่คำสั่งซื้อ</span><div><b>'+esc(order.orderId||'-')+'</b><button type="button" class="customer-order-copy" data-action="copy-order-value" data-copy-value="'+esc(order.orderId||'')+'" title="คัดลอกเลขคำสั่งซื้อ" aria-label="คัดลอกเลขคำสั่งซื้อ"><i class="fa-solid fa-copy" aria-hidden="true"></i></button></div></div><span class="customer-order-status '+statusClass+'">'+esc(customerOrderStatusLabel(status))+'</span></div>'+
