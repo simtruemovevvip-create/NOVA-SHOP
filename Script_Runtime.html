@@ -1207,13 +1207,13 @@
     const icons={
       menu:'menu-burger',globe:'globe',sun:'sun',moon:'moon',bell:'bell',
       chevron:'angle-small-right',chevronRight:'angle-small-right',chevronDown:'angle-small-down',
-      shield:'shield-check',store:'shop',grid:'apps',package:'box',bag:'shopping-bag',
-      tag:'tag',checkCircle:'check-circle',shoppingBag:'shopping-bag',creditCard:'credit-card',
+      shield:'shield-check',store:'shop',grid:'apps',package:'box-open',bag:'shopping-bag',
+      tag:'tag',checkCircle:'check',shoppingBag:'shopping-bag',creditCard:'credit-card',
       users:'users-alt',user:'user',messageCircle:'comment-alt',pencil:'pencil',
       arrowRight:'arrow-small-right',info:'info',externalLink:'external-link',
-      chart:'chart-line-up',wallet:'wallet',settings:'settings',logout:'sign-out-alt',
+      chart:'chart-line-up',wallet:'wallet-income',settings:'settings',logout:'sign-out-alt',
       smile:'smile',image:'picture',messageSquare:'comment',panelLeft:'menu-burger',
-      plus:'plus',search:'search',video:'video-camera',send:'paper-plane',
+      plus:'plus',search:'search',video:'video-camera',send:'arrow-small-right',
       maximize:'expand',minimize:'compress',minus:'minus',x:'cross-small',
       clipboardList:'clipboard-list', 'arrow-left':'arrow-small-left',
       arrowUpDown:'arrows-alt-v','message-circle':'comment-alt',
@@ -3487,7 +3487,7 @@
       'copy-new-system-api-key':'copy','confirm-two-factor':'check',
       'update-order':'truck-side','refund-cancelled-order':'rotate-left',
       'request-return':'rotate-left','return-status':'rotate-left',
-      'payout-status':'wallet-income','upload-payment-proof':'cloud-upload',
+      'payout-status':'wallet-income','upload-payment-proof':'upload',
       'save-tenant-connection-settings':'sr:floppy-disk-circle-arrow-right',
       'test-connection-profile':'plug',
       'create-backup':'database','restore-backup':'database','open-backup':'database',
@@ -3500,7 +3500,7 @@
       'cart-checkout':'credit-card','add-cart':'shopping-bag',
       'wishlist':'heart','write-review':'star','customer-chat-add-emoji':'smile',
       'customer-chat-pick-image':'picture','customer-chat-pick-video':'video-camera',
-      'chat-insert-emoji':'smile','chat-select-attachment':'paperclip',
+      'chat-insert-emoji':'smile','chat-select-attachment':'upload',
       'toggle-theme':'adjust','toggle-sidebar':'menu-burger',
       'product-status':'br:toggle-on','category-status':'br:toggle-on',
       'review-status':'br:toggle-on','payout-status':'wallet-income',
@@ -3527,7 +3527,7 @@
     if(/(?:toggle|status|maintenance|feature)/.test(action))return 'br:toggle-on';
     if(/payout/.test(action))return 'wallet-income';
     if(/payment/.test(action))return 'credit-card';
-    if(/(?:upload|attach|pick-image)/.test(action))return 'cloud-upload';
+    if(/(?:upload|attach|pick-image)/.test(action))return 'upload';
     if(/backup/.test(action))return 'database';
     if(/(?:broadcast|send)/.test(action))return 'arrow-small-right';
     if(/(?:search|filter)/.test(action))return 'search';
