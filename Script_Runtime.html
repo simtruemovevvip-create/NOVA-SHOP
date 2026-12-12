@@ -1195,50 +1195,30 @@
       </div>
     </header></div>`;
   }
+  function flaticonIconMarkup(iconName,size=18,extraClass=''){
+    const safeName=String(iconName||'apps').replace(/[^a-z0-9-]/gi,'')||'apps';
+    const px=Math.max(10,Math.min(40,Number(size)||18));
+    return `<i class="fi fi-rr-${safeName} nova-flaticon-icon ${extraClass}" style="font-size:${px}px" aria-hidden="true"></i>`;
+  }
   function lineIcon(name,size=18){
-    const paths={
-      menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
-      globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>',
-      sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>',
-      moon:'<path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.7 8.7 0 1 0 20.5 14.2Z"/>',
-      bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
-      chevron:'<path d="m9 18 6-6-6-6"/>',
-      chevronDown:'<path d="m6 9 6 6 6-6"/>',
-      shield:'<path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/>',
-      store:'<path d="M3 10h18l-1 11H4L3 10Z"/><path d="m4 10 2-6h12l2 6M9 21v-6h6v6"/>',
-      grid:'<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/>',
-      package:'<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="M3 8v8l9 5 9-5V8M12 13v8"/>',
-      bag:'<path d="M5 8h14l1 13H4L5 8Z"/><path d="M9 8a3 3 0 0 1 6 0"/>',
-      tag:'<path d="M20 13 13 20 3 10V4h6l11 9Z"/><circle cx="7.5" cy="7.5" r="1"/>',
-      checkCircle:'<circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/>',
-      shoppingBag:'<path d="M5 8h14l1 13H4L5 8Z"/><path d="M9 8a3 3 0 0 1 6 0"/>',
-      creditCard:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>',
-      users:'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
-      user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>' ,
-      messageCircle:'<path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/>',
-      pencil:'<path d="m16 4 4 4L8 20H4v-4L16 4Z"/><path d="m14 6 4 4"/>',
-      arrowRight:'<path d="M5 12h14M13 6l6 6-6 6"/>',
-      info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
-      externalLink:'<path d="M14 3h7v7M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
-      chart:'<path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 6-7"/>',
-      wallet:'<rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 9h18M16 14h2"/>',
-      settings:'<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.6-1.4-2.4 1.4-1.1a7 7 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.6 1.4 2.4-1.4 1.1a7 7 0 0 1 0 2Z"/>',
-      logout:'<path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/>',
-      smile:'<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>',
-      image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/>',
-      messageSquare:'<path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-5.5a9 9 0 0 1-.9-4A8.5 8.5 0 0 1 12.5 3H13a8.5 8.5 0 0 1 8 8v.5Z"/><path d="M8 10h8M8 14h5"/>',
-      panelLeft:'<path d="M20 4v16"/><path d="m14 8-4 4 4 4"/>',
-      plus:'<path d="M12 5v14M5 12h14"/>',
-      search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
-      video:'<rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',
-      send:'<path d="m22 2-7 20-4-9-9-4 20-7Z"/><path d="M22 2 11 13"/>',
-      maximize:'<path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3"/>',
-      minimize:'<path d="M8 3v5H3m13-5v5h5M3 16h5v5m13-5h-5v5"/>',
-      minus:'<path d="M5 12h14"/>',
-      x:'<path d="m18 6-12 12M6 6l12 12"/>',
-      clipboardList:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5h6M9 10h6M9 14h6M9 18h3"/>'
+    const icons={
+      menu:'menu-burger',globe:'globe',sun:'sun',moon:'moon',bell:'bell',
+      chevron:'angle-small-right',chevronRight:'angle-small-right',chevronDown:'angle-small-down',
+      shield:'shield-check',store:'shop',grid:'apps',package:'box',bag:'shopping-bag',
+      tag:'tag',checkCircle:'check-circle',shoppingBag:'shopping-bag',creditCard:'credit-card',
+      users:'users-alt',user:'user',messageCircle:'comment-alt',pencil:'pencil',
+      arrowRight:'arrow-small-right',info:'info',externalLink:'external-link',
+      chart:'chart-line-up',wallet:'wallet',settings:'settings',logout:'sign-out-alt',
+      smile:'smile',image:'picture',messageSquare:'comment',panelLeft:'menu-burger',
+      plus:'plus',search:'search',video:'video-camera',send:'paper-plane',
+      maximize:'expand',minimize:'compress',minus:'minus',x:'cross-small',
+      clipboardList:'clipboard-list', 'arrow-left':'arrow-small-left',
+      arrowUpDown:'arrows-alt-v','message-circle':'comment-alt',
+      alertTriangle:'exclamation',headset:'headset',landmark:'bank',
+      trash:'trash','rotate-ccw':'rotate-left',megaphone:'megaphone',
+      wrench:'wrench',ban:'ban'
     };
-    return `<svg class="nova-line-icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]||paths.grid}</svg>`;
+    return flaticonIconMarkup(icons[name]||'apps',size,'nova-line-icon');
   }
   function sidebarNotificationCount(type,id){
     const counts=state.sidebarNotificationCounts||{};
@@ -3478,19 +3458,140 @@
     root.querySelectorAll('.field-help').forEach(node=>node.remove());
   }
   function novaActionIcon(kind){
-    const paths={
-      edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/>',
-      delete:'<path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/>',
-      ban:'<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>',
-      check:'<path d="m5 12 4 4L19 6"/>',
-      pause:'<path d="M8 5v14M16 5v14"/>',
-      stock:'<path d="M4 7h16M4 12h16M4 17h16"/><path d="M8 4v6m8 4v6"/>',
-      view:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
-      more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
-      moreVertical:'<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>'
+    const icons={
+      edit:'pencil',delete:'trash',ban:'ban',check:'check',
+      pause:'pause',stock:'box',view:'eye',more:'menu-dots',
+      moreVertical:'menu-dots',key:'key'
     };
-    return `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[kind]||paths.more}</svg>`;
+    return flaticonIconMarkup(icons[kind]||'menu-dots',17,'nova-action-icon');
   }
+  function flaticonActionIconForButton(button){
+    const action=String(button?.dataset?.action||'').trim().toLowerCase();
+    const label=String(button?.getAttribute('aria-label')||button?.title||button?.textContent||'')
+      .replace(/\\s+/g,' ').trim();
+    const actionMap={
+      'nova-confirm-accept':'check-circle','confirm-payment':'check-circle',
+      'confirm-order-received':'check-circle','approve-shop':'check-circle',
+      'reject-shop':'ban','delete-product':'trash','delete-member':'trash',
+      'delete-announcement':'trash','delete-banner':'trash','delete-coupon':'trash',
+      'delete-promotion':'trash','delete-flash-deal':'trash','delete-chat-note':'trash',
+      'edit-product':'pencil','admin-edit-product':'pencil','edit-member':'pencil',
+      'edit-category':'pencil','edit-announcement':'pencil','edit-official-store':'pencil',
+      'admin-shop-details':'eye','view-payment-proof':'eye','view-return-evidence':'eye',
+      'view-order-details':'eye','open-member-detail':'eye','inventory-product-detail':'eye',
+      'product-detail':'eye','view-official-store':'eye','view-shopfront':'eye',
+      'copy-value':'copy','copy-webhook-url':'copy','copy-two-factor-secret':'copy',
+      'copy-new-system-api-key':'copy','confirm-two-factor':'check-circle',
+      'update-order':'truck-side','refund-cancelled-order':'rotate-left',
+      'request-return':'rotate-left','return-status':'rotate-left',
+      'payout-status':'wallet','upload-payment-proof':'cloud-upload',
+      'save-tenant-connection-settings':'disk','test-connection-profile':'plug',
+      'create-backup':'database','restore-backup':'database','open-backup':'database',
+      'export-subscribers':'download','create-announcement':'megaphone',
+      'announcement-toggle':'megaphone','chat-broadcast-confirm-send':'paper-plane',
+      'chat-broadcast':'paper-plane','search-submit':'search','clear-filter':'filter',
+      'language-menu':'globe','notifications':'bell','profile-menu':'user',
+      'logout':'sign-out-alt','reset-member-password':'lock','setup-two-factor':'shield-check',
+      'disable-two-factor':'shield-check','generate-api-slot':'key',
+      'cart-checkout':'credit-card','add-cart':'shopping-cart-add',
+      'wishlist':'heart','write-review':'star','customer-chat-add-emoji':'smile',
+      'customer-chat-pick-image':'picture','customer-chat-pick-video':'video-camera',
+      'chat-insert-emoji':'smile','chat-select-attachment':'paperclip',
+      'toggle-theme':'adjust','toggle-sidebar':'menu-burger'
+    };
+    if(actionMap[action])return actionMap[action];
+    if(/^(?:delete|remove|chat-delete|nova-image-remove)/.test(action))return 'trash';
+    if(/^(?:edit|admin-edit)/.test(action))return 'pencil';
+    if(/^(?:view|open-member|product-detail|inventory-product-detail)/.test(action))return 'eye';
+    if(/^(?:copy)/.test(action))return 'copy';
+    if(/^(?:approve|confirm|verify)/.test(action))return 'check-circle';
+    if(/^(?:reject|ban|block)/.test(action))return 'ban';
+    if(/(?:refund|return)/.test(action))return 'rotate-left';
+    if(/payout/.test(action))return 'wallet';
+    if(/payment/.test(action))return 'credit-card';
+    if(/(?:upload|attach|pick-image)/.test(action))return 'cloud-upload';
+    if(/backup/.test(action))return 'database';
+    if(/(?:broadcast|send)/.test(action))return 'paper-plane';
+    if(/(?:search|filter)/.test(action))return 'search';
+    if(/(?:announcement|banner)/.test(action))return 'megaphone';
+    if(/(?:chat|message|thread|quick-reply)/.test(action))return 'comment-alt';
+    if(/(?:stock|inventory)/.test(action))return 'box';
+    if(/(?:product|cart|checkout|order|buy)/.test(action))return 'shopping-bag';
+    if(/(?:shop|store)/.test(action))return 'shop';
+    if(/(?:member|user|account|profile)/.test(action))return 'user';
+    if(/(?:password|security|two-factor|session)/.test(action))return 'lock';
+    if(/(?:category|tag|coupon|promotion|flash-deal)/.test(action))return 'tag';
+    if(/(?:toggle|status|maintenance|feature)/.test(action))return 'toggle-on';
+    if(/(?:create|new|add|generate)/.test(action))return 'plus';
+    if(/(?:refresh|restore)/.test(action))return 'refresh';
+    if(/(?:logout)/.test(action))return 'sign-out-alt';
+    if(/(?:back)/.test(action))return 'arrow-small-left';
+    if(/(?:edit|แก้ไข)/i.test(label))return 'pencil';
+    if(/(?:ลบ|delete|remove)/i.test(label))return 'trash';
+    if(/(?:ดูรายละเอียด|ดูหลักฐาน|ดูข้อมูล|เปิดดู|รายละเอียด|view|preview)/i.test(label))return 'eye';
+    if(/(?:บันทึก|save|submit)/i.test(label))return 'disk';
+    if(/(?:ยืนยัน|อนุมัติ|รับสินค้าแล้ว|confirm|approve|verify)/i.test(label))return 'check-circle';
+    if(/(?:ปฏิเสธ|ระงับ|reject|suspend|block)/i.test(label))return 'ban';
+    if(/(?:คืนเงิน|คืนสินค้า|refund|return)/i.test(label))return 'rotate-left';
+    if(/(?:ค้นหา|search)/i.test(label))return 'search';
+    if(/(?:คัดลอก|copy)/i.test(label))return 'copy';
+    if(/(?:เพิ่ม|สร้าง|add|create|new)/i.test(label))return 'plus';
+    if(/(?:ส่ง|เผยแพร่|send|publish)/i.test(label))return 'paper-plane';
+    if(/(?:ชำระเงิน|รับชำระ|payment)/i.test(label))return 'credit-card';
+    if(/(?:ถอนเงิน|จ่ายเงิน|payout)/i.test(label))return 'wallet';
+    if(/(?:ออกจากระบบ|logout)/i.test(label))return 'sign-out-alt';
+    if(/(?:กลับ|ย้อนกลับ|back)/i.test(label))return 'arrow-small-left';
+    if(/(?:เข้าสู่ระบบ|login)/i.test(label))return 'sign-in';
+    if(/(?:สมัคร|register)/i.test(label))return 'user-add';
+    if(/(?:ยกเลิก|cancel)/i.test(label))return 'cross-small';
+    if(/(?:อัปเดต|ปรับปรุง|update)/i.test(label))return 'refresh';
+    if(/(?:สั่งซื้อ|คำสั่งซื้อ|checkout|order)/i.test(label))return 'shopping-bag';
+    if(/(?:สินค้า|product|คลังสินค้า|stock)/i.test(label))return 'box';
+    if(/(?:ร้านค้า|shop|store)/i.test(label))return 'shop';
+    if(/(?:ผู้ใช้|สมาชิก|ลูกค้า|member|user)/i.test(label))return 'user';
+    const formId=String(button?.form?.id||button?.closest('form')?.id||'').toLowerCase();
+    if(formId==='auth-form')return /สมัคร|register/i.test(label)?'user-add':'sign-in';
+    if(button?.type==='submit')return 'disk';
+    return '';
+  }
+  function decorateFlaticonActionButtons(root=document){
+    if(!root)return;
+    const buttons=[];
+    if(root.nodeType===1&&root.matches?.('button'))buttons.push(root);
+    if(root.querySelectorAll)buttons.push(...root.querySelectorAll('button'));
+    buttons.forEach(button=>{
+      if(button.dataset.novaFlaticonDecorated==='1')return;
+      if(button.querySelector('.fi,svg,img,.nova-inline-spinner')){button.dataset.novaFlaticonDecorated='1';return;}
+      const label=String(button.textContent||button.getAttribute('aria-label')||button.title||'').trim();
+      if(!label)return;
+      const iconName=flaticonActionIconForButton(button);
+      if(!iconName)return;
+      const icon=document.createElement('i');
+      icon.className='fi fi-rr-'+iconName+' nova-flaticon-action-icon';
+      icon.setAttribute('aria-hidden','true');
+      const action=String(button.dataset.action||'').toLowerCase();
+      if(/delete|remove|reject|ban|block|cancel|suspend|ระงับ|ปฏิเสธ|ลบ|ยกเลิก/.test(action+' '+label))icon.classList.add('is-danger');
+      else if(/approve|confirm|verify|received|publish|ยืนยัน|อนุมัติ|รับสินค้าแล้ว/.test(action+' '+label))icon.classList.add('is-success');
+      else if(/edit|update|pencil|แก้ไข|อัปเดต/.test(action+' '+label))icon.classList.add('is-edit');
+      else if(/status|toggle|feature|maintenance|สถานะ|เปิดใช้งาน|ปิดใช้งาน/.test(action+' '+label))icon.classList.add('is-status');
+      button.insertBefore(icon,button.firstChild);
+      button.dataset.novaFlaticonDecorated='1';
+    });
+  }
+  function installFlaticonActionEnhancer(){
+    if(window.__NOVA_FLATICON_ACTION_OBSERVER__)return;
+    const root=document.body;
+    if(!root||typeof MutationObserver==='undefined')return;
+    decorateFlaticonActionButtons(document);
+    const observer=new MutationObserver(records=>{
+      records.forEach(record=>record.addedNodes.forEach(node=>{
+        if(node&&node.nodeType===1)decorateFlaticonActionButtons(node);
+      }));
+    });
+    observer.observe(root,{childList:true,subtree:true});
+    window.__NOVA_FLATICON_ACTION_OBSERVER__=observer;
+  }
+  installFlaticonActionEnhancer();
   function enhanceWorkspaceTables(){
     const root=document.querySelector('.workspace-content')||document.querySelector('#app');if(!root)return;
     root.querySelectorAll('table:not([data-nova-skip-enhance])').forEach((table,index)=>{
