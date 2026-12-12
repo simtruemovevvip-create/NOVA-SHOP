@@ -3806,7 +3806,7 @@
     const backdrop=document.querySelector('#modal-root .drawer-backdrop');if(backdrop)backdrop.style.pointerEvents='none';
   }
 
-  function orderUpdateModal(orderId){const o=(state.account?.orders||[]).concat(state.adminData?.orders||state.adminData?.recentOrders||[]).find(x=>x.orderId===orderId);if(!o)return;openModal(`<div class="modal-head"><h2>อัปเดตคำสั่งซื้อ</h2><button class="close-btn" data-action="close-modal">×</button></div><div class="modal-body"><p class="small muted">${esc(o.orderId)} · ${cash(o.total)}</p><form id="order-update-form"><input type="hidden" name="orderId" value="${esc(o.orderId)}"><div class="form-group"><label class="field-label">สถานะคำสั่งซื้อ</label><select class="field" name="status">${[['new','รอดำเนินการ'],['confirmed','ยืนยันแล้ว'],['packing','กำลังเตรียมสินค้า'],['shipped','จัดส่งแล้ว'],['completed','สำเร็จ'],['cancelled','ยกเลิก']].map(x=>`<option value="${x[0]}" ${o.status===x[0]?'selected':''}>${x[1]}</option>`).join('')}</select></div><div class="form-group"><label class="field-label">เลขพัสดุ</label><input class="field" name="tracking" value="${esc(o.trackingNumber||o.tracking_number||'')}"></div><button class="btn primary block">บันทึกสถานะ</button></form></div>`)}
+  function orderUpdateModal(orderId){const o=(state.account?.orders||[]).concat(state.adminData?.orders||state.adminData?.recentOrders||[]).find(x=>x.orderId===orderId);if(!o)return;openModal(`<div class="modal-head"><h2>อัปเดตคำสั่งซื้อ</h2><button class="close-btn" data-action="close-modal">×</button></div><div class="modal-body"><p class="small muted">${esc(o.orderId)} · ${cash(o.total)}</p><form id="order-update-form"><input type="hidden" name="orderId" value="${esc(o.orderId)}"><div class="form-group"><label class="field-label">สถานะคำสั่งซื้อ</label><select class="field" name="status">${[['new','รอดำเนินการ'],['confirmed','ยืนยันแล้ว'],['packing','กำลังเตรียมสินค้า'],['shipped','จัดส่งแล้ว'],['completed','สำเร็จ'],['cancelled','ยกเลิก']].map(x=>`<option value="${x[0]}" ${o.status===x[0]?'selected':''}>${x[1]}</option>`).join('')}</select></div><div class="form-group"><label class="field-label">บริษัทขนส่ง</label><input class="field" name="shippingCarrier" maxlength="100" value="${esc(o.shippingCarrier||'')}" placeholder="เช่น ไปรษณีย์ไทย, Flash, J&T"></div><div class="form-group"><label class="field-label">เลขพัสดุ</label><input class="field" name="tracking" value="${esc(o.trackingNumber||o.tracking_number||'')}"></div><button class="btn primary block">บันทึกสถานะ</button></form></div>`)}
   function categoryModal(category=null){
     const editing=!!category;
     openModal(`<div class="modal-head"><div><h2>${editing?'แก้ไขหมวดหมู่สินค้า':'เพิ่มหมวดหมู่สินค้า'}</h2><div class="small muted" style="margin-top:4px">กำหนดชื่อและลำดับการแสดงหมวดหมู่</div></div></div><div class="modal-body"><form id="admin-category-form">${editing?`<input type="hidden" name="categoryId" value="${esc(category.category_id)}">`:''}<div class="form-group"><label class="field-label">ชื่อหมวดหมู่ *</label><input class="field" name="name" required maxlength="100" value="${esc(category?.name||'')}" placeholder="ระบุชื่อหมวดหมู่"></div><div class="form-group"><label class="field-label">ลำดับการแสดง</label><input class="field" name="sortOrder" type="number" min="0" value="${esc(category?.sort_order??0)}" placeholder="0"></div></form></div>`);
@@ -3993,6 +3993,62 @@
             if(state.view==='account')render();
           }).catch(error=>toast(error.message||'โหลดข้อมูลบัญชีไม่สำเร็จ','error'));
         }
+        return;
+      }
+      if(a==='account-section'){
+        state.accountSection=String(b.dataset.section||'history');
+        state.accountOrderId='';
+        replaceAccountContentOnly();
+        return;
+      }
+      if(a==='view-order-details'){
+        state.accountOrderId=String(id||'');
+        state.accountSection='orders';
+        render();
+        window.scrollTo({top:0,behavior:'auto'});
+        return;
+      }
+      if(a==='back-order-list'){
+        state.accountOrderId='';
+        state.accountSection='orders';
+        render();
+        window.scrollTo({top:0,behavior:'auto'});
+        return;
+      }
+      if(a==='copy-value'){
+        const value=String(b.dataset.value||'');
+        if(!value)throw new Error('ไม่มีข้อมูลให้คัดลอก');
+        try{
+          if(navigator.clipboard&&navigator.clipboard.writeText)await navigator.clipboard.writeText(value);
+          else{const field=document.createElement('textarea');field.value=value;field.style.position='fixed';field.style.opacity='0';document.body.appendChild(field);field.select();document.execCommand('copy');field.remove();}
+          toast('คัดลอกข้อมูลแล้ว');
+        }catch(copyError){toast('ไม่สามารถคัดลอกได้ กรุณาคัดลอกด้วยตนเอง','error');}
+        return;
+      }
+      if(a==='contact-order-shop'){
+        const order=(state.account?.orders||[]).find(item=>String(item.orderId)===String(id));
+        if(!order?.shopId)throw new Error('ไม่พบข้อมูลร้านค้าสำหรับคำสั่งซื้อนี้');
+        openCustomerChatWidget(order.shopId,order.shopName||'ร้านค้า');
+        return;
+      }
+      if(a==='confirm-order-received'){
+        if(!await showConfirmDialog({title:'ยืนยันรับสินค้า',description:'ยืนยันว่าคุณได้รับสินค้าเรียบร้อยแล้วใช่หรือไม่? เมื่อยืนยันแล้วระบบจะปิดคำสั่งซื้อ',confirmLabel:'ยืนยันรับสินค้า'}))return;
+        await run('confirmOrderReceived',state.token,id);
+        await refreshAccount();
+        state.accountOrderId='';
+        state.accountSection='orders';
+        render();
+        toast('ยืนยันรับสินค้าเรียบร้อยแล้ว');
+        return;
+      }
+      if(a==='focus-profile-phone'){
+        const phoneField=document.getElementById('customer-profile-phone');
+        phoneField?.focus();
+        phoneField?.scrollIntoView({behavior:'smooth',block:'center'});
+        return;
+      }
+      if(a==='change-account-email'){
+        openModal('<div class="modal-head"><h2>เปลี่ยนอีเมล</h2><button type="button" class="close-btn" data-action="close-modal">×</button></div><div class="modal-body"><p class="small muted">ยืนยันด้วยรหัสผ่านปัจจุบันเพื่อเปลี่ยนอีเมลที่ใช้เข้าสู่ระบบ</p><form id="change-email-form"><div class="form-group"><label class="field-label">อีเมลใหม่</label><input class="field" type="email" name="email" required maxlength="160" placeholder="name@example.com"></div><div class="form-group"><label class="field-label">รหัสผ่านปัจจุบัน</label><input class="field" type="password" name="currentPassword" required autocomplete="current-password"></div><button class="btn primary block" type="submit">ยืนยันเปลี่ยนอีเมล</button></form></div>',true);
         return;
       }
       if(a==='change-password'){passwordModal();return}
@@ -4375,8 +4431,30 @@
         return;
       }
       if(f.id==='auth-form'){const data=Object.fromEntries(fd.entries());data.userAgent=navigator.userAgent||'';const mode=f.dataset.mode||'login';if(mode==='login'){state.authLoginDraft={identifier:String(data.identifier||''),password:String(data.password||'')};const r=await run('loginUser',data);if(r.requiresTwoFactor){state.authTwoFactorRequired=true;render();toast(r.message||'กรุณากรอกรหัสยืนยัน 2FA','info');$('#auth-form [name="twoFactorCode"]')?.focus();return;}state.authTwoFactorRequired=false;state.authLoginDraft=null;const accepted=await afterAuth(r.token,!!r.mustChangePassword,r.user||null);if(accepted===false)return;toast(r.mustChangePassword?'กรุณาตั้งรหัสผ่านใหม่ก่อนใช้งาน':'เข้าสู่ระบบสำเร็จ');return;}const requestedShopApplication=String(data.role||'')==='vendor';const r=await run('registerUser',data);state.authTwoFactorRequired=false;state.authLoginDraft=null;const accepted=await afterAuth(r.token,false,r.user||null);if(accepted===false)return;if(requestedShopApplication){state.view='account';await refreshAccount();render();}toast(r.message||'สมัครสมาชิกสำเร็จ');return}
-      if(f.id==='account-profile-form'){const data=Object.fromEntries(fd.entries());data.userAgent=navigator.userAgent||'';const updated=await run('updateMyAccountProfile',state.token,data);if(data.positionLabel)await run('updateAccountPreferences',state.token,{position_label:data.positionLabel});await refreshAccount();state.user=updated.user||state.user;replaceAccountContentOnly();if(state.user?.role==='customer')paintCustomerChatWidget();toast('บันทึกโปรไฟล์เรียบร้อย');return}
+      if(f.id==='account-profile-form'){
+        const data=Object.fromEntries(fd.entries());
+        const day=String(data.birthDay||''),month=String(data.birthMonth||''),year=String(data.birthYear||'');
+        data.birthDate=day&&month&&year?year+'-'+month.padStart(2,'0')+'-'+day.padStart(2,'0'):'';
+        delete data.birthDay;delete data.birthMonth;delete data.birthYear;
+        data.userAgent=navigator.userAgent||'';
+        const updated=await run('updateMyAccountProfile',state.token,data);
+        if(data.positionLabel)await run('updateAccountPreferences',state.token,{position_label:data.positionLabel});
+        await refreshAccount();state.user=updated.user||state.user;replaceAccountContentOnly();
+        if(state.user?.role==='customer')paintCustomerChatWidget();
+        toast('บันทึกโปรไฟล์เรียบร้อย');return;
+      }
       if(f.id==='account-bank-form'){const data=Object.fromEntries(fd.entries());const patch={bank_name:data.bankName,bank_account_name:data.bankAccountName};if(String(data.bankAccountNumber||'').trim())patch.bank_account_number=data.bankAccountNumber;await run('updateAccountPreferences',state.token,patch);await refreshAccount();replaceAccountContentOnly();toast('บันทึกบัญชีธนาคารแล้ว');return}
+      if(f.id==='account-address-form'){
+        const data=Object.fromEntries(fd.entries());
+        await run('updateAccountPreferences',state.token,{primary_address:data.primaryAddress||''});
+        await refreshAccount();replaceAccountContentOnly();toast('บันทึกที่อยู่แล้ว');return;
+      }
+      if(f.id==='change-email-form'){
+        const data=Object.fromEntries(fd.entries());
+        const updated=await run('changeAccountEmail',state.token,data.email,data.currentPassword);
+        await refreshAccount();state.user=updated.user||state.user;closeModal();replaceAccountContentOnly();
+        toast('เปลี่ยนอีเมลเรียบร้อยแล้ว');return;
+      }
       if(f.id==='shop-application-form'){await run('applyForShop',state.token,Object.fromEntries(fd.entries()));await refreshAccount();replaceAccountContentOnly();toast('ส่งคำขอเปิดร้านค้าแล้ว รอผู้ดูแลอนุมัติ');return}
       if(f.id==='forgot-request-form'){const data=Object.fromEntries(fd.entries());state.resetIdentifier=data.identifier;const r=await run('requestPasswordReset',data.identifier);state.authMode='reset-code';render();toast(r.message||'หากพบข้อมูลบัญชี ระบบจะส่งรหัสยืนยันไปยังอีเมล');return}
       if(f.id==='reset-password-form'){const data=Object.fromEntries(fd.entries());const r=await run('resetPasswordWithCode',data.identifier,data.code,data.newPassword);state.authMode='login';state.view='auth';render();toast(r.message||'เปลี่ยนรหัสผ่านแล้ว');return}
@@ -4387,9 +4465,10 @@
         const orderRows=[state.account?.orders,state.adminData?.orders,state.adminData?.recentOrders,state.adminData?.officialOrders].filter(Array.isArray).flat();
         const currentOrder=orderRows.find(item=>String(item.orderId||item.order_id)===String(data.orderId))||{};
         const trackingValue=String(data.tracking||currentOrder.trackingNumber||currentOrder.tracking_number||'').trim();
-        const rollback=optimisticPatchRows([state.account?.orders,state.adminData?.orders,state.adminData?.recentOrders,state.adminData?.officialOrders],data.orderId,['orderId','order_id'],{status:data.status,trackingNumber:trackingValue,tracking_number:trackingValue});
+        const carrierValue=String(data.shippingCarrier||currentOrder.shippingCarrier||'').trim();
+        const rollback=optimisticPatchRows([state.account?.orders,state.adminData?.orders,state.adminData?.recentOrders,state.adminData?.officialOrders],data.orderId,['orderId','order_id'],{status:data.status,trackingNumber:trackingValue,tracking_number:trackingValue,shippingCarrier:carrierValue});
         repaintOptimisticWorkspace();
-        try{await run('updateOrderStatus',state.token,data.orderId,data.status,trackingValue);}
+        try{await run('updateOrderStatus',state.token,data.orderId,data.status,trackingValue,carrierValue);}
         catch(error){rollback();repaintOptimisticWorkspace();throw error;}
         await finishWorkspaceSave({moduleId:state.view==='admin'?state.adminTab:'',refreshAccountData:state.view==='vendor',message:'อัปเดตคำสั่งซื้อแล้ว'});
         return;
