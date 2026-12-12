@@ -276,26 +276,32 @@
   }
   function shouldLoadActionButton(button){
     if(!button)return false;
-    // Submit controls are handled by the delegated submit listener; do not disable them before the browser submits.
+    // Native form submissions are handled by the submit listener so validation stays intact.
     if(button.form&&button.tagName==='BUTTON'&&button.type==='submit')return false;
     const action=String(button.dataset?.action||'').trim().toLowerCase();
     if(['nova-confirm-cancel','nova-confirm-overlay-close','nova-image-remove'].includes(action))return false;
     if(isSaveButton(button))return true;
     const label=String(button.textContent||button.value||button.getAttribute?.('aria-label')||'').trim();
-    const mutationAction=/(?:^|[-_])(?:confirm|approve|reject|refund|return-status|toggle|delete|remove|cancel|create|add|register|login|checkout|submit|reset|verify|clear|publish|archive|restore)(?:$|[-_])/i.test(action);
-    const mutationLabel=/(ยืนยัน|อนุมัติ|ปฏิเสธ|รับสินค้าแล้ว|คืนเงิน|ลบรายการ|สมัคร(?:สมาชิก|ผู้ขาย)?|เข้าสู่ระบบ|สั่งซื้อ|ส่งคำขอ|เผยแพร่|ยกเลิก)/i.test(label);
+    // Opening a screen, previewing evidence, copying, changing a tab or launching a form is intentionally immediate.
+    if(/(?:^|[-_])(?:view|open|edit|new|copy|back|focus|search|filter|sort|select|preview|show|detail|load|refresh|browse|account-section)(?:$|[-_])/i.test(action))return false;
+    // Cover state changes by action name, not just a small list of confirmation labels.
+    const mutationAction=/(?:^|[-_])(?:save|confirm|approve|reject|refund|return|toggle|status|feature|delete|remove|cancel|create|add|register|login|checkout|submit|reset|verify|clear|publish|archive|restore|revoke|rotate|test|send|process|follow|wishlist|block|pin|hide|adjust|payout|received|feature)(?:$|[-_])/i.test(action);
+    const mutationLabel=/(บันทึก|ยืนยัน|อนุมัติ|ปฏิเสธ|รับสินค้าแล้ว|คืนเงิน|ลบรายการ|ลบสินค้า|สมัคร(?:สมาชิก|ผู้ขาย)?|เข้าสู่ระบบ|สั่งซื้อ|ส่งคำขอ|เผยแพร่|ยกเลิก|เปิดใช้งาน|ปิดใช้งาน|ซ่อน|แสดง|คืนค่า|รีเซ็ต|เพิกถอน)/i.test(label);
     return mutationAction||mutationLabel;
   }
   function actionButtonLoadingLabel(button){
     const action=String(button?.dataset?.action||'').toLowerCase();
     const label=String(button?.textContent||button?.value||'');
-    if(/refund|คืนเงิน/i.test(action+' '+label))return 'กำลังบันทึกคืนเงิน...';
+    if(/refund|คืนเงิน|payout/i.test(action+' '+label))return 'กำลังบันทึกรายการเงิน...';
     if(/register|สมัคร/i.test(action+' '+label))return 'กำลังสมัคร...';
     if(/login|เข้าสู่ระบบ/i.test(action+' '+label))return 'กำลังเข้าสู่ระบบ...';
     if(/delete|remove|ลบ/i.test(action+' '+label))return 'กำลังลบ...';
     if(/cancel|ยกเลิก/i.test(action+' '+label))return 'กำลังยกเลิก...';
-    if(/confirm|approve|verify|return-status|ยืนยัน|อนุมัติ|รับสินค้าแล้ว/i.test(action+' '+label))return 'กำลังยืนยัน...';
-    if(/toggle|status|publish|archive/i.test(action+' '+label))return 'กำลังอัปเดต...';
+    if(/test|ตรวจสอบ/i.test(action+' '+label))return 'กำลังตรวจสอบ...';
+    if(/confirm|approve|verify|return|ยืนยัน|อนุมัติ|รับสินค้าแล้ว/i.test(action+' '+label))return 'กำลังยืนยัน...';
+    if(/toggle|status|feature|publish|archive|block|pin|hide/i.test(action+' '+label))return 'กำลังอัปเดต...';
+    if(/send|ส่ง/i.test(action+' '+label))return 'กำลังส่ง...';
+    if(/save|บันทึก/i.test(action+' '+label))return 'กำลังบันทึก...';
     return 'กำลังดำเนินการ...';
   }
   function beginActionButton(button){
@@ -3424,11 +3430,25 @@
       activeConfirmDialogResolve=resolve;
       root.innerHTML=`<div class="nova-center-dialog-backdrop" data-action="nova-confirm-overlay-close"><section class="nova-center-dialog" role="alertdialog" aria-modal="true" aria-labelledby="nova-confirm-dialog-title"><header class="nova-center-dialog-head"><div><h2 id="nova-confirm-dialog-title">${esc(cfg.title)}</h2><p>${esc(cfg.description)}</p></div><button type="button" class="nova-center-dialog-x" data-action="nova-confirm-cancel" aria-label="ปิด">×</button></header><div class="nova-center-dialog-foot"><button type="button" class="btn" data-action="nova-confirm-cancel">${esc(cfg.cancelLabel)}</button><button type="button" class="btn ${cfg.danger?'danger':'primary'}" data-action="nova-confirm-accept">${esc(cfg.confirmLabel)}</button></div></section></div>`;
       state.modal='center-confirm-dialog';document.body.classList.add('center-modal-open');
+      let confirming=false;
       const finish=value=>{const done=activeConfirmDialogResolve;activeConfirmDialogResolve=null;root.innerHTML='';state.modal=null;document.body.classList.remove('center-modal-open');if(done)done(value);};
-      root.querySelectorAll('[data-action="nova-confirm-cancel"]').forEach(el=>el.addEventListener('click',()=>finish(false)));
-      root.querySelector('[data-action="nova-confirm-accept"]')?.addEventListener('click',()=>finish(true));
-      root.querySelector('[data-action="nova-confirm-overlay-close"]')?.addEventListener('click',event=>{if(event.target===event.currentTarget)finish(false);});
-      requestAnimationFrame(()=>root.querySelector('[data-action="nova-confirm-accept"]')?.focus());
+      const cancelButtons=[...root.querySelectorAll('[data-action="nova-confirm-cancel"],[data-action="nova-confirm-overlay-close"]')];
+      const acceptButton=root.querySelector('[data-action="nova-confirm-accept"]');
+      cancelButtons.forEach(el=>el.addEventListener('click',event=>{
+        if(confirming){event.preventDefault();event.stopImmediatePropagation();return;}
+        if(el.dataset.action==='nova-confirm-overlay-close'&&event.target!==event.currentTarget)return;
+        finish(false);
+      }));
+      acceptButton?.addEventListener('click',async event=>{
+        if(confirming){event.preventDefault();event.stopImmediatePropagation();return;}
+        confirming=true;
+        startInlineButtonLoading(acceptButton,'กำลังยืนยัน...');
+        cancelButtons.forEach(el=>{el.disabled=true;el.style.pointerEvents='none';});
+        // Allow the inline spinner to paint before the caller starts its server action.
+        await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
+        finish(true);
+      });
+      requestAnimationFrame(()=>acceptButton?.focus());
     });
   }
   function closeModal(){if(state.passwordChangeRequired||(state.modal==='chat-broadcast-progress'&&state.chatBroadcastState?.sending))return;if(activeInputDialogResolve){const done=activeInputDialogResolve;activeInputDialogResolve=null;done(null);}if(activeConfirmDialogResolve){const done=activeConfirmDialogResolve;activeConfirmDialogResolve=null;done(false);}$('#modal-root').innerHTML='';state.modal=null;document.body.classList.remove('drawer-open','center-modal-open')}
@@ -4379,7 +4399,8 @@
     f.dataset.novaSubmitting='1';
     const isChatComposer=f.id==='chat-composer-form'||f.id==='customer-chat-composer-form';
     if(isChatComposer){if(f.id==='chat-composer-form')state.chatComposerSending=true;else state.customerChatComposerSending=true;}
-    const formLoadingButtons=getFormSubmitButtons(f).map(button=>startInlineButtonLoading(button,formLoadingLabel(f))).filter(Boolean);
+    const submitControls=[...getFormSubmitButtons(f),...(e.submitter&&e.submitter.tagName==='BUTTON'?[e.submitter]:[])];
+    const formLoadingButtons=[...new Set(submitControls)].map(button=>startInlineButtonLoading(button,formLoadingLabel(f))).filter(Boolean);
     try{
       await waitForImageUploads(f);
       const fd=new FormData(f);
