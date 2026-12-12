@@ -64,7 +64,7 @@
   const prefGet = key => { try { return window.localStorage.getItem(key) || ''; } catch(e) { return ''; } };
   const prefSet = (key,value) => { try { window.localStorage.setItem(key,value); } catch(e) {} };
   let savedGroups={};try{savedGroups=JSON.parse(prefGet('nova_sidebar_groups')||'{}')||{};}catch(e){}
-  const state = {token:storageGet('nova_token')||String(window.NOVA_PREAUTH_TOKEN||''),user:null,data:null,account:null,accountLoadedAt:0,accountStale:false,accountRequest:null,view:'store',authMode:'login',authTwoFactorRequired:false,authLoginDraft:null,resetIdentifier:'',category:'ทั้งหมด',query:'',sort:'popular',modal:null,cartOpen:false,wishlist:[],selectedProduct:null,editProduct:null,productImage:'',orders:[],adminTab:'dashboard',adminData:null,adminCache:{},adminCacheAt:{},adminRequests:{},memberDetail:null,memberReturnTab:'roles',passwordChangeRequired:false,chatThreadId:'',chatThreadMenuId:'',chatData:null,chatWorkspaceCache:{},chatThreadCache:{},chatRailTab:'chat',chatFilter:'all',chatPartyFilter:'all',chatSupportMode:false,chatSearch:'',chatNoteDraft:null,chatPollTimer:null,chatPollScope:'',chatPollBusy:false,chatPollVersion:0,chatLastSignature:'',chatMarkedThreads:{},chatPendingEcho:[],chatCrmExpanded:prefGet('nova_chat_crm_expanded')!=='0',chatEmojiOpen:false,chatAttachmentDraft:null,forceShopId:'',shopId:'',shopCategory:'ทั้งหมด',shopReturnView:'store',vendorTab:'overview',vendorCache:{},vendorCacheAt:{},vendorRequests:{},vendorModuleError:'',busy:false,theme:prefGet('nova_theme')||'light',sidebarCollapsed:prefGet('nova_sidebar_collapsed')==='1',mobileSidebarOpen:false,sidebarGroups:savedGroups,workspacePopover:'',sidebarNotificationCounts:{},sidebarNotificationTimer:null,chatOptimisticCRM:{},chatOptimisticThreadPrefs:{},chatQuickAutocomplete:null,
+  const state = {token:storageGet('nova_token')||String(window.NOVA_PREAUTH_TOKEN||''),user:null,data:null,account:null,accountLoadedAt:0,accountStale:false,accountRequest:null,view:'store',authMode:'login',authTwoFactorRequired:false,authLoginDraft:null,resetIdentifier:'',category:'ทั้งหมด',query:'',sort:'popular',modal:null,cartOpen:false,wishlist:[],selectedProduct:null,editProduct:null,productImage:'',orders:[],adminTab:'dashboard',adminData:null,adminCache:{},adminCacheAt:{},adminRequests:{},memberDetail:null,memberReturnTab:'roles',passwordChangeRequired:false,chatThreadId:'',chatThreadMenuId:'',chatData:null,chatWorkspaceCache:{},chatThreadCache:{},chatRailTab:'chat',chatFilter:'all',chatPartyFilter:'all',chatSupportMode:false,chatSearch:'',chatNoteDraft:null,chatPollTimer:null,chatPollScope:'',chatPollBusy:false,chatPollQueued:false,chatPollQueuedOptions:null,chatPollVersion:0,chatLastSignature:'',chatMarkedThreads:{},chatPendingEcho:[],chatCrmExpanded:prefGet('nova_chat_crm_expanded')!=='0',chatEmojiOpen:false,chatAttachmentDraft:null,forceShopId:'',shopId:'',shopCategory:'ทั้งหมด',shopReturnView:'store',vendorTab:'overview',vendorCache:{},vendorCacheAt:{},vendorRequests:{},vendorModuleError:'',busy:false,theme:prefGet('nova_theme')||'light',sidebarCollapsed:prefGet('nova_sidebar_collapsed')==='1',mobileSidebarOpen:false,sidebarGroups:savedGroups,workspacePopover:'',sidebarNotificationCounts:{},sidebarNotificationTimer:null,chatOptimisticCRM:{},chatOptimisticThreadPrefs:{},chatQuickAutocomplete:null,
     customerChatOpen:false,customerChatExpanded:false,customerChatSelectedThreadId:'',customerChatData:null,customerChatTargetShopId:'',customerChatContextProductId:'',customerChatPinnedProduct:null,customerChatInquiryProduct:null,customerChatInquiryProducts:[],customerChatInquiryHidden:false,customerChatDraft:'',customerChatAttachment:null,customerChatAttachedOrder:'',customerChatEmojiOpen:false,customerChatProductPickerOpen:false,customerChatOrderPickerOpen:false,customerChatPinnedCollapsed:false,customerChatShowThreadList:true,customerChatSearch:'',customerChatFilter:'all',customerChatProductSearch:'',customerChatPickerSelectedId:'',customerChatPickerSelectedIds:[],customerChatHeaderPopoverOpen:false,customerChatProductSending:false,customerChatPollTimer:null,customerChatPollBusy:false,customerChatSignature:'',customerChatLastPoll:0,chatHistoryLoading:false,vendorLoadingModule:'',cartSelectedProductIds:null,cartCouponCode:'',cartCouponPreview:null,cartCouponBusy:false,bootBusy:false,workspaceInitialLoading:false,announcementDismissed:{},pendingWorkspaceViewport:null};
   function readWorkspaceRoute(){
     try{const raw=storageGet('nova_workspace_route')||prefGet('nova_workspace_route')||'{}';return JSON.parse(raw)||{};}catch(e){return {};}
@@ -2488,7 +2488,7 @@
   }
   function stopChatRealtime(){
     if(state.chatPollTimer){clearInterval(state.chatPollTimer);state.chatPollTimer=null;}
-    state.chatPollScope='';state.chatPollBusy=false;state.chatHistoryLoading=false;state.chatPollVersion=(state.chatPollVersion||0)+1;
+    state.chatPollScope='';state.chatPollBusy=false;state.chatPollQueued=false;state.chatPollQueuedOptions=null;state.chatHistoryLoading=false;state.chatPollVersion=(state.chatPollVersion||0)+1;
   }
   function chatDataSignature(data){return JSON.stringify({threads:(data?.threads||[]).map(t=>[t.threadId,t.latestAt,t.latestText,t.unreadCount,t.messageCount]),supportThread:data?.supportThread?.latestAt||'',selected:(data?.selectedMessages||[]).map(m=>[m.messageId,m.createdAt,m.message,m.attachmentUrl,m.senderName,m.readByAdmin,m.readByVendor,m.readByCustomer]),selectedThreadId:data?.selectedThreadId,hasMoreMessages:!!data?.hasMoreMessages,notes:(data?.notes||[]).map(n=>[n.noteId,n.updatedAt,n.note]),crm:(data?.threads||[]).map(t=>[t.threadId,t.crm?.displayName,t.crm?.status,t.crm?.assigneeId,t.crm?.blocked,t.crm?.pinned,t.crm?.hidden,t.crm?.rank,t.crm?.promotionStatus,(t.crm?.tags||[]).join('|')]),quickReplies:(data?.quickReplies||[]).map(q=>[q.quickReplyId,q.updatedAt,q.keyword,q.category,q.message])});}
   function playChatNotificationSound(){
@@ -2525,7 +2525,12 @@
     }
   }
   async function fetchChatWorkspace(options={}){
-    const scope=activeChatScope();if(!scope||!state.token||state.chatPollBusy||state.chatHistoryLoading)return null;
+    const scope=activeChatScope();if(!scope||!state.token||state.chatHistoryLoading)return null;
+    if(state.chatPollBusy){
+      state.chatPollQueued=true;
+      state.chatPollQueuedOptions=options;
+      return null;
+    }
     const pollVersion=state.chatPollVersion||0;const requestToken=state.token;
     const requestedThreadId=state.chatThreadId;
     const requestedSupportMode=!!state.chatSupportMode;
@@ -2589,7 +2594,17 @@
       }
       return data;
     }catch(err){if(options.initial&&pollVersion===(state.chatPollVersion||0))toast('เชื่อมต่อแชตไม่สำเร็จ: '+(err?.message||String(err)),'error');return null;}
-    finally{if(pollVersion===(state.chatPollVersion||0)){state.chatPollBusy=false;if(state.chatLoading){state.chatLoading=false;if(options.paint!==false&&!state.chatData)renderChatWorkspace();}}}
+    finally{
+      if(pollVersion===(state.chatPollVersion||0)){
+        state.chatPollBusy=false;
+        if(state.chatLoading){state.chatLoading=false;if(options.paint!==false&&!state.chatData)renderChatWorkspace();}
+        if(state.chatPollQueued){
+          const queuedOptions=state.chatPollQueuedOptions||{paint:true};
+          state.chatPollQueued=false;state.chatPollQueuedOptions=null;
+          if(activeChatScope()===scope)Promise.resolve().then(()=>fetchChatWorkspace(queuedOptions));
+        }
+      }
+    }
   }
   function syncChatRealtime(){
     const scope=activeChatScope();
@@ -3707,7 +3722,6 @@
           // First visit loads from Sheets. Returning to a visited thread uses its cached messages;
           // the existing five-second realtime poll refreshes it without blocking the UI.
           if(!restoredThread)await fetchChatWorkspace({paint:true,scrollToBottom:true});
-          markRead;
         }else renderChatWorkspace({scrollToBottom:true});
         return
       }
