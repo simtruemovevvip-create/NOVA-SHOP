@@ -3730,3 +3730,69 @@ body[data-theme="dark"] .seller-row-actions .btn{border-color:#394657}
   .account-profile-birthday .field{font-size:11px;padding:7px 5px}
   .account-profile-radio-group{gap:14px}
 }
+
+
+/* NOVA SHOP — make the two profile content columns visually distinct. */
+.account-profile-columns{
+  grid-template-columns:minmax(0,7fr) minmax(245px,3fr);
+  background:#fff;
+  border-top:1px solid #eef2f7;
+  align-items:stretch;
+}
+.account-profile-form-column{
+  position:relative;
+  min-width:0;
+  padding:26px 30px 30px 26px;
+  background:#fff;
+}
+.account-profile-section-heading{
+  display:flex;align-items:center;gap:11px;
+  margin:0 0 23px;padding:0 0 15px;
+  border-bottom:1px solid #eef2f7;
+}
+.account-profile-section-heading-icon{
+  width:34px;height:34px;flex:0 0 34px;
+  display:grid;place-items:center;border-radius:9px;
+  background:#eff6ff;color:#2563EB;font-size:14px;
+}
+.account-profile-section-heading>div{display:grid;gap:3px;min-width:0}
+.account-profile-section-heading b{color:#1f2937;font-size:13px;font-weight:750}
+.account-profile-section-heading small{color:#94a3b8;font-size:10px;line-height:1.5}
+.account-profile-photo-column{
+  position:relative;
+  min-width:0;
+  padding:28px 20px 30px;
+  border-left:2px solid #dbeafe;
+  background:#F8FAFC;
+  box-shadow:inset 6px 0 14px rgba(37,99,235,.025);
+}
+.account-profile-photo-column .account-photo-title{
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  width:100%;margin:0 0 22px;padding:0 0 15px;
+  border-bottom:1px solid #e5eaf1;
+  color:#334155;font-size:13px;font-weight:750;
+}
+.account-profile-photo-column .account-photo-title:before{
+  content:"";display:block;width:7px;height:7px;border-radius:50%;background:#2563EB;
+}
+.account-profile-photo-upload{margin-top:6px}
+.account-profile-photo-upload .nova-image-upload-help{color:#64748b}
+.account-profile-form-column .account-profile-row:last-of-type{margin-bottom:0}
+@media(max-width:920px){
+  .account-profile-columns{grid-template-columns:minmax(0,1fr) 225px}
+  .account-profile-form-column{padding:23px 20px}
+  .account-profile-section-heading{margin-bottom:19px}
+  .account-profile-photo-column{padding:25px 14px}
+}
+@media(max-width:720px){
+  .account-profile-columns{grid-template-columns:minmax(0,1fr);border-top:0}
+  .account-profile-photo-column{
+    grid-row:1;border-left:0;border-bottom:2px solid #dbeafe;
+    padding:19px 15px 21px;background:#F8FAFC;box-shadow:none;
+  }
+  .account-profile-photo-column .account-photo-title{
+    margin:0 0 12px;padding:0 0 10px;
+  }
+  .account-profile-form-column{grid-row:2;padding:21px 15px 24px}
+  .account-profile-section-heading{margin-bottom:17px}
+}
