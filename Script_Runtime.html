@@ -279,13 +279,14 @@
     // Native form submissions are handled by the submit listener so validation stays intact.
     if(button.form&&button.tagName==='BUTTON'&&button.type==='submit')return false;
     const action=String(button.dataset?.action||'').trim().toLowerCase();
-    if(['nova-confirm-cancel','nova-confirm-overlay-close','nova-image-remove'].includes(action))return false;
+    // The confirmation dialog owns its own loading state; the parent action button stays busy while the request runs.
+    if(['nova-confirm-cancel','nova-confirm-overlay-close','nova-confirm-accept','nova-image-remove'].includes(action))return false;
     if(isSaveButton(button))return true;
     const label=String(button.textContent||button.value||button.getAttribute?.('aria-label')||'').trim();
     // Opening a screen, previewing evidence, copying, changing a tab or launching a form is intentionally immediate.
     if(/(?:^|[-_])(?:view|open|edit|new|copy|back|focus|search|filter|sort|select|preview|show|detail|load|refresh|browse|account-section)(?:$|[-_])/i.test(action))return false;
     // Cover state changes by action name, not just a small list of confirmation labels.
-    const mutationAction=/(?:^|[-_])(?:save|confirm|approve|reject|refund|return|toggle|status|feature|delete|remove|cancel|create|add|register|login|checkout|submit|reset|verify|clear|publish|archive|restore|revoke|rotate|test|send|process|follow|wishlist|block|pin|hide|adjust|payout|received|feature)(?:$|[-_])/i.test(action);
+    const mutationAction=/(?:^|[-_])(?:save|confirm|approve|reject|refund|return|toggle|status|feature|delete|remove|cancel|create|add|register|login|checkout|submit|reset|verify|clear|publish|archive|restore|revoke|rotate|test|send|process|follow|wishlist|block|pin|hide|adjust|payout|received|setup|disable|enable|generate|tag|assign|buy)(?:$|[-_])/i.test(action);
     const mutationLabel=/(บันทึก|ยืนยัน|อนุมัติ|ปฏิเสธ|รับสินค้าแล้ว|คืนเงิน|ลบรายการ|ลบสินค้า|สมัคร(?:สมาชิก|ผู้ขาย)?|เข้าสู่ระบบ|สั่งซื้อ|ส่งคำขอ|เผยแพร่|ยกเลิก|เปิดใช้งาน|ปิดใช้งาน|ซ่อน|แสดง|คืนค่า|รีเซ็ต|เพิกถอน)/i.test(label);
     return mutationAction||mutationLabel;
   }
