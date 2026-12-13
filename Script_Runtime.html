@@ -952,7 +952,6 @@
   let storeHeroTimer=null;
   let flashSaleTimer=null;
   let storeHeroPaused=false;
-  let storeCategoryPage=0;
 
   function renderStoreAuthModal(){
     const root=$('#modal-root');
@@ -1009,17 +1008,6 @@
     const next=root.querySelector('[data-action="store-hero-next"]');
     if(previous)previous.disabled=slides.length<2;
     if(next)next.disabled=slides.length<2;
-  }
-  function updateStoreCategoryCarousel(){
-    const track=$('#nova-category-pages-track');
-    if(!track)return;
-    const pages=track.children.length;
-    storeCategoryPage=Math.max(0,Math.min(storeCategoryPage,Math.max(0,pages-1)));
-    track.style.transform=`translate3d(-${storeCategoryPage*100}%,0,0)`;
-    const previous=$('[data-action="store-category-prev"]');
-    const next=$('[data-action="store-category-next"]');
-    if(previous)previous.disabled=storeCategoryPage<=0;
-    if(next)next.disabled=storeCategoryPage>=pages-1;
   }
   function initStorefrontWidgets(){
     if(storeHeroTimer){clearInterval(storeHeroTimer);storeHeroTimer=null;}
@@ -4378,8 +4366,6 @@
       if(a==='store-hero-prev'){storeHeroIndex--;updateStoreHeroCarousel();return;}
       if(a==='store-hero-next'){storeHeroIndex++;updateStoreHeroCarousel();return;}
       if(a==='store-hero-dot'){storeHeroIndex=Number(b.dataset.index)||0;updateStoreHeroCarousel();return;}
-      if(a==='store-category-prev'){storeCategoryPage--;updateStoreCategoryCarousel();return;}
-      if(a==='store-category-next'){storeCategoryPage++;updateStoreCategoryCarousel();return;}
       if(a==='store-seller-centre'){
         if(!state.user){openStoreAuthModal('vendor');return;}
         if(state.user.role==='vendor'){storeProfileMenuOpen=false;state.view='vendor';activateVendorModule(state.vendorTab,false).catch(()=>{});return;}
