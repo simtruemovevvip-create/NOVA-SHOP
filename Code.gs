@@ -637,10 +637,11 @@ function requestPasswordReset(identifier) {
     const code = String((parseInt(Utilities.getUuid().replace(/-/g,'').slice(0,12),16) % 900000) + 100000);
     const created = now_();
     append_(ss,'PasswordResets',{reset_id:id_('RST'),user_id:user.user_id,code_hash:passwordHash_(code,user.user_id),expires_at:new Date(Date.now()+10*60000).toISOString(),attempts:0,used:false,created_at:created});
-    const subject = 'รหัสยืนยันการตั้งรหัสผ่านใหม่ - NOVA SHOP';
-    const body = 'เราได้รับคำขอตั้งรหัสผ่านใหม่สำหรับบัญชี NOVA SHOP ของคุณ\n\nรหัสยืนยัน: '+code+'\nรหัสนี้ใช้งานได้ 10 นาที และใช้ได้ครั้งเดียว\n\nหากคุณไม่ได้ร้องขอ สามารถละเว้นอีเมลฉบับนี้ได้';
-    const htmlBody = '<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;color:#333"><h2 style="color:#ee4d2d">NOVA SHOP</h2><p>เราได้รับคำขอตั้งรหัสผ่านใหม่สำหรับบัญชีของคุณ</p><div style="font-size:30px;font-weight:bold;letter-spacing:8px;background:#fff3ef;padding:18px;text-align:center;border-radius:10px">'+code+'</div><p>รหัสนี้ใช้งานได้ <b>10 นาที</b> และใช้ได้เพียงครั้งเดียว</p><p style="color:#888;font-size:12px">หากคุณไม่ได้ร้องขอ สามารถละเว้นอีเมลฉบับนี้ได้</p></div>';
-    try { MailApp.sendEmail({to:user.email,subject,body,htmlBody,name:'NOVA SHOP'}); }
+    const brandName=platformBrandName_(ss);
+    const subject = 'รหัสยืนยันการตั้งรหัสผ่านใหม่'+(brandName?' - '+brandName:'');
+    const body = 'เราได้รับคำขอตั้งรหัสผ่านใหม่สำหรับบัญชี'+(brandName?' '+brandName:'')+' ของคุณ\n\nรหัสยืนยัน: '+code+'\nรหัสนี้ใช้งานได้ 10 นาที และใช้ได้ครั้งเดียว\n\nหากคุณไม่ได้ร้องขอ สามารถละเว้นอีเมลฉบับนี้ได้';
+    const htmlBody = '<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;color:#333">'+(brandName?'<h2>'+clean_(brandName,160)+'</h2>':'')+'<p>เราได้รับคำขอตั้งรหัสผ่านใหม่สำหรับบัญชีของคุณ</p><div style="font-size:30px;font-weight:bold;letter-spacing:8px;background:#eff6ff;padding:18px;text-align:center;border-radius:10px">'+code+'</div><p>รหัสนี้ใช้งานได้ <b>10 นาที</b> และใช้ได้เพียงครั้งเดียว</p><p style="color:#888;font-size:12px">หากคุณไม่ได้ร้องขอ สามารถละเว้นอีเมลฉบับนี้ได้</p></div>';
+    try { const mailOptions={to:user.email,subject,body,htmlBody};if(brandName)mailOptions.name=brandName;MailApp.sendEmail(mailOptions); }
     catch(mailError) {
       const latest = records_(ss,'PasswordResets').filter(r => r.user_id===user.user_id && String(r.used)!=='true').sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))[0];
       if (latest) updateById_(ss,'PasswordResets','reset_id',latest.reset_id,{used:true});
@@ -891,10 +892,11 @@ function requestAccountEmailChange(token,newEmail){
     const code=String((parseInt(Utilities.getUuid().replace(/-/g,'').slice(0,12),16)%900000)+100000);
     const changeId=id_('EMC');
     append_(ss,'AccountEmailChanges',{change_id:changeId,user_id:user.user_id,target_email:email,code_hash:passwordHash_(code,user.user_id),expires_at:new Date(Date.now()+10*60000).toISOString(),attempts:0,used:false,created_at:now});
-    const subject='รหัสยืนยันการเปลี่ยนอีเมล - NOVA SHOP';
-    const body='คุณได้ร้องขอเปลี่ยนอีเมลบัญชี NOVA SHOP\n\nอีเมลใหม่: '+email+'\nรหัสยืนยัน: '+code+'\nรหัสนี้มีอายุ 10 นาทีและใช้ได้ครั้งเดียว\n\nหากคุณไม่ได้เป็นผู้ร้องขอ โปรดละเว้นอีเมลฉบับนี้';
-    const htmlBody='<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;color:#1f2937"><h2 style="color:#2563eb">NOVA SHOP</h2><p>รหัสยืนยันสำหรับเปลี่ยนอีเมลบัญชีเป็น <b>'+email+'</b></p><div style="font-size:30px;font-weight:bold;letter-spacing:8px;background:#eff6ff;padding:18px;text-align:center;border-radius:10px">'+code+'</div><p>รหัสนี้มีอายุ <b>10 นาที</b> และใช้ได้ครั้งเดียว</p><p style="color:#64748b;font-size:12px">หากคุณไม่ได้เป็นผู้ร้องขอ โปรดละเว้นอีเมลฉบับนี้</p></div>';
-    try{MailApp.sendEmail({to:email,subject,body,htmlBody,name:'NOVA SHOP'});}
+    const brandName=platformBrandName_(ss);
+    const subject='รหัสยืนยันการเปลี่ยนอีเมล'+(brandName?' - '+brandName:'');
+    const body='คุณได้ร้องขอเปลี่ยนอีเมลบัญชี'+(brandName?' '+brandName:'')+'\n\nอีเมลใหม่: '+email+'\nรหัสยืนยัน: '+code+'\nรหัสนี้มีอายุ 10 นาทีและใช้ได้ครั้งเดียว\n\nหากคุณไม่ได้เป็นผู้ร้องขอ โปรดละเว้นอีเมลฉบับนี้';
+    const htmlBody='<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;color:#1f2937">'+(brandName?'<h2>'+clean_(brandName,160)+'</h2>':'')+'<p>รหัสยืนยันสำหรับเปลี่ยนอีเมลบัญชีเป็น <b>'+email+'</b></p><div style="font-size:30px;font-weight:bold;letter-spacing:8px;background:#eff6ff;padding:18px;text-align:center;border-radius:10px">'+code+'</div><p>รหัสนี้มีอายุ <b>10 นาที</b> และใช้ได้ครั้งเดียว</p><p style="color:#64748b;font-size:12px">หากคุณไม่ได้เป็นผู้ร้องขอ โปรดละเว้นอีเมลฉบับนี้</p></div>';
+    try{const mailOptions={to:email,subject,body,htmlBody};if(brandName)mailOptions.name=brandName;MailApp.sendEmail(mailOptions);}
     catch(mailError){updateById_(ss,'AccountEmailChanges','change_id',changeId,{used:true});throw new Error('ส่งรหัสยืนยันไม่สำเร็จ กรุณาตรวจสอบสิทธิ์ MailApp และลองอีกครั้ง');}
     logActivity_(ss,user.user_id,user.role,'REQUEST_EMAIL_CHANGE',{targetEmail:email});
     return ok_({email,message:'ส่งรหัสยืนยันไปยังอีเมลใหม่แล้ว'});
