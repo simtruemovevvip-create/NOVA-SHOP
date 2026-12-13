@@ -1067,7 +1067,7 @@
     const settings=state.data?.settings||{};
     const shops=Array.isArray(state.data?.shops)?state.data.shops:[];
     const officialShop=shops.find(shop=>shop.isOfficial===true||String(shop.shopId||'')===String(settings.official_shop_id||''));
-    const name=String(settings.platform_name||officialShop?.name||'').trim();
+    const name=String(officialShop?.name||settings.platform_name||'').trim();
     const description=String(officialShop?.description||'').trim();
     const logoValue=officialShop?.logoUrl||settings.platform_logo_url||settings.platformLogoUrl||settings.logo_url||settings.logoUrl||settings.logo||'';
     const logoSource=normalizeProductImageSource(logoValue);
@@ -1402,7 +1402,7 @@
     return '<main class="wrap nova-shop-storefront"><div class="nova-shop-back-row"><button type="button" class="btn sm" data-action="shop-back">← กลับ</button></div>'+
       '<section class="nova-shop-header"><div class="nova-shop-identity-panel">'+
       '<div class="nova-shop-identity-logo">'+shopLogo+'</div><div class="nova-shop-identity-copy"><h1>'+esc(shop.name||'ร้านค้า')+'</h1>'+
-      '<p>'+esc(shop.description||'ร้านค้าออนไลน์บน NOVA SHOP')+'</p><small>เข้าสู่ระบบล่าสุด '+esc(relativeShopTime(shop.lastLoginAt))+'</small></div>'+
+      '<p>'+esc(shop.description||'ร้านค้าออนไลน์')+'</p><small>เข้าสู่ระบบล่าสุด '+esc(relativeShopTime(shop.lastLoginAt))+'</small></div>'+
       '<div class="nova-shop-header-actions"><button type="button" class="nova-shop-outline-btn" data-action="shop-follow" data-id="'+esc(shopId)+'" '+(!canFollow||String(shop.status||'approved')!=='approved'?'disabled':'')+'>'+(followed?'✓ กำลังติดตาม':'+ ติดตาม')+'</button>'+
       '<button type="button" class="nova-shop-outline-btn" data-action="shop-chat" data-id="'+esc(shopId)+'" '+(!isCustomer?'disabled':'')+'>พูดคุย</button></div></div>'+
       '<div class="nova-shop-metrics">'+stats.map(item=>'<div class="nova-shop-metric"><span class="nova-shop-metric-icon">'+item[0]+'</span><div><small>'+item[1]+'</small><b>'+item[2]+'</b></div></div>').join('')+'</div></section>'+
