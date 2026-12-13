@@ -1037,7 +1037,8 @@
     if(!viewport||!track)return;
     const visibleColumns=window.matchMedia('(max-width:700px)').matches?5:10;
     const columnWidth=Math.max(1,viewport.clientWidth/visibleColumns);
-    track.style.gridAutoColumns=columnWidth+'px';
+    const columnWidthCss=columnWidth+'px';
+    if(track.style.gridAutoColumns!==columnWidthCss)track.style.gridAutoColumns=columnWidthCss;
 
     const maxScroll=Math.max(0,viewport.scrollWidth-viewport.clientWidth);
     const current=Math.max(0,viewport.scrollLeft);
@@ -1054,6 +1055,14 @@
     const step=Math.max(1,viewport.clientWidth*0.8);
     const target=direction>0?Math.min(maxScroll,current+step):Math.max(0,current-step);
     viewport.scrollTo({left:target,behavior:'smooth'});
+  }
+  let storeCategoryResizeBound=false;
+  function bindStoreCategoryResize(){
+    if(storeCategoryResizeBound)return;
+    storeCategoryResizeBound=true;
+    window.addEventListener('resize',()=>{
+      if($('#nova-category-viewport'))updateStoreCategoryCarousel();
+    },{passive:true});
   }
   function initStorefrontWidgets(){
     if(storeHeroTimer){clearInterval(storeHeroTimer);storeHeroTimer=null;}
@@ -1074,6 +1083,7 @@
         },4000);
       }
     }
+    bindStoreCategoryResize();
     const categoryViewport=$('#nova-category-viewport');
     if(categoryViewport){
       categoryViewport.addEventListener('scroll',updateStoreCategoryCarousel,{passive:true});
