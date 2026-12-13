@@ -1000,11 +1000,13 @@
   }
   function openStoreAuthModal(mode='login'){
     storeProfileMenuOpen=false;
-    storeAuthModalOpen=true;
+    storeAuthModalOpen=false;
     state.authMode=mode||'login';
+    state.authQrMode=false;
     state.authTwoFactorRequired=false;
     state.authLoginDraft=null;
-    renderStoreAuthModal();
+    state.view='auth';
+    render();
   }
   function closeStoreAuthModal(){
     storeAuthModalOpen=false;
@@ -1228,6 +1230,82 @@
     const isForgot=mode==='forgot';
     const isReset=mode==='reset-code';
     const title=isForgot?'ลืมรหัสผ่าน':isReset?'ตั้งรหัสผ่านใหม่':isRegister?(isVendor?'สมัครเปิดร้านค้า':'สมัครสมาชิก'):'เข้าสู่ระบบ';
+    if(mode==='login'){
+      const rememberedIdentifier=prefGet('nova_remember_identifier')||'';
+      const loginBrandMarkup=brandIdentityMarkup||'<span class="nova-login-brand-name">NOVA SHOP</span>';
+      const loginContent=state.authQrMode
+        ? `<div class="nova-login-qr-state">
+            <div class="nova-login-qr-art" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+            <b>การเข้าสู่ระบบด้วย QR Code</b>
+            <p>ขณะนี้ NOVA SHOP ยังไม่ได้เปิดใช้งานบริการเข้าสู่ระบบด้วย QR Code</p>
+            <small>กรุณาเข้าสู่ระบบด้วยชื่อบัญชีและรหัสผ่าน หรือกลับมาใช้วิธีนี้เมื่อระบบรองรับ</small>
+            <button type="button" class="nova-login-qr-back" data-action="auth-qr-toggle">กลับไปเข้าสู่ระบบด้วยรหัสผ่าน</button>
+          </div>`
+        : `<form id="auth-form" data-mode="login" class="nova-login-form">
+            <div class="form-group">
+              <input class="field nova-login-input" name="identifier" autocomplete="username" required placeholder="หมายเลขโทรศัพท์ / Email / ชื่อผู้ใช้" value="${esc(state.authLoginDraft?.identifier||rememberedIdentifier)}" aria-label="หมายเลขโทรศัพท์ อีเมล หรือชื่อผู้ใช้">
+            </div>
+            <div class="form-group">
+              <div class="password-input-wrap nova-login-password-wrap">
+                <input class="field nova-login-input" type="password" name="password" autocomplete="current-password" required placeholder="รหัสผ่าน" value="${esc(state.authLoginDraft?.password||'')}" aria-label="รหัสผ่าน">
+                <button type="button" class="password-eye-button" data-password-toggle aria-label="แสดงรหัสผ่าน" aria-pressed="false"><svg class="password-eye-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                <button type="button" class="nova-login-forgot" data-auth-mode="forgot">Forgot?</button>
+              </div>
+            </div>
+            ${state.authTwoFactorRequired?`<div class="form-group auth-two-factor-step"><label class="field-label">รหัสยืนยัน 2FA</label><input class="field nova-login-input" name="twoFactorCode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required placeholder="รหัส 6 หลักจาก Authenticator"><small class="field-help">บัญชีนี้เปิดใช้การยืนยันตัวตนสองชั้น กรุณากรอกรหัสจากแอป Authenticator</small></div>`:''}
+            <button class="btn primary block nova-login-submit" type="submit">เข้าสู่ระบบ</button>
+            <div class="nova-login-remember-row">
+              <label class="nova-login-remember"><input type="checkbox" name="rememberLogin" value="1" ${rememberedIdentifier?'checked':''}><span>จดจำการเข้าสู่ระบบ</span></label>
+              <span class="nova-login-help-tip" title="ระบบจะจดจำเฉพาะชื่อบัญชีบนอุปกรณ์นี้ ไม่บันทึกรหัสผ่าน" aria-label="ระบบจะจดจำเฉพาะชื่อบัญชี ไม่บันทึกรหัสผ่าน">?</span>
+            </div>
+          </form>
+          <div class="nova-login-divider"><span>หรือ</span></div>
+          <div class="nova-login-social">
+            <button type="button" disabled title="ยังไม่ได้เชื่อมต่อ Facebook Login"><span class="nova-login-facebook-mark">f</span>Facebook</button>
+            <button type="button" disabled title="ยังไม่ได้เชื่อมต่อ Google Login"><span class="nova-login-google-mark">G</span>Google</button>
+          </div>
+          <p class="nova-login-terms">การเข้าสู่ระบบแสดงว่าคุณยอมรับ <span>เงื่อนไขการให้บริการ</span> และ <span>นโยบายความเป็นส่วนตัว</span> ของ ${esc(brandName||'NOVA SHOP')}</p>
+          <div class="nova-login-register">เพิ่งเคยเข้ามาใน ${esc(brandName||'NOVA SHOP')} ใช่หรือไม่? <button type="button" data-auth-mode="register">สมัครใหม่</button></div>`;
+      return `<main class="nova-login-page">
+        <header class="nova-login-head">
+          <div class="nova-login-head-inner">
+            <div class="nova-login-head-left">
+              <button type="button" class="nova-login-brand" data-view="store" aria-label="กลับหน้าร้าน">${loginBrandMarkup}</button>
+              <span class="nova-login-head-divider"></span>
+              <span class="nova-login-head-title">เข้าสู่ระบบ</span>
+            </div>
+            <button type="button" class="nova-login-help" data-action="login-help">ต้องการความช่วยเหลือ?</button>
+          </div>
+        </header>
+        <section class="nova-login-stage">
+          <div class="nova-login-inner">
+            <section class="nova-login-promo">
+              <div class="nova-login-bag" aria-hidden="true">🛍</div>
+              <h1>${esc(brandName||'NOVA SHOP')}</h1>
+              <p class="nova-login-promo-line"><span></span> ช้อปง่าย ครบ จบในที่เดียว <span></span></p>
+              <div class="nova-login-download-title"><i></i> ดาวน์โหลดแอป <i></i></div>
+              <div class="nova-login-app-badges" aria-label="ช่องทางดาวน์โหลดแอปที่กำลังพัฒนา">
+                <span><b>App Store</b><small>เร็ว ๆ นี้</small></span>
+                <span><b>Google Play</b><small>เร็ว ๆ นี้</small></span>
+                <span><b>AppGallery</b><small>เร็ว ๆ นี้</small></span>
+              </div>
+              <div class="nova-login-domain">${esc(brandName||'NOVA SHOP')} · Marketplace</div>
+            </section>
+            <section class="nova-login-card">
+              <div class="nova-login-card-head">
+                <h2>เข้าสู่ระบบ</h2>
+                <button type="button" class="nova-login-qr-toggle ${state.authQrMode?'is-active':''}" data-action="auth-qr-toggle" aria-pressed="${state.authQrMode?'true':'false'}">
+                  <span class="nova-login-qr-icon" aria-hidden="true">▦</span>
+                  <span>เข้าสู่ระบบด้วย QR Code</span>
+                </button>
+              </div>
+              ${loginContent}
+            </section>
+          </div>
+        </section>
+        <footer class="nova-login-footer">© ${new Date().getFullYear()} ${esc(brandName||'NOVA SHOP')} · สงวนลิขสิทธิ์</footer>
+      </main>`;
+    }
     let form='';
     if(mode==='login'){
       form=`<form id="auth-form" data-mode="login">
@@ -3814,7 +3892,7 @@
     document.documentElement.classList.remove('nova-workspace-mode');
     document.body.classList.toggle('nova-account-mode',state.view==='account');
     document.documentElement.classList.toggle('nova-account-mode',state.view==='account');
-    let content=state.view==='account'?accountPage():state.view==='shop'?shopStorefrontPage():store();$('#app').innerHTML=(state.view==='account'?accountBackOnlyBar():nav())+content+customerChatWidgetMarkup();$('#modal-root').innerHTML='';state.modal=null;document.body.classList.remove('drawer-open');requestAnimationFrame(()=>enhanceWorkspaceTables());initStorefrontWidgets();if(storeAuthModalOpen)renderStoreAuthModal();if(state.cartOpen)renderCart();syncGlobalState();
+    let content=state.view==='account'?accountPage():state.view==='shop'?shopStorefrontPage():store();$('#app').innerHTML=(state.view==='account'?accountBackOnlyBar():nav())+content+customerChatWidgetMarkup();$('#modal-root').innerHTML='';state.modal=null;document.body.classList.remove('drawer-open');requestAnimationFrame(()=>enhanceWorkspaceTables());initStorefrontWidgets();if(state.cartOpen)renderCart();syncGlobalState();
   }
   function openModal(content,wide=false){
     const template=document.createElement('template');
@@ -4399,7 +4477,7 @@
         state.view=targetView;state.cartOpen=false;render();return;
       }
       if(b.dataset.category){state.category=b.dataset.category;render();return}
-      if(b.dataset.authMode){state.authMode=b.dataset.authMode;if(b.dataset.authMode!=='login'){state.authTwoFactorRequired=false;state.authLoginDraft=null;}if(storeAuthModalOpen){renderStoreAuthModal();return;}state.view='auth';render();return}
+      if(b.dataset.authMode){state.authMode=b.dataset.authMode;state.authQrMode=false;if(b.dataset.authMode!=='login'){state.authTwoFactorRequired=false;state.authLoginDraft=null;}state.view='auth';render();return}
       if(b.dataset.adminTab){
         
         if(state.modal)closeModal();
@@ -4426,6 +4504,8 @@
       if(b.hasAttribute('data-password-toggle')){const wrap=b.closest('.password-input-wrap'),input=wrap?.querySelector('input');if(input){const show=input.type==='password';input.type=show?'text':'password';b.classList.toggle('is-visible',show);b.setAttribute('aria-pressed',show?'true':'false');b.setAttribute('aria-label',show?'ซ่อนรหัสผ่าน':'แสดงรหัสผ่าน');}return;}
       const a=b.dataset.action,id=b.dataset.id;
       if(a==='store-auth-close'){closeStoreAuthModal();return;}
+      if(a==='auth-qr-toggle'){state.authQrMode=!state.authQrMode;render();return;}
+      if(a==='login-help'){state.view='store';render();requestAnimationFrame(()=>document.getElementById('footer-help')?.scrollIntoView({behavior:'smooth',block:'start'}));return;}
       if(a==='store-auth-login'){openStoreAuthModal('login');return;}
       if(a==='store-auth-register'){openStoreAuthModal('register');return;}
       if(a==='store-profile-toggle'){storeProfileMenuOpen=!storeProfileMenuOpen;render();return;}
@@ -4864,7 +4944,7 @@
       if(f.id==='payment-proof-form'){const file=f.elements.proof.files?.[0];if(!file)throw new Error('กรุณาเลือกไฟล์สลิป');if(file.size>3*1024*1024)throw new Error('ไฟล์ต้องมีขนาดไม่เกิน 3 MB');const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('อ่านไฟล์ไม่สำเร็จ'));reader.readAsDataURL(file)});await run('uploadPaymentProof',state.token,f.elements.orderId.value,dataUrl,file.name);await finishAccountSave('ส่งหลักฐานการโอนเงินแล้ว');return}
       if(f.id==='review-form'){await run('addReview',state.token,Object.fromEntries(fd.entries()));await finishAccountSave('ส่งรีวิวแล้ว รอผู้ดูแลตรวจสอบ');return}
       if(f.id==='return-request-form'){await run('createReturnRequest',state.token,Object.fromEntries(fd.entries()));await finishAccountSave('ส่งคำขอคืนสินค้าแล้ว');return}
-      if(f.id==='auth-form'){const data=Object.fromEntries(fd.entries());data.userAgent=navigator.userAgent||'';const mode=f.dataset.mode||'login';if(mode==='login'){state.authLoginDraft={identifier:String(data.identifier||''),password:String(data.password||'')};const r=await run('loginUser',data);if(r.requiresTwoFactor){state.authTwoFactorRequired=true;render();toast(r.message||'กรุณากรอกรหัสยืนยัน 2FA','info');$('#auth-form [name="twoFactorCode"]')?.focus();return;}state.authTwoFactorRequired=false;state.authLoginDraft=null;const accepted=await afterAuth(r.token,!!r.mustChangePassword,r.user||null);if(accepted===false)return;toast(r.mustChangePassword?'กรุณาตั้งรหัสผ่านใหม่ก่อนใช้งาน':'เข้าสู่ระบบสำเร็จ');return;}const requestedShopApplication=String(data.role||'')==='vendor';const r=await run('registerUser',data);state.authTwoFactorRequired=false;state.authLoginDraft=null;const accepted=await afterAuth(r.token,false,r.user||null);if(accepted===false)return;if(requestedShopApplication){state.view='account';await refreshAccount();render();}toast(r.message||'สมัครสมาชิกสำเร็จ');return}
+      if(f.id==='auth-form'){const data=Object.fromEntries(fd.entries());data.userAgent=navigator.userAgent||'';const mode=f.dataset.mode||'login';if(mode==='login'){state.authLoginDraft={identifier:String(data.identifier||''),password:String(data.password||'')};if(f.elements.rememberLogin?.checked){prefSet('nova_remember_identifier',String(data.identifier||'').trim());}else{prefSet('nova_remember_identifier','');}state.authQrMode=false;const r=await run('loginUser',data);if(r.requiresTwoFactor){state.authTwoFactorRequired=true;render();toast(r.message||'กรุณากรอกรหัสยืนยัน 2FA','info');$('#auth-form [name="twoFactorCode"]')?.focus();return;}state.authTwoFactorRequired=false;state.authLoginDraft=null;const accepted=await afterAuth(r.token,!!r.mustChangePassword,r.user||null);if(accepted===false)return;toast(r.mustChangePassword?'กรุณาตั้งรหัสผ่านใหม่ก่อนใช้งาน':'เข้าสู่ระบบสำเร็จ');return;}const requestedShopApplication=String(data.role||'')==='vendor';const r=await run('registerUser',data);state.authTwoFactorRequired=false;state.authLoginDraft=null;const accepted=await afterAuth(r.token,false,r.user||null);if(accepted===false)return;if(requestedShopApplication){state.view='account';await refreshAccount();render();}toast(r.message||'สมัครสมาชิกสำเร็จ');return}
       if(f.id==='account-profile-form'){
         const data=Object.fromEntries(fd.entries());
         const dateParts=[String(data.birthYear||''),String(data.birthMonth||''),String(data.birthDay||'')];
