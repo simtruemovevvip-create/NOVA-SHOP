@@ -3943,22 +3943,32 @@ function findBy_(ss,table,key,value){
 function findUserForLogin_(ss,identifier){
   const sh=ss.getSheetByName('Users');
   if(!sh||sh.getLastRow()<2)return null;
-  const lastCol=sh.getLastColumn();
+  const lastRow=sh.getLastRow(),lastCol=sh.getLastColumn();
   const headers=sh.getRange(1,1,1,lastCol).getDisplayValues()[0].map(String);
-  // Username and email are intentionally searched case-insensitively. Session
-  // tokens and all other record keys remain case-sensitive in findBy_().
-  for(const key of ['username','email']){
-    const col=headers.indexOf(key);
-    if(col<0)continue;
-    const match=sh.getRange(2,col+1,sh.getLastRow()-1,1)
-      .createTextFinder(String(identifier)).matchEntireCell(true).matchCase(false).findNext();
-    if(!match)continue;
-    const values=sh.getRange(match.getRow(),1,1,lastCol).getValues()[0],record={};
+  const rowToRecord=rowNumber=>{
+    const values=sh.getRange(rowNumber,1,1,lastCol).getValues()[0],record={};
     headers.forEach((header,index)=>{
       const value=values[index] instanceof Date?values[index].toISOString():values[index];
       record[header]=isPhoneColumn_(header)?normalizePhone_(value):value;
     });
     return record;
+  };
+  // Search username and email using exact-cell case-insensitive matching.
+  for(const key of ['username','email']){
+    const col=headers.indexOf(key);
+    if(col<0)continue;
+    const match=sh.getRange(2,col+1,lastRow-1,1)
+      .createTextFinder(String(identifier)).matchEntireCell(true).matchCase(false).findNext();
+    if(match)return rowToRecord(match.getRow());
+  }
+  // Phone numbers are compared after normalization so spaces, dashes and
+  // international prefixes are handled consistently with the stored profile.
+  const phoneCol=headers.findIndex(isPhoneColumn_);
+  const normalizedIdentifier=normalizePhone_(identifier);
+  if(phoneCol>=0&&normalizedIdentifier){
+    const phones=sh.getRange(2,phoneCol+1,lastRow-1,1).getDisplayValues();
+    const index=phones.findIndex(row=>normalizePhone_(row[0])===normalizedIdentifier);
+    if(index>=0)return rowToRecord(index+2);
   }
   return null;
 }
