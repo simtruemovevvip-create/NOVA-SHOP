@@ -607,6 +607,34 @@ function loginUser(form) {
   } catch(err) { return fail_(err); }
 }
 
+
+/** Public product reviews: only approved reviews for an active item in an approved shop. */
+function getProductReviews(productId,page,pageSize){
+  resetRequestRecordCache_();
+  try{
+    const ss=db_(),id=String(productId||'').trim();
+    if(!id)throw new Error('ไม่พบรหัสสินค้า');
+    const product=findBy_(ss,'Products','product_id',id);
+    if(!product||String(product.status)!=='active')throw new Error('ไม่พบสินค้าหรือสินค้านี้ปิดขายแล้ว');
+    const shop=findBy_(ss,'Shops','shop_id',product.shop_id);
+    if(!shop||String(shop.status)!=='approved')throw new Error('ร้านค้านี้ยังไม่เปิดให้บริการ');
+    const currentPage=Math.max(1,Math.floor(Number(page)||1));
+    const limit=Math.max(1,Math.min(30,Math.floor(Number(pageSize)||10)));
+    const rows=records_(ss,'Reviews')
+      .filter(review=>String(review.product_id)===id&&(!review.status||String(review.status)==='approved'))
+      .sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||'')));
+    const total=rows.length;
+    const reviews=rows.slice((currentPage-1)*limit,currentPage*limit).map(review=>({
+      reviewer:'ผู้ซื้อ',
+      rating:Math.max(0,Math.min(5,Number(review.rating)||0)),
+      comment:String(review.comment||''),
+      createdAt:String(review.created_at||''),
+      verifiedPurchase:!!String(review.order_id||'')
+    }));
+    return ok_({reviews,total,page:currentPage,pageSize:limit});
+  }catch(err){return fail_(err);}
+}
+
 function logoutUser(token) {
   resetRequestRecordCache_();
   try {
