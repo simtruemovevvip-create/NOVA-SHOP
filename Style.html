@@ -4760,3 +4760,136 @@ body:not(.nova-workspace-mode){font-family:"Kanit",Tahoma,Arial,sans-serif}
 .nova-store-top-profile-copy{display:flex;min-width:0;flex-direction:column;gap:1px;text-align:left}
 .nova-store-top-profile-copy b{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nova-store-top-profile-copy small{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#888;font-size:8px}
+
+
+/* NOVA SHOP — Hero Banner dimensions and responsive layout */
+.nova-storefront-home .nova-store-hero-grid{
+  display:flex;
+  flex-flow:row nowrap;
+  align-items:stretch;
+  gap:5px;
+  width:100%;
+  max-width:1200px;
+  height:auto;
+  aspect-ratio:1200 / 235;
+  box-sizing:border-box;
+  margin:8px auto 0;
+}
+.nova-storefront-home .nova-store-hero-main{
+  flex:795 1 0;
+  width:auto;
+  min-width:0;
+  min-height:0;
+  height:100%;
+  aspect-ratio:795 / 235;
+  overflow:hidden;
+  border-radius:2px;
+}
+.nova-storefront-home .nova-store-hero-track,
+.nova-storefront-home .nova-store-hero-slide{
+  width:100%;
+  height:100%;
+}
+.nova-storefront-home .nova-store-hero-slide>img,
+.nova-storefront-home .nova-store-side-promo>img{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+}
+.nova-storefront-home .nova-store-side-promos{
+  display:flex;
+  flex:400 1 0;
+  flex-flow:column nowrap;
+  gap:5px;
+  width:auto;
+  min-width:0;
+  min-height:0;
+  height:100%;
+}
+.nova-storefront-home .nova-store-side-promo{
+  flex:1 1 0;
+  width:100%;
+  min-width:0;
+  min-height:0;
+  height:auto;
+  aspect-ratio:400 / 115;
+  overflow:hidden;
+  border-radius:2px;
+}
+.nova-storefront-home .nova-store-hero-arrow{
+  width:34px;
+  height:46px;
+  border:0;
+  border-radius:2px;
+  background:rgba(0,0,0,.45);
+  color:#fff;
+  opacity:0;
+  visibility:hidden;
+  pointer-events:none;
+  transition:opacity .18s ease,background .18s ease,visibility .18s ease;
+}
+.nova-storefront-home .nova-store-hero-arrow.prev{left:0}
+.nova-storefront-home .nova-store-hero-arrow.next{right:0}
+.nova-storefront-home .nova-store-hero-main:hover .nova-store-hero-arrow,
+.nova-storefront-home .nova-store-hero-main:focus-within .nova-store-hero-arrow{
+  opacity:1;
+  visibility:visible;
+  pointer-events:auto;
+}
+.nova-storefront-home .nova-store-hero-arrow:hover{background:rgba(0,0,0,.68)}
+.nova-storefront-home .nova-store-hero-dots{
+  bottom:9px;
+  gap:6px;
+}
+.nova-storefront-home .nova-store-hero-dot{
+  width:8px;
+  height:8px;
+  border-radius:50%;
+  background:#fff;
+  box-shadow:0 1px 3px rgba(0,0,0,.25);
+}
+.nova-storefront-home .nova-store-hero-dot.active{
+  width:18px;
+  border-radius:8px;
+  background:#EE4D2D;
+}
+@media(max-width:700px){
+  .nova-storefront-home .nova-store-hero-grid{
+    flex-direction:column;
+    gap:5px;
+    height:auto;
+    aspect-ratio:auto;
+  }
+  .nova-storefront-home .nova-store-hero-main{
+    flex:none;
+    width:100%;
+    height:auto;
+    aspect-ratio:795 / 235;
+  }
+  .nova-storefront-home .nova-store-side-promos{
+    display:flex;
+    flex:none;
+    flex-direction:row;
+    gap:5px;
+    width:100%;
+    height:auto;
+    aspect-ratio:800 / 115;
+  }
+  .nova-storefront-home .nova-store-side-promo{
+    flex:1 1 0;
+    width:auto;
+    height:100%;
+    aspect-ratio:400 / 115;
+  }
+  .nova-storefront-home .nova-store-hero-arrow{
+    width:30px;
+    height:38px;
+  }
+}
+@media(hover:none){
+  .nova-storefront-home .nova-store-hero-arrow{
+    opacity:1;
+    visibility:visible;
+    pointer-events:auto;
+  }
+}
