@@ -358,7 +358,7 @@ function getPlatformIdentity() {
     const ss=db_();
     const settings=settingsObject_(ss);
     const official=records_(ss,'Shops').find(shop=>String(shop.is_official)==='true'&&String(shop.status)==='approved')||null;
-    return {ok:true,name:platformBrandName_(ss),logoUrl:normalizeDriveImageUrl_(official&&official.logo_url||settings.platform_logo_url||'')};
+    return {ok:true,name:platformBrandName_(ss),logoUrl:normalizeDriveImageUrl_(official&&official.logo_url||settings.platform_logo_url||settings.platformLogoUrl||settings.logo_url||settings.logoUrl||settings.logo||'')};
   }catch(err){return {ok:false,name:'',logoUrl:''};}
 }
 function getSessionIdentity(token) {
