@@ -1,4 +1,13 @@
-# NOVA SHOP v1.8.9 — Responsive Shopee-style Hero Banner
+# NOVA SHOP v1.9.0 — Minimal White/Blue Sticky Header
+
+## v1.9.0 — Storefront Sticky Header
+- Rebuilt the customer-facing sticky header as a 34px utility bar and an 80px main search bar in a centered 1200px container.
+- Added seller links, download and social shortcuts, notification and language indicators, and guest/member account actions.
+- Added an optional platform logo image with a storefront-icon fallback, a 48px brand tile, and the Online Store / ร้านค้าออนไลน์ label.
+- Updated the search control to a 44px light-gray field with a 42 × 36px blue search button; added vertical Featured and Cart actions with a red live cart-count badge.
+- Hid the top utility bar on small screens and rearranged the main header into a responsive two-row layout.
+
+## v1.8.9 — Responsive Shopee-style Hero Banner
 
 ## v1.8.9 — Hero Banner sizing and responsive layout
 - Set the desktop hero wrapper to a 1200 × 235 proportion with a 795 × 235 main carousel and a 400 × 235 side-banner column, using 5px gaps.
