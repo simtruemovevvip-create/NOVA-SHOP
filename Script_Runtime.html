@@ -3445,7 +3445,7 @@
   function shippingSortingCode(order){
     const address=String(order.address||'');
     if(/กรุงเทพ(?:มหานคร)?|กรุงเทพฯ|bangkok/i.test(address))return 'BKK-01';
-    const postal=address.match(/\\b\\d{5}\\b/);
+    const postal=address.match(/\b\d{5}\b/);
     return postal?'TH-'+postal[0]:'SORT-01';
   }
 
