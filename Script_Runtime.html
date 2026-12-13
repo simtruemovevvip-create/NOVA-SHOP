@@ -1067,7 +1067,7 @@
     const settings=state.data?.settings||{};
     const shops=Array.isArray(state.data?.shops)?state.data.shops:[];
     const officialShop=shops.find(shop=>shop.isOfficial===true||String(shop.shopId||'')===String(settings.official_shop_id||''));
-    const name=String(officialShop?.name||settings.platform_name||'').trim();
+    const name=String(settings.platform_name||officialShop?.name||'').trim();
     const description=String(officialShop?.description||'').trim();
     const logoValue=officialShop?.logoUrl||settings.platform_logo_url||settings.platformLogoUrl||settings.logo_url||settings.logoUrl||settings.logo||'';
     const logoSource=normalizeProductImageSource(logoValue);
@@ -1161,6 +1161,10 @@
     return ()=>{snapshots.slice().reverse().forEach(x=>{if(x.inserted)x.rows.splice(x.index,1);else x.rows[x.index]=x.old;});repaintOptimisticWorkspace();};
   }
   function authPage(){
+    const brand=storefrontBrandIdentity();
+    const brandName=brand.name;
+    const brandIdentityMarkup=(brand.logoSource?'<img class="auth-brand-logo" src="'+esc(brand.logoSource.url)+'" alt="'+esc(brandName)+'">':'')+(brandName?'<b>'+esc(brandName)+'</b>':'');
+    const brandCopyright=brandName?' '+esc(brandName)+' ·':'';
     const mode=state.authMode||'login';
     const isVendor=mode==='vendor';
     const isRegister=mode==='register'||isVendor;
@@ -1175,7 +1179,7 @@
         ${state.authTwoFactorRequired?`<div class="form-group auth-two-factor-step"><label class="field-label">รหัสยืนยัน 2FA</label><input class="field" name="twoFactorCode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required placeholder="กรอกรหัส 6 หลักจาก Authenticator"><small class="field-help">บัญชีนี้เปิดใช้การยืนยันตัวตนสองชั้น กรุณากรอกรหัสจากแอป Authenticator</small></div>`:''}
         <div class="auth-links"><button type="button" class="auth-link" data-auth-mode="forgot">ลืมรหัสผ่าน?</button></div>
         <button class="btn primary block" type="submit">เข้าสู่ระบบ</button>
-      </form><div class="auth-divider">หรือ</div><div class="auth-foot">ยังไม่มีบัญชี NOVA SHOP? <button type="button" data-auth-mode="register">สมัครสมาชิก</button></div>`;
+      </form><div class="auth-divider">หรือ</div><div class="auth-foot">ยังไม่มีบัญชี? <button type="button" data-auth-mode="register">สมัครสมาชิก</button></div>`;
     } else if(isRegister){
       form=`<div class="auth-tabs"><button class="auth-tab ${!isVendor?'active':''}" type="button" data-auth-mode="register">สมัครลูกค้า</button><button class="auth-tab ${isVendor?'active':''}" type="button" data-auth-mode="vendor">สมัครผู้ขาย</button></div>
       <form id="auth-form" data-mode="register"><input type="hidden" name="role" value="${isVendor?'vendor':'customer'}">
@@ -1192,11 +1196,15 @@
     } else if(isReset){
       form=`<p class="small muted" style="line-height:1.8;margin:0 0 18px">กรอกรหัส 6 หลักที่ส่งไปยังอีเมลของคุณ รหัสมีอายุ 10 นาทีและใช้ได้ครั้งเดียว</p><form id="reset-password-form"><div class="form-group"><label class="field-label">ชื่อผู้ใช้หรืออีเมล</label><input class="field" name="identifier" required value="${esc(state.resetIdentifier)}" readonly></div><div class="form-group"><label class="field-label">รหัสยืนยัน 6 หลัก</label><input class="field" name="code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000"></div><div class="form-group"><label class="field-label">รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร)</label><div class="password-input-wrap"><input class="field" type="password" name="newPassword" required minlength="8" autocomplete="new-password" placeholder="ตั้งรหัสผ่านใหม่"><button type="button" class="password-eye-button" data-password-toggle aria-label="แสดงรหัสผ่าน" aria-pressed="false"><svg class="password-eye-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div><button class="btn primary block" type="submit">ยืนยันและเปลี่ยนรหัสผ่าน</button></form><div class="auth-foot"><button type="button" data-auth-mode="forgot">ส่งรหัสใหม่</button>　·　<button type="button" data-auth-mode="login">กลับเข้าสู่ระบบ</button></div>`;
     }
-    return `<main class="auth-page"><header class="auth-head"><div class="auth-head-inner"><div style="display:flex;align-items:center"><button class="brand" data-view="store" style="border:0;background:none;padding:0">NOVA<span>SHOP</span></button><span class="auth-head-note">${title} | Marketplace</span></div><button class="auth-back" type="button" data-action="back-store">← กลับไปหน้าร้านค้า</button></div></header><div class="auth-shell"><section class="auth-promo"><div class="auth-promo-content"><div class="auth-promo-kicker">NOVA SHOP MARKETPLACE</div><h1>ช้อปง่าย<br>ขายสะดวก<br>ครบทุกสินค้า</h1><p>แพลตฟอร์มรวมร้านค้าและสินค้าหลากหลายประเภท เชื่อมต่อผู้ซื้อและผู้ขายไว้ในที่เดียว</p><div class="auth-perks"><div class="auth-perk"><i>🛍</i> เลือกซื้อสินค้าหลากหลายหมวดหมู่</div><div class="auth-perk"><i>🏪</i> เปิดร้านค้าและจัดการสินค้าได้ในระบบเดียว</div><div class="auth-perk"><i>🔐</i> แยกสิทธิ์การใช้งานตามบทบาทบัญชี</div></div></div></section><section class="auth-card"><div class="auth-card-head"><div><h2>${title}</h2><div class="auth-card-sub">${isForgot||isReset?'กู้คืนบัญชี NOVA SHOP อย่างปลอดภัย':'ยินดีต้อนรับสู่ NOVA SHOP'}</div></div><span style="font-size:25px">${isForgot||isReset?'🔐':isVendor?'🏪':isRegister?'👤':'🛍️'}</span></div>${mode==='login'?`<div class="auth-tabs"><button class="auth-tab active" type="button" data-auth-mode="login">เข้าสู่ระบบ</button><button class="auth-tab" type="button" data-auth-mode="register">สมัครสมาชิก</button></div>`:''}${form}<div class="auth-help">การสมัครสมาชิกเป็นลูกค้าหรือผู้ขายทำได้จากหน้านี้ ส่วนบัญชีเจ้าของระบบจะสร้างจากขั้นตอนติดตั้งของผู้ดูแลเท่านั้น</div></section></div><div class="wrap" style="text-align:center;color:#999;font-size:10px">© ${new Date().getFullYear()} NOVA SHOP · Marketplace</div></main>`;
+    return `<main class="auth-page"><header class="auth-head"><div class="auth-head-inner"><div style="display:flex;align-items:center"><button class="brand nova-auth-brand" data-view="store" style="border:0;background:none;padding:0">${brandIdentityMarkup}</button><span class="auth-head-note">${title} | Marketplace</span></div><button class="auth-back" type="button" data-action="back-store">← กลับไปหน้าร้านค้า</button></div></header><div class="auth-shell"><section class="auth-promo"><div class="auth-promo-content">${brandName?'<div class="auth-promo-kicker">'+esc(brandName)+' MARKETPLACE</div>':''}<h1>ช้อปง่าย<br>ขายสะดวก<br>ครบทุกสินค้า</h1><p>แพลตฟอร์มรวมร้านค้าและสินค้าหลากหลายประเภท เชื่อมต่อผู้ซื้อและผู้ขายไว้ในที่เดียว</p><div class="auth-perks"><div class="auth-perk"><i>🛍</i> เลือกซื้อสินค้าหลากหลายหมวดหมู่</div><div class="auth-perk"><i>🏪</i> เปิดร้านค้าและจัดการสินค้าได้ในระบบเดียว</div><div class="auth-perk"><i>🔐</i> แยกสิทธิ์การใช้งานตามบทบาทบัญชี</div></div></div></section><section class="auth-card"><div class="auth-card-head"><div><h2>${title}</h2><div class="auth-card-sub">${isForgot||isReset?'กู้คืนบัญชี'+(brandName?' '+esc(brandName):'')+' อย่างปลอดภัย':'ยินดีต้อนรับ'+(brandName?'สู่ '+esc(brandName):'')}</div></div><span style="font-size:25px">${isForgot||isReset?'🔐':isVendor?'🏪':isRegister?'👤':'🛍️'}</span></div>${mode==='login'?`<div class="auth-tabs"><button class="auth-tab active" type="button" data-auth-mode="login">เข้าสู่ระบบ</button><button class="auth-tab" type="button" data-auth-mode="register">สมัครสมาชิก</button></div>`:''}${form}<div class="auth-help">การสมัครสมาชิกเป็นลูกค้าหรือผู้ขายทำได้จากหน้านี้ ส่วนบัญชีเจ้าของระบบจะสร้างจากขั้นตอนติดตั้งของผู้ดูแลเท่านั้น</div></section></div><div class="wrap" style="text-align:center;color:#999;font-size:10px">© ${new Date().getFullYear()}${brandCopyright} Marketplace</div></main>`;
   }
 
   function store(){
-    if(state.data?.maintenanceMode&&state.user?.role!=='admin')return `<main class="maintenance-screen"><div class="maintenance-card"><div class="maintenance-icon">${lineIcon('wrench',30)}</div><span class="account-eyebrow">NOVA SHOP</span><h1>ระบบอยู่ระหว่างปรับปรุง</h1><p>ขณะนี้ทีมงานกำลังปรับปรุงระบบ กรุณากลับมาใช้งานอีกครั้งภายหลัง</p></div></main>`;
+    const brand=storefrontBrandIdentity();
+    const brandName=brand.name;
+    const brandLogoMarkup=brand.logoSource?'<img src="'+esc(brand.logoSource.url)+'" alt="'+esc(brandName)+'" loading="lazy">':'';
+    const footerBrandMarkup=(brandLogoMarkup||brandName)?'<div class="nova-store-footer-brand">'+brandLogoMarkup+(brandName?'<b>'+esc(brandName)+'</b>':'')+'</div>':'';
+    if(state.data?.maintenanceMode&&state.user?.role!=='admin')return `<main class="maintenance-screen"><div class="maintenance-card"><div class="maintenance-icon">${lineIcon('wrench',30)}</div>${brandName?`<span class="account-eyebrow">${esc(brandName)}</span>`:''}<h1>ระบบอยู่ระหว่างปรับปรุง</h1><p>ขณะนี้ทีมงานกำลังปรับปรุงระบบ กรุณากลับมาใช้งานอีกครั้งภายหลัง</p></div></main>`;
 
     const products=getFilteredProducts();
     const cats=['ทั้งหมด',...(state.data?.categories||[]).map(c=>c.name)];
@@ -1217,10 +1225,10 @@
       return `<button type="button" class="nova-category-card ${state.category===name?'active':''}" data-category="${esc(name)}" aria-label="เลือกหมวดหมู่ ${esc(name)}"><span class="nova-category-icon">${visual}</span><span class="nova-category-name">${esc(name)}</span></button>`;
     };
     const heroSlideMarkup=heroSlides.map((item,index)=>{
-      const imageUrl=String(item.imageUrl||'').trim(),title=String(item.title||'ข้อเสนอพิเศษจาก NOVA SHOP');
+      const imageUrl=String(item.imageUrl||'').trim(),title=String(item.title||'ข้อเสนอพิเศษ');
       const subtitle=String(item.subtitle||'เลือกช้อปสินค้าคุณภาพจากร้านค้าที่คุณชื่นชอบ');
       const href=isHttpUrl(item.targetUrl||'')?item.targetUrl:'#products-section';
-      return `<a class="nova-store-hero-slide ${imageUrl?'has-image':'is-fallback'}" data-hero-slide href="${esc(href)}" aria-hidden="${index===0?'false':'true'}">${imageUrl?`<img src="${esc(imageUrl)}" alt="${esc(title)}" ${index===0?'fetchpriority="high"':'loading="lazy"'}>`:''}<span class="nova-store-hero-shade"></span><span class="nova-store-hero-copy"><small>NOVA SHOP · SPECIAL PROMOTION</small><b>${esc(title)}</b><span>${esc(subtitle)}</span><strong>เลือกซื้อสินค้า <i aria-hidden="true">→</i></strong></span></a>`;
+      return `<a class="nova-store-hero-slide ${imageUrl?'has-image':'is-fallback'}" data-hero-slide href="${esc(href)}" aria-hidden="${index===0?'false':'true'}">${imageUrl?`<img src="${esc(imageUrl)}" alt="${esc(title)}" ${index===0?'fetchpriority="high"':'loading="lazy"'}>`:''}<span class="nova-store-hero-shade"></span><span class="nova-store-hero-copy">${brandName?`<small>${esc(brandName)} · SPECIAL PROMOTION</small>`:''}<b>${esc(title)}</b><span>${esc(subtitle)}</span><strong>เลือกซื้อสินค้า <i aria-hidden="true">→</i></strong></span></a>`;
     }).join('');
     const sideMarkup=sidePromos.map((item,index)=>{
       const imageUrl=String(item.imageUrl||'').trim(),title=String(item.title||'ข้อเสนอพิเศษ'),subtitle=String(item.subtitle||'ดูรายละเอียดเพิ่มเติม');
@@ -1285,7 +1293,7 @@
         ${quickMarkup}
       </section>
 
-      ${(state.data?.promotions||[]).length?`<section class="nova-coupon-strip" id="coupon-section"><div><b>คูปองและโปรโมชั่นพิเศษ</b><small>ข้อเสนอที่กำลังใช้งานบน NOVA SHOP</small></div><div class="nova-coupon-items">${state.data.promotions.slice(0,4).map(item=>`<span><b>${esc(item.name)}</b><small>${esc(item.discountType==='percent'?`ลด ${fmt(item.discountValue)}%`:item.discountType==='fixed'?`ลด ${cash(item.discountValue)}`:'โปรโมชั่นพิเศษ')}</small></span>`).join('')}</div></section>`:''}
+      ${(state.data?.promotions||[]).length?`<section class="nova-coupon-strip" id="coupon-section"><div><b>คูปองและโปรโมชั่นพิเศษ</b><small>ข้อเสนอที่กำลังใช้งาน${brandName?'บน '+esc(brandName):''}</small></div><div class="nova-coupon-items">${state.data.promotions.slice(0,4).map(item=>`<span><b>${esc(item.name)}</b><small>${esc(item.discountType==='percent'?`ลด ${fmt(item.discountValue)}%`:item.discountType==='fixed'?`ลด ${cash(item.discountValue)}`:'โปรโมชั่นพิเศษ')}</small></span>`).join('')}</div></section>`:''}
 
       <section class="nova-category-section section">
         <div class="nova-category-heading"><h2>หมวดหมู่สินค้า</h2><span></span></div>
@@ -1311,19 +1319,15 @@
         <div class="nova-daily-grid">${dailyProducts.length?dailyProducts.map(dailyCard).join(''):`<div class="nova-flash-empty"><span>🛍️</span><b>ยังไม่มีสินค้าแสดงในขณะนี้</b><small>เมื่อร้านค้าที่ได้รับอนุมัติเพิ่มสินค้า สินค้าจะแสดงที่นี่</small></div>`}</div>
       </section>
 
-      <section class="nova-store-newsletter">
-        <div><b>รับข่าวสารและโปรโมชั่นจาก NOVA SHOP</b><small>สมัครรับข่าวสารสินค้าและแคมเปญใหม่</small></div>
-        <form id="newsletter-form"><input class="field" type="email" name="email" required placeholder="อีเมลของคุณ"><button class="btn primary">สมัครรับข่าวสาร</button></form>
-      </section>
       <footer class="nova-store-footer">
         <div class="wrap nova-footer-grid">
-          <section><div class="nova-store-logo footer-logo">NOVA<span>SHOP</span></div><p>ตลาดออนไลน์ที่รวบรวมสินค้าและร้านค้าคุณภาพไว้ในที่เดียว</p><div class="nova-footer-social" id="footer-social"><span aria-label="Facebook">f</span><span aria-label="Instagram">◎</span><span aria-label="TikTok">♪</span><span aria-label="YouTube">▶</span></div><div class="nova-footer-app" id="footer-app"><b>ดาวน์โหลดแอป NOVA SHOP</b><small>ช่องทางดาวน์โหลดจะแสดงเมื่อแอปเปิดให้บริการ</small></div></section>
+          <section>${footerBrandMarkup}${brand.description?'<p>'+esc(brand.description)+'</p>':''}<div class="nova-footer-social" id="footer-social"><span aria-label="Facebook">f</span><span aria-label="Instagram">◎</span><span aria-label="TikTok">♪</span><span aria-label="YouTube">▶</span></div><div class="nova-footer-app" id="footer-app"><b>ดาวน์โหลดแอป${brandName?' '+esc(brandName):''}</b><small>ช่องทางดาวน์โหลด</small></div></section>
           <section id="footer-help"><b>บริการลูกค้า</b><a href="#daily-discover-section">ศูนย์ช่วยเหลือ</a><a href="#daily-discover-section">วิธีการสั่งซื้อ</a><a href="#daily-discover-section">การจัดส่งสินค้า</a><a href="#daily-discover-section">การคืนสินค้าและคืนเงิน</a></section>
-          <section id="footer-about"><b>เกี่ยวกับ NOVA SHOP</b><a href="#footer-about">เกี่ยวกับเรา</a><a href="#footer-about">ข้อกำหนดการใช้งาน</a><a href="#footer-about">นโยบายความเป็นส่วนตัว</a><a href="#footer-seller" data-action="store-seller-centre">Seller Centre</a></section>
+          <section id="footer-about"><b>เกี่ยวกับ${brandName?' '+esc(brandName):'แพลตฟอร์ม'}</b><a href="#footer-about">เกี่ยวกับเรา</a><a href="#footer-about">ข้อกำหนดการใช้งาน</a><a href="#footer-about">นโยบายความเป็นส่วนตัว</a><a href="#footer-seller" data-action="store-seller-centre">Seller Centre</a></section>
           <section><b>ช่องทางการชำระเงิน</b><div class="nova-footer-payments"><span>VISA</span><span>Mastercard</span><span>Mobile Banking</span><span>QR Pay</span><span>COD</span></div></section>
           <section><b>การจัดส่ง</b><div class="nova-footer-shipping"><span>Standard</span><span>Express</span><span>ติดตามพัสดุ</span></div><span id="footer-seller"></span></section>
         </div>
-        <div class="nova-footer-bottom"><div class="wrap">© ${new Date().getFullYear()} ${esc(state.data?.settings?.platform_name||'NOVA SHOP')} · Marketplace</div></div>
+        <div class="nova-footer-bottom"><div class="wrap">© ${new Date().getFullYear()}${brandName?' '+esc(brandName)+' ·':''} Marketplace</div></div>
       </footer>
     </main>`;
   }
@@ -1885,7 +1889,7 @@
         const platformInfoCard=
           '<section class="nova-connection-card nova-platform-setting-card"><div class="nova-connection-card-head"><div><h3>ข้อมูลแพลตฟอร์ม</h3><p>ตั้งชื่อ Marketplace และกำหนดช่องทางติดต่อฝ่ายสนับสนุน</p></div><span class="nova-connection-icon">🏬</span></div>' +
             '<div class="nova-platform-combined-grid">'+
-              '<label class="nova-settings-field"><span><b>ชื่อแพลตฟอร์ม</b><small>ชื่อที่แสดงบนแถบเมนูและหน้าร้าน</small></span><input class="field" name="platform_name" maxlength="160" value="'+esc(s.platform_name||'NOVA SHOP')+'" placeholder="เช่น NOVA SHOP"></label>' +
+              '<label class="nova-settings-field"><span><b>ชื่อแพลตฟอร์ม</b><small>ชื่อที่แสดงบนแถบเมนูและหน้าร้าน</small></span><input class="field" name="platform_name" maxlength="160" value="'+esc(s.platform_name||'')+'" placeholder="ระบุชื่อแพลตฟอร์ม"></label>' +
               '<label class="nova-settings-field"><span><b>อีเมลสนับสนุน</b><small>อีเมลสำหรับติดต่อฝ่ายสนับสนุน</small></span><input class="field" name="support_email" type="email" maxlength="160" value="'+esc(s.support_email||'')+'" placeholder="support@example.com"></label>' +
             '</div></section>';
         const localeTimeCard=
