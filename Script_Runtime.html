@@ -1069,7 +1069,9 @@
     const shops=[...(Array.isArray(state.data?.shops)?state.data.shops:[]),...(Array.isArray(state.adminData?.shops)?state.adminData.shops:[])];
     if(state.adminData?.shop)shops.push(state.adminData.shop);
     const officialShop=shops.find(shop=>shop.isOfficial===true||String(shop.shopId||'')===String(settings.official_shop_id||''));
-    const name=String(settings.platform_name||officialShop?.name||'').trim();
+    const configuredName=String(settings.platform_name||'').trim();
+    const savedShopName=String(officialShop?.name||'').trim();
+    const name=configuredName||(savedShopName==='NOVA Official Store'?'':savedShopName);
     const savedDescription=String(officialShop?.description||'').trim();
     const description=savedDescription==='ร้านค้าอย่างเป็นทางการของ NOVA SHOP'?'':savedDescription;
     const logoValue=officialShop?.logoUrl||settings.platform_logo_url||settings.platformLogoUrl||settings.logo_url||settings.logoUrl||settings.logo||'';
@@ -1843,7 +1845,7 @@
       }).join('')));break;
       case 'chats': case 'official-chats': body=adminChatBody(d,state.adminTab==='official-chats');break;
       case 'official-store': {
-        const sh=d.shop||{},st=d.stats||{},logo=sh.logoUrl?productImageUrl({imageUrl:sh.logoUrl}):'',cover=sh.coverUrl||'';
+        const sh=d.shop||{},st=d.stats||{},brandName=storefrontBrandIdentity().name,logo=sh.logoUrl?productImageUrl({imageUrl:sh.logoUrl}):'',cover=sh.coverUrl||'';
         const logoMarkup=logo?`<img src="${esc(logo)}" alt="โลโก้ร้านค้าทางการ" onerror="this.remove()">`:'';
         const coverMarkup=cover?`<img class="official-store-hero-cover" src="${esc(cover)}" alt="" onerror="this.remove()">`:'';
         const kpis=[
@@ -1863,7 +1865,7 @@
         ];
         const actionHtml=actions.map(a=>a[3]==='edit-official-store'?`<button type="button" class="official-action-card" data-action="edit-official-store"><span class="official-action-icon">${lineIcon(a[0],23)}</span><strong>${a[1]}</strong><p>${a[2]}</p><span class="official-action-link">${a[4]} ${lineIcon('arrowRight',15)}</span></button>`:`<button type="button" class="official-action-card" data-admin-tab="${a[3]}"><span class="official-action-icon">${lineIcon(a[0],23)}</span><strong>${a[1]}</strong><p>${a[2]}</p><span class="official-action-link">${a[4]} ${lineIcon('arrowRight',15)}</span></button>`).join('');
         body=`<div class="official-store-overview">
-          <section class="official-store-hero">${coverMarkup}<div class="official-store-identity">${logoMarkup?`<div class="official-store-logo">${logoMarkup}</div>`:''}<div class="official-store-copy"><div class="official-store-eyebrow">${sh.name?esc(sh.name)+' · ':''}OFFICIAL STORE</div><h3>${esc(sh.name||'')}</h3><p>${esc(sh.description||'')}</p><span class="official-active-pill">เปิดใช้งาน</span></div></div><div class="official-store-hero-actions"><button class="official-ghost-btn" data-action="edit-official-store">${lineIcon('pencil',16)} แก้ไขข้อมูล</button><button class="official-ghost-btn" data-action="view-official-store">${lineIcon('externalLink',16)} ดูหน้าร้านจริง</button></div></section>
+          <section class="official-store-hero">${coverMarkup}<div class="official-store-identity">${logoMarkup?`<div class="official-store-logo">${logoMarkup}</div>`:''}<div class="official-store-copy"><div class="official-store-eyebrow">${brandName?esc(brandName)+' · ':''}OFFICIAL STORE</div><h3>${esc(brandName)}</h3><p>${esc(sh.description||'')}</p><span class="official-active-pill">เปิดใช้งาน</span></div></div><div class="official-store-hero-actions"><button class="official-ghost-btn" data-action="edit-official-store">${lineIcon('pencil',16)} แก้ไขข้อมูล</button><button class="official-ghost-btn" data-action="view-official-store">${lineIcon('externalLink',16)} ดูหน้าร้านจริง</button></div></section>
           <section class="official-kpi-grid">${kpiHtml}</section>
           <section><div class="content-heading" style="margin:0 0 12px"><div><h3 style="font-size:16px;margin:0">จัดการร้านค้าทางการ</h3><p>เลือกส่วนที่ต้องการจัดการ</p></div></div><div class="official-action-grid">${actionHtml}</div></section>
           <div class="official-info-notice"><span class="official-info-notice-icon">${lineIcon('info',19)}</span><div><b>ข้อมูลร้านค้าทางการ</b><br>ร้านค้าทางการบริหารโดยเจ้าของแพลตฟอร์ม สินค้าและคำสั่งซื้อในส่วนนี้จะแยกจากร้านค้าทั่วไป และใช้ข้อมูลจาก Google Sheets ชุดเดียวกับ Marketplace</div></div>
