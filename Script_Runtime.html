@@ -1035,13 +1035,64 @@
   function updateStoreCategoryCarousel(){
     const track=$('#nova-category-pages-track');
     if(!track)return;
-    const pages=track.children.length;
-    storeCategoryPage=Math.max(0,Math.min(storeCategoryPage,Math.max(0,pages-1)));
-    track.style.transform=`translate3d(-${storeCategoryPage*100}%,0,0)`;
+    const viewport=track.parentElement;
+    const section=track.closest('.nova-category-section');
+    const pages=Array.from(track.children);
+    if(!viewport||!section||!pages.length)return;
+    storeCategoryPage=Math.max(0,Math.min(storeCategoryPage,pages.length-1));
+
+    const mobile=window.matchMedia('(max-width:700px)').matches;
+    const maxColumns=mobile?5:10;
+    const rowCount=mobile?4:2;
+    const sectionStyle=window.getComputedStyle(section);
+    const horizontalChrome=
+      (parseFloat(sectionStyle.paddingLeft)||0)+
+      (parseFloat(sectionStyle.paddingRight)||0)+
+      (parseFloat(sectionStyle.borderLeftWidth)||0)+
+      (parseFloat(sectionStyle.borderRightWidth)||0);
+    const availableWidth=Math.max(0,section.parentElement.clientWidth-horizontalChrome);
+    const isCompactLastPage=pages.length>1&&storeCategoryPage===pages.length-1&&pages[pages.length-1].children.length<20;
+    const lastPageColumns=isCompactLastPage
+      ?Math.max(1,Math.min(maxColumns,Math.ceil(pages[pages.length-1].children.length/rowCount)))
+      :maxColumns;
+    const activeColumns=isCompactLastPage?lastPageColumns:maxColumns;
+    const activeWidth=availableWidth*activeColumns/maxColumns;
+    const sectionWidth=activeWidth+horizontalChrome;
+
+    section.style.boxSizing='border-box';
+    section.style.width=Math.min(section.parentElement.clientWidth,sectionWidth)+'px';
+    section.style.maxWidth='100%';
+    viewport.style.width=activeWidth+'px';
+    viewport.style.maxWidth='100%';
+    track.style.width='max-content';
+
+    let totalWidth=0;
+    pages.forEach((page,index)=>{
+      const compact=index===pages.length-1&&isCompactLastPage;
+      const columns=compact?lastPageColumns:maxColumns;
+      const pageWidth=availableWidth*columns/maxColumns;
+      page.style.flex=`0 0 ${pageWidth}px`;
+      page.style.width=pageWidth+'px';
+      page.style.gridTemplateColumns=`repeat(${columns},minmax(0,1fr))`;
+      page.dataset.columns=String(columns);
+      totalWidth+=pageWidth;
+    });
+    track.style.width=totalWidth+'px';
+    const offset=pages.slice(0,storeCategoryPage).reduce((sum,page)=>sum+page.getBoundingClientRect().width,0);
+    track.style.transform=`translate3d(-${offset}px,0,0)`;
+
     const previous=$('[data-action="store-category-prev"]');
     const next=$('[data-action="store-category-next"]');
     if(previous)previous.disabled=storeCategoryPage<=0;
-    if(next)next.disabled=storeCategoryPage>=pages-1;
+    if(next)next.disabled=storeCategoryPage>=pages.length-1;
+  }
+  let storeCategoryResizeBound=false;
+  function bindStoreCategoryResize(){
+    if(storeCategoryResizeBound)return;
+    storeCategoryResizeBound=true;
+    window.addEventListener('resize',()=>{
+      if($('#nova-category-pages-track'))updateStoreCategoryCarousel();
+    },{passive:true});
   }
   function initStorefrontWidgets(){
     if(storeHeroTimer){clearInterval(storeHeroTimer);storeHeroTimer=null;}
@@ -1062,6 +1113,7 @@
         },4000);
       }
     }
+    bindStoreCategoryResize();
     updateStoreCategoryCarousel();
     if(flashSaleTimer){clearInterval(flashSaleTimer);flashSaleTimer=null;}
     updateFlashSaleCountdown();
