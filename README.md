@@ -1,4 +1,13 @@
-# NOVA SHOP v1.9.0 — Minimal White/Blue Sticky Header
+# NOVA SHOP v1.9.1 — Configured Brand Identity and Header Cleanup
+
+## v1.9.1 — Storefront brand identity and cleanup
+- Removed the Featured/Promo action from the sticky header and removed the horizontal divider between the utility and main header bars.
+- Removed the homepage newsletter signup panel and its unused submit/loading handler.
+- Header, footer, login modal, pre-auth screens, page titles, official-store view, and related customer-facing labels now read the platform name and official-store logo from saved Settings / Google Sheets data. Empty values remain hidden instead of showing hardcoded NOVA SHOP or Online Store placeholders.
+- Added a lightweight public identity endpoint for the pre-auth login screen and normalized Google Drive logo URLs before rendering.
+- Removed the seeded NOVA Official Store name/description from new official-store records and suppresses the old generated name when no configured platform name exists.
+
+## v1.9.0 — Minimal White/Blue Sticky Header
 
 ## v1.9.0 — Storefront Sticky Header
 - Rebuilt the customer-facing sticky header as a 34px utility bar and an 80px main search bar in a centered 1200px container.
