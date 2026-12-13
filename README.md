@@ -1,4 +1,12 @@
-# NOVA SHOP v1.8.7 — Full-Page Dashboard Skeleton
+# NOVA SHOP v1.8.8 — Shopee-style Responsive Homepage
+
+## v1.8.8 — Integrated Marketplace Homepage
+- Replaced the storefront header with a full-width sticky utility bar and main search/cart header. The top bar includes Seller Centre, app information, social, notifications, help and the guest/member account state.
+- Added popular search terms, a promotional hero carousel with two side banners, and an eight-item quick-links row.
+- Added dynamic 2-row category paging, an active Flash Sale product strip (up to six products), a six-column Daily Discover grid, and a multi-column customer-service footer.
+- Flash Sale expiry and quota/sold values are exposed from active Google Sheets FlashDeals rows for countdown and progress display; the storefront does not insert fake products.
+- Homepage styling is responsive for desktop, tablet and mobile. The owner and shop workspaces keep their existing dashboard styling.
+
 
 ## v1.8.7 — Full-page Dashboard Skeleton with Shimmer
 - Added a full-viewport workspace loading skeleton with a profile/sidebar, search header, eight summary cards arranged as four columns by two rows, and a four-column table with six placeholder rows.
