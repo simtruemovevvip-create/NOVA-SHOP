@@ -83,7 +83,7 @@ const DEFAULT_CATEGORIES = [
 ];
 
 const DEFAULT_SETTINGS = {
-  platform_name: 'NOVA SHOP',
+  platform_name: '',
   currency: 'THB',
   locale: 'th-TH',
   timezone: 'Asia/Bangkok',
@@ -473,6 +473,7 @@ function getAppData(token) {
         lastLoginAt:latestSessionByUser[ownerId]||'',
         joinedAt:shop.created_at||'',
         salesCount:stats.salesCount,
+        isOfficial:String(shop.is_official)==='true',
         isFollowing:!!user&&followingShopKeys.has(String(user.userId)+'::'+shopId)
       });
     });
