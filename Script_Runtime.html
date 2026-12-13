@@ -1083,7 +1083,7 @@
             ${state.user?`<div class="nova-store-profile">
               <button type="button" class="nova-store-top-profile" data-action="store-profile-toggle" aria-haspopup="menu" aria-expanded="${storeProfileMenuOpen?'true':'false'}">
                 <span class="nova-store-top-avatar">${esc((userName||'N').charAt(0).toUpperCase())}</span>
-                <b>${esc(userEmail)}</b><span>▾</span>
+                <span class="nova-store-top-profile-copy"><b>${esc(userEmail)}</b><small>${esc(userName)}</small></span><span>▾</span>
               </button>
               ${storeProfileMenuOpen?`<div class="nova-store-profile-menu" role="menu">
                 <button type="button" role="menuitem" data-action="account">บัญชีของฉัน</button>
