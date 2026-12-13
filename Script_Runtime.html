@@ -1216,13 +1216,10 @@
     if(state.data?.maintenanceMode&&state.user?.role!=='admin')return `<main class="maintenance-screen"><div class="maintenance-card"><div class="maintenance-icon">${lineIcon('wrench',30)}</div>${brandName?`<span class="account-eyebrow">${esc(brandName)}</span>`:''}<h1>ระบบอยู่ระหว่างปรับปรุง</h1><p>ขณะนี้ทีมงานกำลังปรับปรุงระบบ กรุณากลับมาใช้งานอีกครั้งภายหลัง</p></div></main>`;
 
     const products=getFilteredProducts();
-    const cats=['ทั้งหมด',...(state.data?.categories||[]).map(c=>c.name)];
+    const categories=(state.data?.categories||[]).filter(category=>category&&String(category.name||'').trim());
     const bannerItems=(state.data?.banners||[]).filter(item=>item&&(item.imageUrl||item.title||item.subtitle));
     const heroSlides=bannerItems.length?bannerItems:[{title:'ทุกสิ่งที่คุณต้องการ อยู่ที่นี่แล้ว',subtitle:state.data?.settings?.store_announcement||'รวมสินค้าหลากหลายประเภทจากร้านค้าคุณภาพ ช้อปง่าย สะดวก ครบ จบในที่เดียว'}];
     const sidePromos=[bannerItems[1]||{title:'โปรโมชั่นพิเศษ',subtitle:'ช้อปสินค้าและรับข้อเสนอสุดคุ้ม'},bannerItems[2]||{title:'ร้านค้าคุณภาพ',subtitle:'เลือกชมสินค้าจากร้านค้าที่ได้รับอนุมัติ'}];
-    const categoryPages=[];
-    for(let i=0;i<cats.length;i+=20)categoryPages.push(cats.slice(i,i+20));
-    if(!categoryPages.length)categoryPages.push(cats);
     const flashProducts=(state.data?.products||[]).filter(product=>product.flashDeal===true).slice().sort((a,b)=>Number(b.flashDealSold||b.soldCount||0)-Number(a.flashDealSold||a.soldCount||0)).slice(0,6);
     const dailyProducts=products.slice().sort((a,b)=>Number(b.featured)-Number(a.featured)||Number(b.soldCount||0)-Number(a.soldCount||0)||String(b.createdAt||'').localeCompare(String(a.createdAt||''))).slice(0,36);
     const freeShipping=Number(state.data?.settings?.shipping_flat||0)<=0;
@@ -1304,15 +1301,6 @@
 
       ${(state.data?.promotions||[]).length?`<section class="nova-coupon-strip" id="coupon-section"><div><b>คูปองและโปรโมชั่นพิเศษ</b><small>ข้อเสนอที่กำลังใช้งาน${brandName?'บน '+esc(brandName):''}</small></div><div class="nova-coupon-items">${state.data.promotions.slice(0,4).map(item=>`<span><b>${esc(item.name)}</b><small>${esc(item.discountType==='percent'?`ลด ${fmt(item.discountValue)}%`:item.discountType==='fixed'?`ลด ${cash(item.discountValue)}`:'โปรโมชั่นพิเศษ')}</small></span>`).join('')}</div></section>`:''}
 
-      <section class="nova-category-section section">
-        <div class="nova-category-heading"><h2>หมวดหมู่สินค้า</h2><span></span></div>
-        <div class="nova-category-carousel">
-          <button type="button" class="nova-category-arrow prev" data-action="store-category-prev" aria-label="หมวดหมู่ก่อนหน้า" disabled>‹</button>
-          <div class="nova-category-viewport"><div class="nova-category-pages-track" id="nova-category-pages-track">${categoryPages.map(page=>`<div class="nova-category-page">${page.map(categoryCard).join('')}</div>`).join('')}</div></div>
-          <button type="button" class="nova-category-arrow next" data-action="store-category-next" aria-label="หมวดหมู่ถัดไป" ${categoryPages.length<=1?'disabled':''}>›</button>
-        </div>
-      </section>
-
       <section class="nova-flash-section section" id="flash-sale-section">
         <div class="nova-flash-heading">
           <div class="nova-flash-title"><span>⚡</span><b>FLASH SALE</b><small>ดีลพิเศษ ลดแรง</small>
@@ -1327,6 +1315,13 @@
         <div class="nova-daily-heading"><div><span class="nova-heading-accent"></span><h2>สินค้าแนะนำประจำวัน</h2></div><span class="nova-daily-subtitle">DAILY DISCOVER</span></div>
         <div class="nova-daily-grid">${dailyProducts.length?dailyProducts.map(dailyCard).join(''):`<div class="nova-flash-empty"><span>🛍️</span><b>ยังไม่มีสินค้าแสดงในขณะนี้</b><small>เมื่อร้านค้าที่ได้รับอนุมัติเพิ่มสินค้า สินค้าจะแสดงที่นี่</small></div>`}</div>
       </section>
+
+      ${categories.length?`<section class="nova-category-section section">
+        <div class="nova-category-heading"><h2>หมวดหมู่สินค้า</h2><span></span></div>
+        <div class="nova-category-viewport" aria-label="หมวดหมู่สินค้า เลื่อนแนวนอนเพื่อดูเพิ่มเติม">
+          <div class="nova-category-list">${categories.map(category=>categoryCard(category.name)).join('')}</div>
+        </div>
+      </section>`:''}
 
       <footer class="nova-store-footer">
         <div class="wrap nova-footer-grid">
