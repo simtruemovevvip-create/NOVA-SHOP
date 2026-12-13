@@ -4893,3 +4893,418 @@ body:not(.nova-workspace-mode){font-family:"Kanit",Tahoma,Arial,sans-serif}
     pointer-events:auto;
   }
 }
+
+
+/* NOVA SHOP v1.9.0 — Minimal white/blue sticky storefront header */
+.nova-store-header{
+  position:sticky;
+  top:0;
+  z-index:100;
+  width:100%;
+  background:#FFFFFF;
+  color:#1F2937;
+  box-shadow:0 2px 8px rgba(15,23,42,.07);
+  font-family:"Kanit","Prompt","Sarabun",Tahoma,sans-serif;
+}
+.nova-store-header .wrap{
+  width:min(1200px,calc(100% - 32px));
+  max-width:1200px;
+  margin-left:auto;
+  margin-right:auto;
+}
+.nova-store-header .nova-store-topbar{
+  height:34px;
+  min-height:34px;
+  background:#FFFFFF;
+  border-bottom:1px solid #F3F4F6;
+  color:#4B5563;
+}
+.nova-store-header .nova-store-topbar-inner{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  height:34px;
+  min-height:34px;
+}
+.nova-store-header .nova-store-topbar-links{
+  display:flex;
+  align-items:center;
+  gap:15px;
+  min-width:0;
+}
+.nova-store-header .nova-store-topbar-links button,
+.nova-store-header .nova-store-topbar-links a,
+.nova-store-header .nova-store-social-label,
+.nova-store-header .nova-store-language{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  padding:0;
+  border:0;
+  background:transparent;
+  color:#4B5563;
+  font-size:12px;
+  font-weight:400;
+  line-height:1;
+  text-decoration:none;
+  white-space:nowrap;
+}
+.nova-store-header .nova-store-topbar-links button:hover,
+.nova-store-header .nova-store-topbar-links a:hover{
+  color:#2563EB;
+}
+.nova-store-header .nova-store-topbar-links-right{
+  justify-content:flex-end;
+  gap:17px;
+}
+.nova-store-header .nova-store-topbar-links-right button i,
+.nova-store-header .nova-store-language i{
+  color:#6B7280;
+  font-size:12px;
+}
+.nova-store-header .nova-store-social-links{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+}
+.nova-store-header .nova-store-social-links a{
+  display:grid;
+  width:20px;
+  height:20px;
+  place-items:center;
+  padding:0;
+  border:0;
+  border-radius:50%;
+  background:#4B5563;
+  color:#FFFFFF;
+  font-family:Arial,sans-serif;
+  font-size:10px;
+  font-weight:800;
+  text-decoration:none;
+}
+.nova-store-header .nova-store-social-links a:hover{
+  background:#2563EB;
+  color:#FFFFFF;
+}
+.nova-store-header .nova-store-social-links a:nth-child(2){font-size:9px}
+.nova-store-header .nova-store-social-links a:nth-child(3){font-size:8px}
+.nova-store-header .nova-store-social-links a i{font-style:normal}
+.nova-store-header .nova-store-auth-links{
+  display:flex;
+  align-items:center;
+  gap:12px;
+}
+.nova-store-header .nova-store-auth-links button{
+  padding:0;
+  border:0;
+  background:transparent;
+  color:#4B5563;
+  font-size:12px;
+  font-weight:600;
+}
+.nova-store-header .nova-store-auth-links button:first-child{color:#2563EB}
+.nova-store-header .nova-store-auth-links button:hover{color:#1D4ED8}
+.nova-store-header .nova-store-auth-links>span{
+  width:1px;
+  height:13px;
+  background:#D1D5DB;
+}
+.nova-store-header .nova-store-profile{position:relative;display:flex;align-items:center}
+.nova-store-header .nova-store-top-profile{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  padding:0;
+  border:0;
+  background:transparent;
+  color:#4B5563;
+  font-size:12px;
+}
+.nova-store-header .nova-store-top-profile-copy b{
+  max-width:150px;
+  color:#374151;
+  font-size:12px;
+  font-weight:600;
+}
+.nova-store-header .nova-store-top-avatar{
+  display:grid;
+  width:21px;
+  height:21px;
+  place-items:center;
+  border-radius:50%;
+  background:#DBEAFE;
+  color:#2563EB;
+  font-size:11px;
+  font-weight:800;
+}
+.nova-store-header .nova-store-profile-menu{
+  top:calc(100% + 10px);
+  border:1px solid #E5E7EB;
+  border-radius:8px;
+  box-shadow:0 12px 28px rgba(15,23,42,.12);
+}
+.nova-store-header .nova-store-profile-menu button:hover{
+  background:#EFF6FF;
+  color:#2563EB;
+}
+.nova-store-header .nova-store-mainbar{
+  height:80px;
+  min-height:80px;
+  background:#FFFFFF;
+}
+.nova-store-header .nova-store-main-inner{
+  display:flex;
+  align-items:center;
+  gap:24px;
+  height:80px;
+  min-height:80px;
+}
+.nova-store-header .nova-store-brand{
+  display:flex;
+  flex:0 0 220px;
+  align-items:center;
+  gap:11px;
+  min-width:0;
+  padding:0;
+  border:0;
+  background:transparent;
+  color:#111827;
+  text-align:left;
+  cursor:pointer;
+}
+.nova-store-header .nova-store-brand-logo{
+  display:grid;
+  width:48px;
+  height:48px;
+  flex:0 0 48px;
+  place-items:center;
+  overflow:hidden;
+  border:1px solid #E5E7EB;
+  border-radius:9px;
+  background:#FFFFFF;
+  box-shadow:0 2px 7px rgba(15,23,42,.09);
+}
+.nova-store-header .nova-store-brand-logo img{
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+}
+.nova-store-header .nova-store-brand-fallback{
+  display:grid;
+  width:100%;
+  height:100%;
+  place-items:center;
+  background:#EFF6FF;
+  color:#2563EB;
+  font-size:22px;
+}
+.nova-store-header .nova-store-brand-copy{
+  display:flex;
+  min-width:0;
+  flex-direction:column;
+  gap:1px;
+}
+.nova-store-header .nova-store-brand-copy b{
+  overflow:hidden;
+  color:#111827;
+  font-size:20px;
+  font-weight:800;
+  line-height:1.2;
+  white-space:nowrap;
+}
+.nova-store-header .nova-store-brand-copy small{
+  color:#6B7280;
+  font-size:11px;
+  font-weight:400;
+  line-height:1.35;
+  white-space:nowrap;
+}
+.nova-store-header .nova-store-search{
+  flex:1 1 auto;
+  width:100%;
+  max-width:700px;
+  min-width:0;
+}
+.nova-store-header .nova-store-search-control{
+  position:relative;
+  display:flex;
+  width:100%;
+  height:44px;
+  border:1px solid #D1D5DB;
+  border-radius:8px;
+  background:#F3F4F6;
+  box-shadow:none;
+}
+.nova-store-header .nova-store-search-control:focus-within{
+  border-color:#93C5FD;
+  box-shadow:0 0 0 3px rgba(37,99,235,.09);
+}
+.nova-store-header .nova-store-search-control input{
+  width:100%;
+  min-width:0;
+  height:100%;
+  padding:0 58px 0 13px;
+  border:0!important;
+  border-radius:8px!important;
+  outline:0;
+  background:transparent!important;
+  box-shadow:none!important;
+  color:#111827;
+  font-family:inherit;
+  font-size:13px;
+}
+.nova-store-header .nova-store-search-control input::placeholder{color:#9CA3AF;opacity:1}
+.nova-store-header .nova-store-search-control .search-symbol{
+  position:absolute;
+  top:3px;
+  right:3px;
+  display:grid;
+  width:42px;
+  height:36px;
+  place-items:center;
+  padding:0;
+  border:0;
+  border-radius:6px;
+  background:#2563EB;
+  color:#FFFFFF;
+  font-size:16px;
+}
+.nova-store-header .nova-store-search-control .search-symbol:hover{background:#1D4ED8}
+.nova-store-header .nova-store-header-actions{
+  display:flex;
+  flex:0 0 auto;
+  align-items:center;
+  justify-content:flex-end;
+  gap:24px;
+  margin-left:auto;
+}
+.nova-store-header .nova-store-header-action{
+  position:relative;
+  display:flex;
+  min-width:62px;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  padding:0;
+  border:0;
+  background:transparent;
+  color:#374151;
+  font-family:inherit;
+  font-size:12px;
+  font-weight:500;
+  line-height:1.25;
+  text-decoration:none;
+  white-space:nowrap;
+  cursor:pointer;
+}
+.nova-store-header .nova-store-header-action>i{
+  color:#1F2937;
+  font-size:20px;
+  line-height:1;
+}
+.nova-store-header .nova-store-header-action:hover,
+.nova-store-header .nova-store-header-action:hover>i{color:#2563EB}
+.nova-store-header .nova-store-cart{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  padding:0;
+  background:transparent;
+  color:#374151;
+}
+.nova-store-header .nova-store-cart-icon{
+  position:relative;
+  display:grid;
+  width:28px;
+  height:22px;
+  place-items:center;
+  color:#1F2937;
+  font-size:20px;
+}
+.nova-store-header .nova-store-cart-icon em{
+  position:absolute;
+  top:-8px;
+  right:-10px;
+  display:grid;
+  min-width:17px;
+  height:17px;
+  place-items:center;
+  padding:0 4px;
+  border:1px solid #FFFFFF;
+  border-radius:50%;
+  background:#EF4444;
+  color:#FFFFFF;
+  font-size:10px;
+  font-style:normal;
+  font-weight:700;
+  line-height:1;
+}
+.nova-store-header .nova-store-cart>span:last-child{font-size:12px;font-weight:500}
+@media(max-width:900px){
+  .nova-store-header .nova-store-brand{flex-basis:190px}
+  .nova-store-header .nova-store-main-inner{gap:16px}
+  .nova-store-header .nova-store-header-actions{gap:16px}
+}
+@media(max-width:700px){
+  .nova-store-header .nova-store-topbar{display:none}
+  .nova-store-header .nova-store-mainbar{
+    height:auto;
+    min-height:0;
+  }
+  .nova-store-header .nova-store-main-inner{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-rows:auto auto;
+    gap:10px 14px;
+    height:auto;
+    min-height:0;
+    padding-top:10px;
+    padding-bottom:10px;
+  }
+  .nova-store-header .nova-store-brand{
+    grid-column:1;
+    grid-row:1;
+    flex-basis:auto;
+    gap:8px;
+  }
+  .nova-store-header .nova-store-brand-logo{
+    width:40px;
+    height:40px;
+    flex-basis:40px;
+    border-radius:8px;
+  }
+  .nova-store-header .nova-store-brand-copy b{font-size:17px}
+  .nova-store-header .nova-store-brand-copy small{font-size:10px}
+  .nova-store-header .nova-store-search{
+    grid-column:1/-1;
+    grid-row:2;
+    max-width:none;
+  }
+  .nova-store-header .nova-store-header-actions{
+    grid-column:2;
+    grid-row:1;
+    gap:15px;
+    margin-left:0;
+  }
+  .nova-store-header .nova-store-header-action{
+    min-width:48px;
+    font-size:10px;
+  }
+  .nova-store-header .nova-store-header-action>i{font-size:18px}
+  .nova-store-header .nova-store-cart-icon{font-size:18px}
+  .nova-store-header .nova-store-cart>span:last-child{font-size:10px}
+  .nova-store-header .nova-store-search-control{height:42px}
+  .nova-store-header .nova-store-search-control .search-symbol{height:34px}
+}
+@media(max-width:380px){
+  .nova-store-header .wrap{width:calc(100% - 20px)}
+  .nova-store-header .nova-store-main-inner{gap:9px 8px}
+  .nova-store-header .nova-store-header-actions{gap:10px}
+  .nova-store-header .nova-store-header-action{min-width:43px}
+  .nova-store-header .nova-store-brand-copy b{font-size:15px}
+}
