@@ -1028,7 +1028,6 @@
         },4000);
       }
     }
-    updateStoreCategoryCarousel();
     if(flashSaleTimer){clearInterval(flashSaleTimer);flashSaleTimer=null;}
     updateFlashSaleCountdown();
     if($('#flash-sale-countdown')&&(state.data?.products||[]).some(product=>product.flashDeal===true))flashSaleTimer=window.setInterval(updateFlashSaleCountdown,1000);
