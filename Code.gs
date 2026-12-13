@@ -352,6 +352,15 @@ function connectExistingStorage(spreadsheetId, driveFolderId) {
  * Lightweight session verification for Shop/Owner shells.
  * Does not load the public catalogue, orders, products or account history.
  */
+/** Public, lightweight platform identity for pre-auth brand display. */
+function getPlatformIdentity() {
+  try {
+    const ss=db_();
+    const settings=settingsObject_(ss);
+    const official=records_(ss,'Shops').find(shop=>String(shop.is_official)==='true'&&String(shop.status)==='approved')||null;
+    return {ok:true,name:String(official&&official.shop_name||settings.platform_name||'').trim(),logoUrl:String(official&&official.logo_url||settings.platform_logo_url||'').trim()};
+  }catch(err){return {ok:false,name:'',logoUrl:''};}
+}
 function getSessionIdentity(token) {
   resetRequestRecordCache_();
   try {
@@ -1661,7 +1670,7 @@ function ensureOfficialStore_(ss) {
   let shop = records_(ss,'Shops').find(s=>String(s.is_official)==='true');
   if (!shop) {
     const now=now_();
-    shop={shop_id:id_('SHP'),owner_user_id:admin.user_id,shop_name:'NOVA Official Store',slug:'nova-official-store',description:'ร้านค้าอย่างเป็นทางการของ NOVA SHOP',logo_url:'',cover_url:'',commission_rate:0,balance:0,status:'approved',is_official:true,created_at:now,updated_at:now};
+    shop={shop_id:id_('SHP'),owner_user_id:admin.user_id,shop_name:String(settingsObject_(ss).platform_name||''),slug:'official-store',description:'',logo_url:'',cover_url:'',commission_rate:0,balance:0,status:'approved',is_official:true,created_at:now,updated_at:now};
     append_(ss,'Shops',shop);
   } else if (shop.status!=='approved' || String(shop.is_official)!=='true') {
     updateById_(ss,'Shops','shop_id',shop.shop_id,{status:'approved',is_official:true,updated_at:now_()});
