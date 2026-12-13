@@ -1041,17 +1041,21 @@
     updateStoreCategoryCarousel();
     if(flashSaleTimer){clearInterval(flashSaleTimer);flashSaleTimer=null;}
     updateFlashSaleCountdown();
-    if($('#flash-sale-countdown'))flashSaleTimer=window.setInterval(updateFlashSaleCountdown,1000);
+    if($('#flash-sale-countdown')&&(state.data?.products||[]).some(product=>product.flashDeal===true))flashSaleTimer=window.setInterval(updateFlashSaleCountdown,1000);
   }
 
   function getFlashSaleEndTimestamp(){
     const endTimes=(state.data?.products||[]).filter(product=>product.flashDeal===true).map(product=>new Date(product.flashDealEndAt||'').getTime()).filter(value=>Number.isFinite(value)&&value>Date.now());
-    if(endTimes.length)return Math.min(...endTimes);
-    const nextDay=new Date();nextDay.setHours(24,0,0,0);return nextDay.getTime();
+    return endTimes.length?Math.min(...endTimes):0;
   }
   function updateFlashSaleCountdown(){
     const root=$('#flash-sale-countdown');if(!root)return;
-    const left=Math.max(0,getFlashSaleEndTimestamp()-Date.now());
+    const deals=(state.data?.products||[]).filter(product=>product.flashDeal===true);
+    if(!deals.length){root.hidden=true;return;}
+    const endTime=getFlashSaleEndTimestamp();
+    if(!endTime){root.hidden=false;root.textContent='ไม่กำหนดเวลา';return;}
+    root.hidden=false;
+    const left=Math.max(0,endTime-Date.now());
     const hours=String(Math.floor(left/3600000)).padStart(2,'0');
     const minutes=String(Math.floor((left%3600000)/60000)).padStart(2,'0');
     const seconds=String(Math.floor((left%60000)/1000)).padStart(2,'0');
