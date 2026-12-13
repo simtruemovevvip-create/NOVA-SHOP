@@ -4011,7 +4011,7 @@ function settingsObject_(ss){const out={};records_(ss,'Settings').forEach(x=>out
 function platformBrandName_(ss){
   const settings=settingsObject_(ss);
   const official=records_(ss,'Shops').find(shop=>String(shop.is_official)==='true'&&String(shop.status)==='approved')||null;
-  return String(official&&official.shop_name||settings.platform_name||'').trim();
+  return String(settings.platform_name||official&&official.shop_name||'').trim();
 }
 function setSetting_(ss,key,value){const r=findBy_(ss,'Settings','key',key);if(r)updateById_(ss,'Settings','key',key,{value,updated_at:now_()});else append_(ss,'Settings',{key,value,updated_at:now_()});}
 function auth_(token,allowRequiredPasswordChange){
