@@ -129,6 +129,28 @@
   function applyTheme(){const customerFacing=state.view==='store'||state.view==='auth'||state.user?.role==='customer';const dark=!customerFacing&&state.theme==='dark';document.body.dataset.theme=dark?'dark':'light';const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=dark?'#0d1117':'#f4f6fa';}
   applyTheme();
   const categoryIcons={'ทั้งหมด':'🛍️','อิเล็กทรอนิกส์':'💻','แฟชั่น':'👕','บ้านและเครื่องใช้ไฟฟ้า':'🏠','สุขภาพและความงาม':'🧴','อาหารและเครื่องดื่ม':'🍱','แม่และเด็ก':'🧸','กีฬาและกิจกรรม':'⚽','ยานยนต์และอุปกรณ์':'🚗','สัตว์เลี้ยง':'🐾','เครื่องเขียนและสำนักงาน':'✏️','สินค้าเกษตร':'🌱','อื่น ๆ':'📦'};
+  const categoryIconRules=[
+    {keys:['อิเล็กทรอนิกส์','มือถือ','โทรศัพท์','คอมพิวเตอร์','แท็บเล็ต','electronic','computer','mobile','phone'],icon:'💻'},
+    {keys:['แฟชั่น','เสื้อผ้า','รองเท้า','กระเป๋า','fashion','clothing','shoes'],icon:'👕'},
+    {keys:['บ้าน','เฟอร์นิเจอร์','เครื่องครัว','ของใช้ในบ้าน','home','furniture','kitchen'],icon:'🏠'},
+    {keys:['สุขภาพ','ความงาม','เครื่องสำอาง','สกินแคร์','health','beauty','cosmetic'],icon:'🧴'},
+    {keys:['อาหาร','เครื่องดื่ม','ขนม','ของกิน','food','drink','grocery'],icon:'🍱'},
+    {keys:['แม่และเด็ก','เด็ก','ของเล่นเด็ก','baby','kids'],icon:'🧸'},
+    {keys:['กีฬา','ออกกำลังกาย','กิจกรรม','sport','fitness'],icon:'⚽'},
+    {keys:['ยานยนต์','รถยนต์','มอเตอร์ไซค์','อะไหล่','automotive','car','motorcycle'],icon:'🚗'},
+    {keys:['สัตว์เลี้ยง','อาหารสัตว์','pet'],icon:'🐾'},
+    {keys:['เครื่องเขียน','สำนักงาน','อุปกรณ์สำนักงาน','stationery','office'],icon:'✏️'},
+    {keys:['เกษตร','การเกษตร','ต้นไม้','สวน','agriculture','garden'],icon:'🌱'},
+    {keys:['หนังสือ','วรรณกรรม','book'],icon:'📚'},
+    {keys:['เครื่องประดับ','อัญมณี','jewelry','jewellery'],icon:'💍'},
+    {keys:['เครื่องมือ','อุปกรณ์ช่าง','hardware','tools'],icon:'🛠️'}
+  ];
+  function categoryIconFor(name){
+    const label=String(name||'').trim().toLocaleLowerCase();
+    if(categoryIcons[label])return categoryIcons[label];
+    const match=categoryIconRules.find(rule=>rule.keys.some(keyword=>label.includes(keyword)));
+    return match?.icon||'📦';
+  }
   const fmt=n=>new Intl.NumberFormat(state.data?.settings?.locale||'th-TH',{maximumFractionDigits:2}).format(Number(n)||0);
   const cash=n=>(state.data?.settings?.currency==='MMK'?'Ks ':state.data?.settings?.currency==='USD'?'$':'฿')+fmt(n);
   const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -952,6 +974,7 @@
   let storeHeroTimer=null;
   let flashSaleTimer=null;
   let storeHeroPaused=false;
+  let storeCategoryPage=0;
 
   function renderStoreAuthModal(){
     const root=$('#modal-root');
@@ -1008,6 +1031,17 @@
     const next=root.querySelector('[data-action="store-hero-next"]');
     if(previous)previous.disabled=slides.length<2;
     if(next)next.disabled=slides.length<2;
+  }
+  function updateStoreCategoryCarousel(){
+    const track=$('#nova-category-pages-track');
+    if(!track)return;
+    const pages=track.children.length;
+    storeCategoryPage=Math.max(0,Math.min(storeCategoryPage,Math.max(0,pages-1)));
+    track.style.transform=`translate3d(-${storeCategoryPage*100}%,0,0)`;
+    const previous=$('[data-action="store-category-prev"]');
+    const next=$('[data-action="store-category-next"]');
+    if(previous)previous.disabled=storeCategoryPage<=0;
+    if(next)next.disabled=storeCategoryPage>=pages-1;
   }
   function initStorefrontWidgets(){
     if(storeHeroTimer){clearInterval(storeHeroTimer);storeHeroTimer=null;}
@@ -1203,7 +1237,11 @@
     if(state.data?.maintenanceMode&&state.user?.role!=='admin')return `<main class="maintenance-screen"><div class="maintenance-card"><div class="maintenance-icon">${lineIcon('wrench',30)}</div>${brandName?`<span class="account-eyebrow">${esc(brandName)}</span>`:''}<h1>ระบบอยู่ระหว่างปรับปรุง</h1><p>ขณะนี้ทีมงานกำลังปรับปรุงระบบ กรุณากลับมาใช้งานอีกครั้งภายหลัง</p></div></main>`;
 
     const products=getFilteredProducts();
-    const categories=(state.data?.categories||[]).filter(category=>category&&String(category.name||'').trim());
+    const categories=(state.data?.categories||[])
+      .filter(category=>category&&String(category.name||'').trim())
+      .filter((category,index,list)=>list.findIndex(item=>String(item.name||'').trim().toLocaleLowerCase()===String(category.name||'').trim().toLocaleLowerCase())===index);
+    const categoryPages=[];
+    for(let i=0;i<categories.length;i+=20)categoryPages.push(categories.slice(i,i+20));
     const bannerItems=(state.data?.banners||[]).filter(item=>item&&(item.imageUrl||item.title||item.subtitle));
     const heroSlides=bannerItems.length?bannerItems:[{title:'ทุกสิ่งที่คุณต้องการ อยู่ที่นี่แล้ว',subtitle:state.data?.settings?.store_announcement||'รวมสินค้าหลากหลายประเภทจากร้านค้าคุณภาพ ช้อปง่าย สะดวก ครบ จบในที่เดียว'}];
     const sidePromos=[bannerItems[1]||{title:'โปรโมชั่นพิเศษ',subtitle:'ช้อปสินค้าและรับข้อเสนอสุดคุ้ม'},bannerItems[2]||{title:'ร้านค้าคุณภาพ',subtitle:'เลือกชมสินค้าจากร้านค้าที่ได้รับอนุมัติ'}];
@@ -1214,7 +1252,7 @@
     const categoryCard=name=>{
       const category=(state.data?.categories||[]).find(item=>String(item.name||'')===String(name))||{};
       const imageUrl=String(category.imageUrl||category.iconUrl||category.image_url||'').trim();
-      const visual=imageUrl?`<img src="${esc(imageUrl)}" alt="" loading="lazy">`:(categoryIcons[name]||'📦');
+      const visual=imageUrl?`<img src="${esc(imageUrl)}" alt="" loading="lazy">`:categoryIconFor(name);
       return `<button type="button" class="nova-category-card ${state.category===name?'active':''}" data-category="${esc(name)}" aria-label="เลือกหมวดหมู่ ${esc(name)}"><span class="nova-category-icon">${visual}</span><span class="nova-category-name">${esc(name)}</span></button>`;
     };
     const heroSlideMarkup=heroSlides.map((item,index)=>{
@@ -1288,6 +1326,17 @@
 
       ${(state.data?.promotions||[]).length?`<section class="nova-coupon-strip" id="coupon-section"><div><b>คูปองและโปรโมชั่นพิเศษ</b><small>ข้อเสนอที่กำลังใช้งาน${brandName?'บน '+esc(brandName):''}</small></div><div class="nova-coupon-items">${state.data.promotions.slice(0,4).map(item=>`<span><b>${esc(item.name)}</b><small>${esc(item.discountType==='percent'?`ลด ${fmt(item.discountValue)}%`:item.discountType==='fixed'?`ลด ${cash(item.discountValue)}`:'โปรโมชั่นพิเศษ')}</small></span>`).join('')}</div></section>`:''}
 
+      ${categories.length?`<section class="nova-category-section section">
+        <div class="nova-category-heading"><h2>หมวดหมู่สินค้า</h2><span></span></div>
+        <div class="nova-category-carousel">
+          <button type="button" class="nova-category-arrow prev" data-action="store-category-prev" aria-label="หมวดหมู่ก่อนหน้า" disabled>‹</button>
+          <div class="nova-category-viewport">
+            <div class="nova-category-pages-track" id="nova-category-pages-track">${categoryPages.map(page=>`<div class="nova-category-page">${page.map(category=>categoryCard(category.name)).join('')}</div>`).join('')}</div>
+          </div>
+          <button type="button" class="nova-category-arrow next" data-action="store-category-next" aria-label="หมวดหมู่ถัดไป" ${categoryPages.length<=1?'disabled':''}>›</button>
+        </div>
+      </section>`:''}
+
       <section class="nova-flash-section section" id="flash-sale-section">
         <div class="nova-flash-heading">
           <div class="nova-flash-title"><span>⚡</span><b>FLASH SALE</b><small>ดีลพิเศษ ลดแรง</small>
@@ -1302,13 +1351,6 @@
         <div class="nova-daily-heading"><div><span class="nova-heading-accent"></span><h2>สินค้าแนะนำประจำวัน</h2></div><span class="nova-daily-subtitle">DAILY DISCOVER</span></div>
         <div class="nova-daily-grid">${dailyProducts.length?dailyProducts.map(dailyCard).join(''):`<div class="nova-flash-empty"><span>🛍️</span><b>ยังไม่มีสินค้าแสดงในขณะนี้</b><small>เมื่อร้านค้าที่ได้รับอนุมัติเพิ่มสินค้า สินค้าจะแสดงที่นี่</small></div>`}</div>
       </section>
-
-      ${categories.length?`<section class="nova-category-section section">
-        <div class="nova-category-heading"><h2>หมวดหมู่สินค้า</h2><span></span></div>
-        <div class="nova-category-viewport" aria-label="หมวดหมู่สินค้า เลื่อนแนวนอนเพื่อดูเพิ่มเติม">
-          <div class="nova-category-list">${categories.map(category=>categoryCard(category.name)).join('')}</div>
-        </div>
-      </section>`:''}
 
       <footer class="nova-store-footer">
         <div class="wrap nova-footer-grid">
@@ -4365,6 +4407,8 @@
       if(a==='store-hero-prev'){storeHeroIndex--;updateStoreHeroCarousel();return;}
       if(a==='store-hero-next'){storeHeroIndex++;updateStoreHeroCarousel();return;}
       if(a==='store-hero-dot'){storeHeroIndex=Number(b.dataset.index)||0;updateStoreHeroCarousel();return;}
+      if(a==='store-category-prev'){storeCategoryPage--;updateStoreCategoryCarousel();return;}
+      if(a==='store-category-next'){storeCategoryPage++;updateStoreCategoryCarousel();return;}
       if(a==='store-seller-centre'){
         if(!state.user){openStoreAuthModal('vendor');return;}
         if(state.user.role==='vendor'){storeProfileMenuOpen=false;state.view='vendor';activateVendorModule(state.vendorTab,false).catch(()=>{});return;}
