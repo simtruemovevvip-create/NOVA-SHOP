@@ -359,7 +359,7 @@
     if(id==='account-email-confirm-form')return 'กำลังยืนยันอีเมล...';
     if(id==='product-form'||id==='admin-product-form')return 'กำลังบันทึกสินค้า...';
     if(id==='order-update-form')return 'กำลังบันทึกคำสั่งซื้อ...';
-    if(id.includes('shop')||id.includes('tenant')||id.includes('settings'))return 'กำลังบันทึกการตั้งค่า...';
+    if(id.includes('shop')||id.includes('store')||id.includes('tenant')||id.includes('settings'))return 'กำลังบันทึกการตั้งค่า...';
     return 'กำลังบันทึก...';
   }
     async function fetchAdminModuleFresh(id){
