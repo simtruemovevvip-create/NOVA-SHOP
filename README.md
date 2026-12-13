@@ -1,4 +1,10 @@
-# NOVA SHOP v1.8.8 — Shopee-style Responsive Homepage
+# NOVA SHOP v1.8.9 — Responsive Shopee-style Hero Banner
+
+## v1.8.9 — Hero Banner sizing and responsive layout
+- Set the desktop hero wrapper to a 1200 × 235 proportion with a 795 × 235 main carousel and a 400 × 235 side-banner column, using 5px gaps.
+- Set each side banner to a 400 × 115 proportion and 2px corner radius; banner images use `object-fit: cover`.
+- Kept the existing autoplay, hover arrows, and pagination controls; arrows use a translucent black background and active dots use `#EE4D2D`.
+- Added a mobile layout that preserves each banner's aspect ratio and places the two side banners side by side.
 
 ## v1.8.8 — Integrated Marketplace Homepage
 - Replaced the storefront header with a full-width sticky utility bar and main search/cart header. The top bar includes Seller Centre, app information, social, notifications, help and the guest/member account state.
