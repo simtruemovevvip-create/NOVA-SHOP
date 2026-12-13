@@ -587,9 +587,9 @@ function loginUser(form) {
     const ss = db_();
     const identifier = clean_(form && (form.identifier || form.username || form.email),160).toLowerCase();
     const password = String((form && form.password) || '');
-    if (!identifier || !password) throw new Error('กรุณากรอกชื่อผู้ใช้หรืออีเมล และรหัสผ่าน');
+    if (!identifier || !password) throw new Error('กรุณากรอกหมายเลขโทรศัพท์ ชื่อผู้ใช้ หรืออีเมล และรหัสผ่าน');
 
-    // Search only the username/email columns instead of loading every Users row.
+    // Search username/email and normalized phone fields in the Users table.
     const user = findUserForLogin_(ss, identifier);
     if (!user || user.status !== 'active' || passwordHash_(password,user.salt) !== user.password_hash) {
       throw new Error('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง หรือบัญชีถูกระงับ');
