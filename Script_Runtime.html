@@ -41,7 +41,7 @@
 
   function emptyAppData() {
     return {
-      settings: { platform_name: 'NOVA SHOP', currency: 'THB', locale: 'th-TH', shipping_flat: 0 },
+      settings: { platform_name: '', currency: 'THB', locale: 'th-TH', shipping_flat: 0 },
       categories: [], products: [], shops: [], banners: [], announcements: [], promotions: [],
       maintenanceMode: false,
       webAppUrl: String(window.NOVA_WEB_APP_URL || '')
@@ -1063,16 +1063,22 @@
     root.innerHTML=`<b>${hours}</b><i>:</i><b>${minutes}</b><i>:</i><b>${seconds}</b>`;
   }
 
+  function storefrontBrandIdentity(){
+    const settings=state.data?.settings||{};
+    const shops=Array.isArray(state.data?.shops)?state.data.shops:[];
+    const officialShop=shops.find(shop=>shop.isOfficial===true||String(shop.shopId||'')===String(settings.official_shop_id||''));
+    const name=String(officialShop?.name||settings.platform_name||'').trim();
+    const description=String(officialShop?.description||'').trim();
+    const logoValue=officialShop?.logoUrl||settings.platform_logo_url||settings.platformLogoUrl||settings.logo_url||settings.logoUrl||settings.logo||'';
+    const logoSource=normalizeProductImageSource(logoValue);
+    return {name,description,logoSource,officialShop:officialShop||null};
+  }
   function nav(){
     const userName=String(state.user?.name||state.user?.username||state.user?.email||'สมาชิก').trim();
-    const userEmail=String(state.user?.email||state.user?.username||'บัญชี NOVA SHOP').trim();
-    const settings=state.data?.settings||{};
-    const logoSource=normalizeProductImageSource(
-      settings.platform_logo_url||settings.platformLogoUrl||settings.logo_url||settings.logoUrl||settings.logo||''
-    );
-    const logoMarkup=logoSource
-      ? `<img src="${esc(logoSource.url)}" alt="Online Store" loading="eager">`
-      : '<span class="nova-store-brand-fallback" aria-hidden="true"><i class="fa-solid fa-store"></i></span>';
+    const userEmail=String(state.user?.email||state.user?.username||'บัญชีของคุณ').trim();
+    const brand=storefrontBrandIdentity();
+    const logoMarkup=brand.logoSource?'<img src="'+esc(brand.logoSource.url)+'" alt="'+esc(brand.name)+'" loading="eager">':'';
+    const brandCopyMarkup=(brand.name||brand.description)?'<span class="nova-store-brand-copy">'+(brand.name?'<b>'+esc(brand.name)+'</b>':'')+(brand.description?'<small>'+esc(brand.description)+'</small>':'')+'</span>':'';
     return `<header class="nova-store-header">
       <div class="nova-store-topbar">
         <div class="wrap nova-store-topbar-inner">
@@ -1112,9 +1118,9 @@
       </div>
       <div class="nova-store-mainbar">
         <div class="wrap nova-store-main-inner">
-          <button type="button" class="nova-store-brand" data-view="store" aria-label="กลับหน้าหลัก Online Store">
-            <span class="nova-store-brand-logo">${logoMarkup}</span>
-            <span class="nova-store-brand-copy"><b>Online Store</b><small>ร้านค้าออนไลน์</small></span>
+          <button type="button" class="nova-store-brand" data-view="store" aria-label="กลับหน้าหลัก ${esc(brand.name)}">
+            ${brand.logoSource?`<span class="nova-store-brand-logo">${logoMarkup}</span>`:''}
+            ${brandCopyMarkup}
           </button>
           <div class="nova-store-search">
             <div class="nova-store-search-control">
@@ -1123,10 +1129,6 @@
             </div>
           </div>
           <div class="nova-store-header-actions">
-            <a class="nova-store-header-action" href="#flash-sale-section" aria-label="รายการโปร">
-              <i class="fa-solid fa-bolt" aria-hidden="true"></i>
-              <span>รายการโปร</span>
-            </a>
             <button type="button" class="nova-store-header-action nova-store-cart" data-action="cart" aria-label="ตะกร้าสินค้า">
               <span class="nova-store-cart-icon"><i class="fa-solid fa-cart-shopping" aria-hidden="true"></i><em id="cart-count">${cartCount()}</em></span>
               <span>ตะกร้าสินค้า</span>
