@@ -5579,3 +5579,155 @@ body:not(.nova-workspace-mode){font-family:"Kanit",Tahoma,Arial,sans-serif}
   .nova-login-card-head h2{font-size:18px}
   .nova-login-qr-toggle{font-size:9px;max-width:170px}
 }
+
+/* NOVA SHOP Shopee-inspired product detail page */
+.nova-product-detail{width:min(1200px,calc(100% - 32px));margin:0 auto 42px;color:#333}
+.nova-product-breadcrumb{display:flex;align-items:center;gap:9px;min-height:40px;overflow:hidden;color:#888;font-size:12px;white-space:nowrap}
+.nova-product-breadcrumb button{padding:0;border:0;background:transparent;color:#ee4d2d;font-size:12px;cursor:pointer}
+.nova-product-breadcrumb button:hover{text-decoration:underline}
+.nova-product-breadcrumb .current{overflow:hidden;color:#555;text-overflow:ellipsis}
+.nova-product-main{display:grid;grid-template-columns:450px minmax(0,1fr);gap:30px;padding:20px;border:1px solid #eee;border-radius:3px;background:#fff}
+.nova-product-gallery{width:450px;max-width:100%;min-width:0}
+.nova-product-main-image{position:relative;display:grid;width:100%;aspect-ratio:1/1;place-items:center;overflow:hidden;background:#fafafa}
+.nova-product-main-image>img{display:block;width:100%;height:100%;object-fit:contain}
+.nova-product-no-image{color:#b8b8b8;font-size:96px}
+.nova-product-image-discount{position:absolute;top:0;left:0;padding:7px 11px;background:#ee4d2d;color:#fff;font-size:13px;font-weight:850}
+.nova-product-image-nav{position:absolute;top:50%;display:grid;width:32px;height:42px;place-items:center;transform:translateY(-50%);border:0;background:#0006;color:#fff;font-size:25px;line-height:1;cursor:pointer}
+.nova-product-image-nav.prev{left:0}.nova-product-image-nav.next{right:0}
+.nova-product-image-nav:hover{background:#ee4d2d}
+.nova-product-thumbs-wrap{display:flex;align-items:center;gap:5px;margin-top:10px}
+.nova-product-thumbs{display:flex;min-width:0;flex:1;gap:10px;overflow:auto;scrollbar-width:none;scroll-behavior:smooth}
+.nova-product-thumbs::-webkit-scrollbar{display:none}
+.nova-product-thumb{display:block;width:82px;height:82px;flex:0 0 82px;overflow:hidden;padding:0;border:1px solid #e5e5e5;background:#fff;cursor:pointer}
+.nova-product-thumb.active{border:2px solid #ee4d2d}
+.nova-product-thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.nova-product-thumb-nav{display:grid;width:23px;height:34px;flex:0 0 23px;place-items:center;padding:0;border:1px solid #e6e6e6;background:#fff;color:#888;font-size:19px;cursor:pointer}
+.nova-product-thumb-nav:hover{border-color:#ee4d2d;color:#ee4d2d}
+.nova-product-gallery-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:17px}
+.nova-product-share{display:flex;align-items:center;gap:9px}
+.nova-product-share>span{color:#555;font-size:12px}
+.nova-product-share button{display:grid;width:27px;height:27px;place-items:center;padding:0;border:1px solid #eee;border-radius:50%;background:#fff;color:#ee4d2d;font-size:13px;font-weight:850;cursor:pointer}
+.nova-product-share button:hover{border-color:#ee4d2d;background:#fff5f1}
+.nova-product-favorite{display:flex;align-items:center;gap:5px;padding:5px 0;border:0;background:transparent;color:#555;font-size:12px;white-space:nowrap;cursor:pointer}
+.nova-product-favorite span{color:#ee4d2d;font-size:20px;line-height:1}
+.nova-product-favorite.active{color:#ee4d2d}
+.nova-product-info{min-width:0}
+.nova-product-sku{margin:1px 0 7px;color:#999;font-size:11px}
+.nova-product-info h1{margin:0 0 12px;color:#292929;font-size:20px;font-weight:650;line-height:1.55;overflow-wrap:anywhere}
+.nova-product-rating-row{display:flex;align-items:center;gap:16px;margin-bottom:16px;color:#888;font-size:12px}
+.nova-product-rating-row>span,.nova-product-rating-row>button{padding:0 14px 0 0;border:0;border-right:1px solid #ddd;background:transparent;color:#777;font-size:12px}
+.nova-product-rating-row>span:last-child{border:0}
+.nova-product-rating-row button{color:#ee4d2d;text-decoration:underline;cursor:pointer}
+.nova-product-rating-value{color:#ee4d2d!important}
+.nova-product-rating-value b{margin-left:4px;color:#f5a623;letter-spacing:1px}
+.nova-product-price-panel{display:flex;align-items:center;gap:14px;min-height:76px;margin-bottom:13px;padding:12px 16px;background:#fafafa}
+.nova-product-price-panel>strong{color:#ee4d2d;font-size:30px;font-weight:750;line-height:1.2}
+.nova-product-price-panel>del{color:#999;font-size:14px}
+.nova-product-discount-tag{padding:4px 7px;background:#ee4d2d;color:#fff;font-size:11px;font-weight:800}
+.nova-product-line{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;align-items:start;margin:0;padding:10px 0}
+.nova-product-line-label{padding-top:2px;color:#888;font-size:12px}
+.nova-product-line-value{display:flex;min-width:0;align-items:center;gap:8px;flex-wrap:wrap;color:#555;font-size:12px}
+.nova-product-line-value b{font-weight:650}
+.nova-product-line-value small{display:block;width:100%;color:#999;font-size:10px;line-height:1.5}
+.nova-product-coupon-tag{display:inline-block;padding:5px 8px;border:1px dashed #ee4d2d;background:#fff5f1;color:#ee4d2d;font-size:10px}
+.nova-product-muted{color:#aaa;font-size:11px}
+.nova-product-option-row{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;padding:10px 0}
+.nova-product-option-label{padding-top:6px;color:#888;font-size:12px}
+.nova-product-option-values{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.nova-product-option{min-width:42px;min-height:32px;padding:5px 12px;border:1px solid #ddd;border-radius:2px;background:#fff;color:#555;font-size:12px;cursor:pointer}
+.nova-product-option:hover,.nova-product-option.active{border-color:#ee4d2d;color:#ee4d2d}
+.nova-product-option-note{width:100%;color:#999;font-size:10px}
+.nova-product-option-empty{margin:6px 0 8px 120px;color:#aaa;font-size:10px}
+.nova-product-quantity{align-items:center}
+.nova-product-qty-control{display:flex;height:32px;align-items:center;border:1px solid #ddd}
+.nova-product-qty-control button{width:31px;height:30px;border:0;background:#fff;color:#666;font-size:17px;cursor:pointer}
+.nova-product-qty-control button:disabled{color:#ccc;cursor:not-allowed}
+.nova-product-qty-control span{display:grid;min-width:36px;height:30px;place-items:center;border-right:1px solid #ddd;border-left:1px solid #ddd;color:#333;font-size:12px}
+.nova-product-quantity>span{color:#999;font-size:11px}
+.nova-product-actions{display:flex;gap:15px;flex-wrap:wrap;margin-top:20px}
+.nova-product-actions button{display:flex;height:48px;align-items:center;justify-content:center;gap:8px;border-radius:2px;font-size:13px;font-weight:750;cursor:pointer}
+.nova-product-actions button:disabled{opacity:.45;cursor:not-allowed}
+.nova-product-add{width:200px;border:1px solid #ee4d2d;background:#ffeee8;color:#ee4d2d}
+.nova-product-add:hover:not(:disabled){background:#ffe1d7}
+.nova-product-buy{width:180px;border:1px solid #ee4d2d;background:#ee4d2d;color:#fff}
+.nova-product-buy:hover:not(:disabled){background:#dc4326}
+.nova-product-video{margin-top:12px;padding:0;border:0;background:transparent;color:#2675c9;font-size:11px;cursor:pointer}
+.nova-product-shop{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:20px;margin-top:15px;padding:20px;border:1px solid #eee;background:#fff}
+.nova-product-shop-owner{display:grid;grid-template-columns:80px minmax(0,1fr);align-content:center;gap:0 14px;padding-right:20px;border-right:1px solid #eee}
+.nova-product-shop-logo{display:grid;width:80px;height:80px;grid-row:1/3;place-items:center;overflow:hidden;border:1px solid #eee;border-radius:50%;background:#fafafa;color:#ee4d2d;font-size:30px}
+.nova-product-shop-logo img{width:100%;height:100%;object-fit:cover}
+.nova-product-shop-copy{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0}
+.nova-product-shop-copy>b{color:#333;font-size:15px;font-weight:750}
+.nova-product-shop-copy>span{color:#ee4d2d;font-size:10px}
+.nova-product-shop-copy>small{color:#999;font-size:10px}
+.nova-product-shop-buttons{display:flex;gap:7px;grid-column:2;margin-top:10px}
+.nova-product-shop-buttons button{height:30px;padding:0 12px;border:1px solid #ee4d2d;border-radius:2px;background:#fff;color:#ee4d2d;font-size:10px;font-weight:700;cursor:pointer}
+.nova-product-shop-buttons button+button{border-color:#ddd;color:#666}
+.nova-product-shop-buttons button:hover{background:#fff5f1}
+.nova-product-shop-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:center;gap:18px 15px}
+.nova-product-shop-stats>div{display:flex;flex-direction:column;gap:6px;min-width:0}
+.nova-product-shop-stats span{color:#999;font-size:10px}
+.nova-product-shop-stats b{color:#ee4d2d;font-size:12px;font-weight:650;overflow-wrap:anywhere}
+.nova-product-description,.nova-product-reviews,.nova-product-similar{margin-top:15px;padding:20px 25px;border:1px solid #eee;background:#fff}
+.nova-product-description>header{display:flex;height:44px;align-items:center;margin:-1px -1px 16px;padding:0 16px;background:#fafafa;color:#333;font-size:14px;font-weight:750}
+.nova-product-description-body{min-height:70px;color:#555;font-size:13px;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere}
+.nova-product-description-meta{display:flex;gap:20px;flex-wrap:wrap;margin-top:16px;color:#999;font-size:10px}
+.nova-product-reviews-button{height:34px;margin-top:18px;padding:0 15px;border:1px solid #ddd;border-radius:2px;background:#fff;color:#666;font-size:11px;cursor:pointer}
+.nova-product-reviews-button:hover{border-color:#ee4d2d;color:#ee4d2d}
+.nova-product-reviews>header,.nova-product-similar>header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.nova-product-reviews h2,.nova-product-similar h2{margin:0;color:#333;font-size:15px;font-weight:750}
+.nova-product-reviews>header>span,.nova-product-similar>header>span{color:#999;font-size:10px}
+.nova-product-review{padding:13px 0;border-top:1px solid #f1f1f1}
+.nova-product-review-head{display:flex;justify-content:space-between;gap:12px;color:#666;font-size:11px}
+.nova-product-review-head>span{color:#f5a623}
+.nova-product-review-head small{margin-left:10px;color:#aaa;font-size:9px}
+.nova-product-review p{margin:7px 0 0;color:#666;font-size:12px;line-height:1.7;white-space:pre-wrap}
+.nova-product-review-empty{padding:22px 10px;color:#aaa;font-size:11px;text-align:center}
+.nova-product-similar-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.nova-product-similar-card{min-width:0;border:1px solid #eee;background:#fff;transition:border-color .15s,box-shadow .15s}
+.nova-product-similar-card:hover{border-color:#f2b7a9;box-shadow:0 3px 12px #ee4d2d12}
+.nova-product-similar-card button{display:flex;width:100%;height:100%;flex-direction:column;align-items:stretch;padding:0;border:0;background:transparent;text-align:left;cursor:pointer}
+.nova-product-similar-card button>div{display:grid;width:100%;aspect-ratio:1/1;place-items:center;overflow:hidden;background:#fafafa;color:#bbb;font-size:38px}
+.nova-product-similar-card img{width:100%;height:100%;object-fit:cover}
+.nova-product-similar-card b{display:-webkit-box;min-height:35px;overflow:hidden;margin:8px 9px 4px;color:#444;font-size:10px;font-weight:650;line-height:1.5;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.nova-product-similar-card strong{margin:0 9px 10px;color:#ee4d2d;font-size:13px}
+.nova-product-empty{margin:30px 0;padding:50px 20px;background:#fff;text-align:center}
+@media(max-width:1000px){
+  .nova-product-main{grid-template-columns:minmax(300px,40%) minmax(0,1fr);gap:22px}
+  .nova-product-gallery{width:100%}
+  .nova-product-shop{grid-template-columns:minmax(0,38%) minmax(0,1fr)}
+  .nova-product-shop-owner{grid-template-columns:62px minmax(0,1fr);padding-right:12px;gap:0 10px}
+  .nova-product-shop-logo{width:62px;height:62px}
+}
+@media(max-width:760px){
+  .nova-product-detail{width:calc(100% - 20px);margin-bottom:25px}
+  .nova-product-breadcrumb{min-height:36px;gap:6px;font-size:10px}
+  .nova-product-breadcrumb button{font-size:10px}
+  .nova-product-main{grid-template-columns:minmax(0,1fr);gap:18px;padding:12px}
+  .nova-product-gallery{width:100%}
+  .nova-product-main-image{max-height:450px}
+  .nova-product-thumb{width:68px;height:68px;flex-basis:68px}
+  .nova-product-info h1{font-size:17px}
+  .nova-product-rating-row{gap:8px;flex-wrap:wrap}
+  .nova-product-rating-row>span,.nova-product-rating-row>button{padding-right:8px;font-size:10px}
+  .nova-product-price-panel{min-height:64px}
+  .nova-product-price-panel>strong{font-size:25px}
+  .nova-product-line,.nova-product-option-row{grid-template-columns:82px minmax(0,1fr)}
+  .nova-product-option-empty{margin-left:92px}
+  .nova-product-actions{gap:8px}
+  .nova-product-actions button{flex:1 1 0;width:auto;min-width:0;height:44px;font-size:11px}
+  .nova-product-shop{grid-template-columns:1fr;gap:15px;padding:14px}
+  .nova-product-shop-owner{grid-template-columns:58px minmax(0,1fr);padding:0 0 14px;border-right:0;border-bottom:1px solid #eee}
+  .nova-product-shop-logo{width:58px;height:58px}
+  .nova-product-shop-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px}
+  .nova-product-description,.nova-product-reviews,.nova-product-similar{padding:14px}
+  .nova-product-similar-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+}
+@media(max-width:380px){
+  .nova-product-line,.nova-product-option-row{grid-template-columns:70px minmax(0,1fr)}
+  .nova-product-option-empty{margin-left:80px}
+  .nova-product-share{gap:5px}
+  .nova-product-share button{width:24px;height:24px}
+  .nova-product-favorite{font-size:10px}
+  .nova-product-shop-stats b{font-size:10px}
+}
