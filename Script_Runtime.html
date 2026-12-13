@@ -1206,16 +1206,18 @@
       return `<a class="nova-store-side-promo promo-${index+1} ${imageUrl?'has-image':'is-fallback'}" href="${esc(href)}">${imageUrl?`<img src="${esc(imageUrl)}" alt="${esc(title)}" loading="lazy">`:''}<span class="nova-store-side-copy"><b>${esc(title)}</b><small>${esc(subtitle)}</small><strong>ดูเลย →</strong></span></a>`;
     }).join('');
     const quickLinks=[
-      ['🚚','ส่งฟรี','products-section',''],
+      ['🚚','ส่งฟรี','daily-discover-section',''],
       ['🎟️','โค้ดส่วนลด','coupon-section',''],
       ['⚡','Flash Sale','flash-sale-section',''],
       ['🏅','ร้านค้าทางการ','daily-discover-section',''],
       ['🆕','สินค้าใหม่','daily-discover-section',''],
       ['🔥','สินค้าขายดี','daily-discover-section',''],
-      ['🏪','ร้านค้าทั้งหมด','shops-section',''],
+      ['🏪','การจัดส่ง','footer-help',''],
       ['💼','เปิดร้านค้า','footer-seller','seller']
     ];
-    const quickMarkup=quickLinks.map(([icon,label,target,action])=>`<a class="nova-quick-link" href="#${target}" ${action?'data-action="store-seller-centre"':'data-action="store-quick-link" data-target="'+target+'"'}><span>${icon}</span><b>${label}</b></a>`).join('');
+    const quickMarkup=quickLinks.map(([icon,label,target,action])=>action
+      ?`<button type="button" class="nova-quick-link" data-action="store-seller-centre"><span>${icon}</span><b>${label}</b></button>`
+      :`<a class="nova-quick-link" href="#${target}"><span>${icon}</span><b>${label}</b></a>`).join('');
     const flashCard=product=>{
       const discount=productDiscount(product),quota=Math.max(0,Number(product.flashDealQuota)||0);
       const sold=Math.max(0,Number(product.flashDealSold)||0),progress=quota?Math.min(100,Math.round(sold/quota*100)):0;
@@ -1287,7 +1289,7 @@
         <div class="nova-daily-grid">${dailyProducts.length?dailyProducts.map(dailyCard).join(''):`<div class="nova-flash-empty"><span>🛍️</span><b>ยังไม่มีสินค้าแสดงในขณะนี้</b><small>เมื่อร้านค้าที่ได้รับอนุมัติเพิ่มสินค้า สินค้าจะแสดงที่นี่</small></div>`}</div>
       </section>
 
-      <section class="nova-store-newsletter" id="footer-app">
+      <section class="nova-store-newsletter">
         <div><b>รับข่าวสารและโปรโมชั่นจาก NOVA SHOP</b><small>สมัครรับข่าวสารสินค้าและแคมเปญใหม่</small></div>
         <form id="newsletter-form"><input class="field" type="email" name="email" required placeholder="อีเมลของคุณ"><button class="btn primary">สมัครรับข่าวสาร</button></form>
       </section>
@@ -1298,6 +1300,7 @@
           <section id="footer-about"><b>เกี่ยวกับ NOVA SHOP</b><a href="#footer-about">เกี่ยวกับเรา</a><a href="#footer-about">ข้อกำหนดการใช้งาน</a><a href="#footer-about">นโยบายความเป็นส่วนตัว</a><a href="#footer-seller" data-action="store-seller-centre">Seller Centre</a></section>
           <section><b>ช่องทางการชำระเงิน</b><div class="nova-footer-payments"><span>VISA</span><span>Mastercard</span><span>Mobile Banking</span><span>QR Pay</span><span>COD</span></div></section>
           <section><b>การจัดส่ง</b><div class="nova-footer-shipping"><span>Standard</span><span>Express</span><span>ติดตามพัสดุ</span></div><span id="footer-seller"></span></section>
+          <section class="nova-footer-app" id="footer-app"><b>ดาวน์โหลดแอป NOVA SHOP</b><small>ช่องทางดาวน์โหลดจะแสดงเมื่อแอปเปิดให้บริการ</small></section>
         </div>
         <div class="nova-footer-bottom"><div class="wrap">© ${new Date().getFullYear()} ${esc(state.data?.settings?.platform_name||'NOVA SHOP')} · Marketplace</div></div>
       </footer>
