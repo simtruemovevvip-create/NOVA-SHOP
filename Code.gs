@@ -4033,7 +4033,8 @@ function publicProduct_(p,shops,ss,allDeals,vendorChatAvailability){
       const price=Math.max(0,Math.round((deal.discount_type==='percent'?Number(p.price)*(1-value/100):Number(p.price)-value)*100)/100);
       if(price<Number(p.price)){
         out.compareAtPrice=Number(p.price);out.price=price;out.flashDeal=true;
-        out.flashDealEndAt=deal.end_at?new Date(deal.end_at).toISOString():'';
+        const dealEnd=deal.end_at?new Date(deal.end_at):null;
+        out.flashDealEndAt=dealEnd&&Number.isFinite(dealEnd.getTime())?dealEnd.toISOString():'';
         out.flashDealQuota=Math.max(0,Number(deal.quota)||0);
         out.flashDealSold=Math.max(0,Number(deal.sold)||0);
       }
