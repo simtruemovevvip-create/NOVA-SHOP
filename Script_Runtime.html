@@ -1067,8 +1067,9 @@
     const shops=[...(Array.isArray(state.data?.shops)?state.data.shops:[]),...(Array.isArray(state.adminData?.shops)?state.adminData.shops:[])];
     if(state.adminData?.shop)shops.push(state.adminData.shop);
     const officialShop=shops.find(shop=>shop.isOfficial===true||String(shop.shopId||'')===String(settings.official_shop_id||''));
-    const name=String(officialShop?.name||settings.platform_name||'').trim();
-    const description=String(officialShop?.description||'').trim();
+    const name=String(settings.platform_name||officialShop?.name||'').trim();
+    const savedDescription=String(officialShop?.description||'').trim();
+    const description=savedDescription==='ร้านค้าอย่างเป็นทางการของ NOVA SHOP'?'':savedDescription;
     const logoValue=officialShop?.logoUrl||settings.platform_logo_url||settings.platformLogoUrl||settings.logo_url||settings.logoUrl||settings.logo||'';
     const logoSource=normalizeProductImageSource(logoValue);
     if(name&&typeof document!=='undefined'){
