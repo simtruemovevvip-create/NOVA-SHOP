@@ -5731,3 +5731,73 @@ body:not(.nova-workspace-mode){font-family:"Kanit",Tahoma,Arial,sans-serif}
   .nova-product-favorite{font-size:10px}
   .nova-product-shop-stats b{font-size:10px}
 }
+
+
+/* Confirmed order actions and pinned-row emphasis. */
+.nova-order-actions{display:inline-flex;align-items:center;gap:7px}
+.nova-order-pin-btn{width:34px;min-width:34px;height:32px;padding:0;justify-content:center;color:#b45309;border-color:#fed7aa;background:#fff}
+.nova-order-pin-btn.is-pinned{color:#c2410c;border-color:#fdba74;background:#ffedd5}
+.nova-order-print-btn{background:#EE4D2D!important;border-color:#EE4D2D!important;color:#fff!important}
+.nova-order-print-btn:hover{background:#d94124!important;border-color:#d94124!important}
+.nova-order-confirm-btn{background:#EE4D2D!important;border-color:#EE4D2D!important;color:#fff!important}
+.nova-order-pinned td{background:#FFF7ED!important}
+.nova-order-pinned:hover td{background:#ffedd5!important}
+.nova-order-status-edit{display:inline-flex;padding:0;border:0;background:transparent;vertical-align:middle}
+.nova-order-status-edit:focus-visible{outline:2px solid #EE4D2D;outline-offset:3px;border-radius:4px}
+
+/* Shopee-style 100 × 150 mm shipping label preview. */
+.nova-shipping-label-dialog{display:grid;justify-items:center;gap:14px}
+.nova-shipping-label-preview{width:100%;display:flex;justify-content:center;overflow:auto;padding:4px;background:#f3f4f6;border-radius:10px}
+.nova-shipping-label{width:100mm;height:150mm;min-width:100mm;max-width:100mm;box-sizing:border-box;overflow:hidden;padding:3mm;background:#fff;border:1px solid #111;color:#111;display:flex;flex-direction:column;gap:1.6mm;font-family:"Sarabun","Kanit",sans-serif;font-size:9pt;line-height:1.25}
+.nova-label-header{display:grid;grid-template-columns:minmax(0,1fr) 28mm;gap:2mm;min-height:18mm;padding-bottom:2mm;border-bottom:1.5px solid #111}
+.nova-label-carrier{min-width:0;display:flex;flex-direction:column;gap:1mm}
+.nova-label-carrier>small,.nova-label-sort>small,.nova-label-address-box>small{font-size:7pt;font-weight:800;letter-spacing:.25px}
+.nova-label-carrier>b{font-size:13pt;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nova-label-store{display:flex;align-items:center;gap:1.5mm;font-size:8pt;font-weight:700}
+.nova-label-store-logo{width:9mm;height:9mm;object-fit:contain;border:1px solid #ddd;border-radius:1mm;flex:none}
+.nova-label-store-initial{display:grid;place-items:center;background:#f3f4f6;font-size:12pt}
+.nova-label-sort{border:2px solid #111;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:1mm;text-align:center}
+.nova-label-sort strong{font-size:13pt;line-height:1.15;overflow-wrap:anywhere}
+.nova-label-barcode{min-height:24mm;border-bottom:1.5px solid #111;padding:1mm 0 2mm;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4mm}
+.nova-label-tracking-title{font-size:7pt;font-weight:800;letter-spacing:.35px}
+#nova-shipping-barcode{display:block;width:100%;height:13mm;max-height:13mm}
+.nova-label-tracking-value{font-size:10pt;letter-spacing:.6px}
+.nova-label-order-id{font-size:8pt;font-weight:700}
+.nova-label-addresses{display:grid;grid-template-columns:1fr 1fr;min-height:36mm;border:1.5px solid #111}
+.nova-label-address-box{min-width:0;padding:1.5mm;display:flex;flex-direction:column;gap:.7mm;overflow:hidden}
+.nova-label-address-box+.nova-label-address-box{border-left:1.5px solid #111}
+.nova-label-address-box>b{font-size:10pt;line-height:1.2;overflow-wrap:anywhere}
+.nova-label-address-box>span,.nova-label-recipient-phone{font-size:9pt;font-weight:700;overflow-wrap:anywhere}
+.nova-label-address-box>p{margin:0;font-size:8pt;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+.nova-label-to>b{font-size:12pt}
+.nova-label-recipient-phone{font-size:11pt}
+.nova-label-products{flex:1;min-height:0;overflow:hidden;border:1.5px solid #111;padding:1.5mm}
+.nova-label-section-title{display:flex;align-items:center;justify-content:space-between;gap:2mm;padding-bottom:1mm;margin-bottom:1mm;border-bottom:1px solid #777;font-size:8pt}
+.nova-label-products table{width:100%;border-collapse:collapse;white-space:normal;font-size:8pt}
+.nova-label-products td{padding:.8mm 0;border:0;vertical-align:top}
+.nova-label-item-no{width:5mm;font-weight:700}
+.nova-label-products td b{display:block;font-size:8.5pt;line-height:1.2;overflow-wrap:anywhere}
+.nova-label-products td small{display:block;font-size:7pt;line-height:1.1;color:#333}
+.nova-label-qty{width:12mm;text-align:right;font-weight:800;white-space:nowrap}
+.nova-label-no-items{text-align:center;padding:4mm 0!important}
+.nova-label-footer{display:flex;align-items:center;justify-content:space-between;gap:2mm;min-height:12mm;border-top:1.5px solid #111;padding-top:1.5mm;font-size:7pt}
+.nova-label-payment{max-width:58mm;border:2px solid #111;padding:1.5mm 2mm;text-align:center;font-size:9pt;font-weight:900;line-height:1.15}
+.nova-label-payment.is-cod{background:#fff1e8}
+.nova-label-payment.is-paid{background:#ecfdf5}
+.nova-label-payment.is-unpaid{background:#fff7ed}
+.nova-label-print-controls{width:min(100%,560px);display:flex;align-items:center;justify-content:space-between;gap:12px}
+#nova-shipping-barcode-status{font-size:12px;color:var(--muted)}
+@media(max-width:620px){
+  .nova-shipping-label-preview{justify-content:flex-start}
+  .nova-label-print-controls{align-items:stretch;flex-direction:column}
+  .nova-label-print-controls .btn{width:100%}
+}
+@media print{
+  @page{size:100mm 150mm;margin:0}
+  html,body{width:100mm!important;height:150mm!important;min-width:100mm!important;margin:0!important;padding:0!important;overflow:hidden!important;background:#fff!important}
+  body *{visibility:hidden!important}
+  #nova-shipping-label-print,#nova-shipping-label-print *{visibility:visible!important}
+  #nova-shipping-label-print{position:fixed!important;left:0!important;top:0!important;display:flex!important;width:100mm!important;min-width:100mm!important;max-width:100mm!important;height:150mm!important;margin:0!important;box-shadow:none!important;border:1px solid #111!important;border-radius:0!important;transform:none!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+  #modal-root{position:static!important}
+  #modal-root .drawer-backdrop,#modal-root .form-drawer-header,#modal-root .form-drawer-actions,#toast-root{display:none!important}
+}
