@@ -5805,3 +5805,13 @@ body:not(.nova-workspace-mode){font-family:"Kanit",Tahoma,Arial,sans-serif}
   #nova-shipping-label-print,#nova-shipping-label-print *{visibility:visible!important}
   #nova-shipping-label-print{position:fixed!important;left:0!important;top:0!important;display:flex!important;width:100mm!important;min-width:100mm!important;max-width:100mm!important;height:150mm!important;min-height:150mm!important;max-height:150mm!important;margin:0!important;padding:3mm!important;box-sizing:border-box!important;overflow:hidden!important;box-shadow:none!important;border:1px solid #111!important;border-radius:0!important;transform:none!important;background:#fff!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
 }
+
+
+/* Shared button loading state used by refresh, primary actions and form submits. */
+.opacity-60{opacity:.6!important}
+.cursor-not-allowed{cursor:not-allowed!important}
+button.nova-button-loading{pointer-events:none!important;transform:none!important;opacity:.6!important;cursor:not-allowed!important}
+.nova-inline-spinner-svg{display:inline-block;width:15px;height:15px;min-width:15px;flex:0 0 15px;overflow:visible;animation:novaInlineButtonSpin .72s linear infinite}
+.nova-spinner-track{fill:none;stroke:currentColor;stroke-width:3;opacity:.25}
+.nova-spinner-arc{fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round}
+@media(prefers-reduced-motion:reduce){.nova-inline-spinner-svg{animation-duration:1.8s}}
