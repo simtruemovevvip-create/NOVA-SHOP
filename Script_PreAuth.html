@@ -3,8 +3,25 @@
   const role=String(window.NOVA_APP_ROLE||'').trim().toLowerCase();
   const app=document.getElementById('app');
   let mode='login',busy=false,twoFactorRequired=false,resetIdentifier='',notice='',noticeType='info';
+  let brandIdentity={name:'',logoUrl:''};
 
   const h=value=>String(value==null?'':value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function brandMarkup(){
+    const image=brandIdentity.logoUrl?'<img src="'+h(brandIdentity.logoUrl)+'" alt="'+h(brandIdentity.name)+'">':'';
+    const name=brandIdentity.name?'<b>'+h(brandIdentity.name)+'</b>':'';
+    return image+name;
+  }
+  function applyBrandIdentity(identity){
+    brandIdentity={name:String(identity&&identity.name||'').trim(),logoUrl:String(identity&&identity.logoUrl||'').trim()};
+    const host=app&&app.querySelector('.nova-preauth-brand');
+    if(host){host.innerHTML=brandMarkup();host.hidden=!(brandIdentity.name||brandIdentity.logoUrl);}
+    const suffix=role==='admin'?'Owner Console':'Shop Center';
+    document.title=brandIdentity.name?brandIdentity.name+' | '+suffix:suffix;
+  }
+  function loadBrandIdentity(){
+    if(typeof google==='undefined'||!google.script||!google.script.run)return;
+    google.script.run.withSuccessHandler(result=>{if(result&&result.ok)applyBrandIdentity(result);}).getPlatformIdentity();
+  }
   const setNotice=(message,type='info')=>{notice=String(message||'');noticeType=type;};
   const tokenGet=()=>{try{return sessionStorage.getItem('nova_token')||'';}catch(e){return '';}};
   const tokenSet=value=>{try{sessionStorage.setItem('nova_token',String(value||''));}catch(e){}window.NOVA_PREAUTH_TOKEN=String(value||'');};
@@ -108,7 +125,7 @@
     const title=role==='admin'?'เจ้าของระบบ':'ศูนย์จัดการร้านค้า';
     const form=mode==='forgot'?forgotMarkup():mode==='reset'?resetMarkup():loginMarkup();
     app.innerHTML='<main class="nova-preauth-wrap"><section class="nova-preauth-card">'+
-      '<div class="nova-preauth-brand">NOVA<span>SHOP</span></div>'+
+      '<div class="nova-preauth-brand">'+brandMarkup()+'</div>'+
       '<div class="nova-preauth-eyebrow">'+(role==='admin'?'OWNER CONSOLE':'SHOP CENTER')+'</div>'+
       '<h1>เข้าสู่ระบบ'+title+'</h1><p>กรุณาใช้บัญชีที่ได้รับอนุญาตให้เข้าถึงพื้นที่นี้</p>'+
       (notice?'<div class="nova-preauth-notice '+h(noticeType)+'" role="status"></div>':'')+
@@ -176,7 +193,7 @@
   style.textContent=[
     '.nova-preauth-wrap{min-height:100vh;display:grid;place-items:center;padding:24px;background:#f4f6fa;font-family:Inter,"Noto Sans Thai",Tahoma,Arial,sans-serif;color:#202638}',
     '.nova-preauth-card{width:min(440px,100%);background:#fff;border:1px solid #e6e9f0;border-radius:18px;padding:30px;box-shadow:0 12px 36px rgba(24,35,60,.08)}',
-    '.nova-preauth-brand{font-size:23px;font-weight:900;letter-spacing:-1px}.nova-preauth-brand span{color:#ee4d2d}',
+    '.nova-preauth-brand{display:flex;align-items:center;gap:10px;min-height:40px}.nova-preauth-brand[hidden],.nova-preauth-brand:empty{display:none}.nova-preauth-brand img{display:block;width:40px;height:40px;object-fit:cover;border:1px solid #e5e7eb;border-radius:8px}.nova-preauth-brand b{color:#111827;font-size:20px;font-weight:850}',
     '.nova-preauth-eyebrow{margin-top:22px;font-size:10px;font-weight:800;letter-spacing:2px;color:#777}.nova-preauth-card h1{font-size:22px;margin:7px 0}.nova-preauth-card p{font-size:12px;color:#737b8c;line-height:1.7;margin:0 0 20px}',
     '.nova-preauth-form{display:grid;gap:14px}.nova-preauth-form label{display:grid;gap:7px;font-size:12px;font-weight:700}.nova-preauth-form input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #dfe3eb;border-radius:9px;font:inherit;font-weight:400;outline:none}.nova-preauth-form input:focus{border-color:#8b84e8;box-shadow:0 0 0 3px #8b84e822}',
     '.nova-preauth-actions button{width:100%;border:0;border-radius:9px;background:#ee4d2d;color:#fff;padding:13px;font-weight:800;cursor:pointer}',
@@ -186,5 +203,6 @@
     '.nova-preauth-notice{margin:0 0 14px;padding:10px 12px;border-radius:9px;font-size:12px;line-height:1.6;background:#eff6ff;color:#24558a}.nova-preauth-notice.error{background:#fff1f1;color:#a12e2e}.nova-preauth-notice.success{background:#edf9f2;color:#237348}'
   ].join('');
   document.head.appendChild(style);
+  loadBrandIdentity();
   start();
 })();
