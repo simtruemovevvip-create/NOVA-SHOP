@@ -517,6 +517,7 @@
     setSystemMaintenanceMode:['general-settings','store-settings','dashboard'],
     updateOfficialStore:['official-store','official-products','official-orders','dashboard'],
     updateOrderStatus:['orders','shipping','payments','official-orders','official-store','dashboard','reports'],
+    toggleOrderPin:['orders','official-orders','official-store','dashboard'],
     updatePlatformSettings:['general-settings','store-settings','dashboard'],
     updateShopProfile:['sellers','dashboard'],
     updateTenantStorage:['store-settings'],
@@ -529,6 +530,7 @@
     saveProduct:['products','overview'],
     deleteProduct:['products','overview'],
     updateOrderStatus:['orders','overview'],
+    toggleOrderPin:['orders','overview'],
     confirmOrderPayment:['orders','overview'],
     processCancelledOrderRefund:['orders','overview'],
     requestVendorPayout:['payouts','overview'],
@@ -3413,7 +3415,127 @@
   }
   function paymentMethodLabel(method){return ({cod:'เก็บเงินปลายทาง',bank_transfer:'โอนเงินผ่านธนาคาร',promptpay:'พร้อมเพย์',card:'บัตรเครดิต/เดบิต'})[String(method||'').toLowerCase()]||safeDisplayText(method,'ไม่ระบุ');}
   function paymentStatusBadge(status){const value=String(status||'pending').toLowerCase();return badge(value==='pending'?'payment_pending':value);}
-  function orderTable(orders,actions,canVerify=false){return table(['เลขคำสั่งซื้อ','ลูกค้า','โทรศัพท์','การชำระเงิน','สถานะชำระเงิน','สถานะคำสั่งซื้อ','วันที่สั่งซื้อ','ยอดรวม','การจัดการ'],orders.map(o=>`<tr><td><b>${esc(o.orderId)}</b></td><td><b>${esc(o.shippingName||'-')}</b></td><td>${esc(o.shippingPhone||'-')}</td><td>${esc(paymentMethodLabel(o.paymentMethod))}</td><td>${paymentStatusBadge(o.paymentStatus)}</td><td>${badge(o.status)}</td><td>${adminDate(o.createdAt)}</td><td class="nova-numeric-cell"><b>${cash(o.total)}</b></td><td>${actions?`<button class="btn sm" data-action="update-order" data-id="${esc(o.orderId)}" title="อัปเดตคำสั่งซื้อ">อัปเดต</button>${canVerify&&o.paymentMethod==='bank_transfer'&&o.paymentStatus!=='paid'&&o.status!=='cancelled'&&o.hasProof?` <button class="btn sm primary" data-action="confirm-payment" data-id="${esc(o.orderId)}">ยืนยันรับเงิน</button>`:''}`:`${esc(o.trackingNumber||'-')}${o.paymentMethod==='bank_transfer'&&o.paymentStatus!=='paid'?(o.hasProof?` <span class="status pending">ส่งหลักฐานแล้ว</span>`:` <button class="btn sm primary" data-action="upload-payment-proof" data-id="${esc(o.orderId)}">อัปโหลดสลิป</button>`):''}${o.status==='completed'?` <button class="btn sm" data-action="request-return" data-id="${esc(o.orderId)}">ขอคืนสินค้า</button>`:''}${o.status==='completed'?(o.items||[]).map(i=>` <button class="btn sm" data-action="write-review" data-id="${esc(o.orderId)}" data-product-id="${esc(i.productId)}">รีวิว ${esc(i.name)}</button>`).join(''):''}`}</td></tr>`).join(''))}
+  function findWorkspaceOrder(orderId){
+    const pools=[state.account?.orders,state.adminData?.orders,state.adminData?.recentOrders,state.adminData?.officialOrders];
+    Object.values(state.adminCache||{}).forEach(moduleData=>pools.push(moduleData?.orders));
+    Object.values(state.vendorCache||{}).forEach(moduleData=>pools.push(moduleData?.orders));
+    for(const rows of pools){
+      if(!Array.isArray(rows))continue;
+      const found=rows.find(order=>String(order.orderId||order.order_id)===String(orderId));
+      if(found)return found;
+    }
+    return null;
+  }
+
+  let novaJsBarcodePromise=null;
+  function ensureJsBarcodeLoaded(){
+    if(typeof window.JsBarcode==='function')return Promise.resolve();
+    if(novaJsBarcodePromise)return novaJsBarcodePromise;
+    novaJsBarcodePromise=new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      script.src='https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js';
+      script.async=true;
+      script.onload=()=>typeof window.JsBarcode==='function'?resolve():reject(new Error('ไม่พบไลบรารี JsBarcode'));
+      script.onerror=()=>{novaJsBarcodePromise=null;reject(new Error('โหลดไลบรารี JsBarcode ไม่สำเร็จ'));};
+      document.head.appendChild(script);
+    });
+    return novaJsBarcodePromise;
+  }
+
+  function shippingSortingCode(order){
+    const address=String(order.address||'');
+    if(/กรุงเทพ(?:มหานคร)?|กรุงเทพฯ|bangkok/i.test(address))return 'BKK-01';
+    const postal=address.match(/\\b\\d{5}\\b/);
+    return postal?'TH-'+postal[0]:'SORT-01';
+  }
+
+  function shippingLabelModal(orderId){
+    const order=findWorkspaceOrder(orderId);
+    if(!order)throw new Error('ไม่พบข้อมูลคำสั่งซื้อสำหรับพิมพ์ใบปะหน้า');
+    const items=Array.isArray(order.items)?order.items:[];
+    const shopName=order.shopName||'NOVA SHOP';
+    const carrier=order.shippingCarrier||'ยังไม่ระบุบริษัทขนส่ง';
+    const tracking=String(order.trackingNumber||'').trim();
+    const barcodeValue=tracking||String(order.orderId||'NOVA-ORDER');
+    const itemCount=items.reduce((sum,item)=>sum+(Number(item.quantity)||0),0);
+    const itemRows=items.length?items.map((item,index)=>{
+      let optionText=item.variant||item.option||item.options||item.selectedOption||'';
+      if(Array.isArray(optionText))optionText=optionText.join(', ');
+      if(optionText&&typeof optionText==='object')optionText=JSON.stringify(optionText);
+      return `<tr><td class="nova-label-item-no">${index+1}</td><td><b>${esc(item.name||'สินค้า')}</b><small>ตัวเลือก: ${esc(optionText||'—')}</small></td><td class="nova-label-qty">× ${Number(item.quantity)||0}</td></tr>`;
+    }).join(''):'<tr><td colspan="3" class="nova-label-no-items">ไม่พบรายการสินค้า</td></tr>';
+    const paymentMethod=String(order.paymentMethod||'').toLowerCase();
+    const paymentLabel=paymentMethod==='cod'?'COD · '+cash(order.total):
+      String(order.paymentStatus||'').toLowerCase()==='paid'?'ชำระแล้ว':'รอชำระเงิน';
+    const paymentClass=paymentMethod==='cod'?'is-cod':String(order.paymentStatus||'').toLowerCase()==='paid'?'is-paid':'is-unpaid';
+    const printDate=new Date().toLocaleString('th-TH',{dateStyle:'medium',timeStyle:'short'});
+    const storeMark=order.shopLogoUrl
+      ?`<img class="nova-label-store-logo" src="${esc(order.shopLogoUrl)}" alt="">`
+      :`<span class="nova-label-store-logo nova-label-store-initial">${esc(String(shopName).slice(0,1)||'N')}</span>`;
+    const labelHtml=`
+      <section id="nova-shipping-label-print" class="nova-shipping-label" aria-label="ใบปะหน้าพัสดุ 100 คูณ 150 มิลลิเมตร">
+        <header class="nova-label-header">
+          <div class="nova-label-carrier"><small>ขนส่ง / SHIPPING</small><b>${esc(carrier)}</b><div class="nova-label-store">${storeMark}<span>${esc(shopName)}</span></div></div>
+          <div class="nova-label-sort"><small>SORTING CODE</small><strong>${esc(shippingSortingCode(order))}</strong></div>
+        </header>
+        <section class="nova-label-barcode">
+          <div class="nova-label-tracking-title">${tracking?'TRACKING NUMBER':'ORDER REFERENCE · รอเลขพัสดุ'}</div>
+          <svg id="nova-shipping-barcode" role="img" aria-label="บาร์โค้ดเลขพัสดุ"></svg>
+          <b class="nova-label-tracking-value">${esc(tracking||barcodeValue)}</b>
+          <div class="nova-label-order-id">ORDER ID: <strong>${esc(order.orderId||'-')}</strong></div>
+        </section>
+        <section class="nova-label-addresses">
+          <div class="nova-label-address-box nova-label-from"><small>FROM · ผู้ส่ง</small><b>${esc(shopName)}</b><span>${esc(order.shopPhone||'ร้านค้าบน NOVA SHOP')}</span><p>${esc(order.shopAddress||'')}</p></div>
+          <div class="nova-label-address-box nova-label-to"><small>TO · ผู้รับ</small><b>${esc(order.shippingName||'ไม่ระบุชื่อผู้รับ')}</b><strong class="nova-label-recipient-phone">${esc(order.shippingPhone||'ไม่ระบุเบอร์โทร')}</strong><p>${esc(order.address||'ไม่ระบุที่อยู่จัดส่ง')}</p></div>
+        </section>
+        <section class="nova-label-products">
+          <div class="nova-label-section-title"><b>รายการสินค้า / ITEMS</b><span>${itemCount} ชิ้น</span></div>
+          <table><tbody>${itemRows}</tbody></table>
+        </section>
+        <footer class="nova-label-footer">
+          <span>พิมพ์: ${esc(printDate)}</span>
+          <strong class="nova-label-payment ${paymentClass}">${esc(paymentLabel)}</strong>
+        </footer>
+      </section>`;
+    openModal(`<div class="modal-head"><div><h2>ตัวอย่างใบปะหน้าพัสดุ</h2><div class="small muted">ขนาดมาตรฐาน 100 × 150 mm (4 × 6 นิ้ว)</div></div><button class="close-btn" type="button" data-action="close-modal" aria-label="ปิด">×</button></div><div class="modal-body nova-shipping-label-dialog"><div class="nova-shipping-label-preview">${labelHtml}</div><div class="nova-label-print-controls"><span id="nova-shipping-barcode-status">กำลังสร้างบาร์โค้ด…</span><button type="button" class="btn nova-order-print-btn" data-action="print-shipping-label-now" disabled><i class="fa-solid fa-print" aria-hidden="true"></i> สั่งพิมพ์ทันที</button></div></div>`,true);
+    ensureJsBarcodeLoaded().then(()=>{
+      const svg=document.getElementById('nova-shipping-barcode');
+      if(!svg)return;
+      window.JsBarcode(svg,barcodeValue,{format:'CODE128',lineColor:'#111827',width:1.6,height:42,displayValue:false,margin:2});
+      const printButton=document.querySelector('#modal-root [data-action="print-shipping-label-now"]');
+      const status=document.getElementById('nova-shipping-barcode-status');
+      if(printButton)printButton.disabled=false;
+      if(status)status.textContent=tracking?'บาร์โค้ดเลขพัสดุพร้อมพิมพ์':'ยังไม่มีเลขพัสดุ · ใช้ Order ID เป็นรหัสอ้างอิงชั่วคราว';
+    }).catch(error=>{
+      const status=document.getElementById('nova-shipping-barcode-status');
+      if(status)status.textContent=error.message||'ไม่สามารถสร้างบาร์โค้ดได้';
+    });
+  }
+
+  function orderTable(orders,actions,canVerify=false){
+    const sortedOrders=(Array.isArray(orders)?orders:[]).slice()
+      .sort((a,b)=>Number(!!b.isPinned)-Number(!!a.isPinned));
+    return table(['เลขคำสั่งซื้อ','ลูกค้า','โทรศัพท์','การชำระเงิน','สถานะชำระเงิน','สถานะคำสั่งซื้อ','วันที่สั่งซื้อ','ยอดรวม','การจัดการ'],sortedOrders.map(o=>{
+      const status=String(o.status||'new').toLowerCase();
+      const isPending=status==='new';
+      const canPinAndPrint=['confirmed','packing','shipped','completed'].includes(status);
+      const canEditStatus=['confirmed','packing','shipped'].includes(status);
+      const paymentAction=canVerify&&o.paymentMethod==='bank_transfer'&&o.paymentStatus!=='paid'&&status!=='cancelled'&&o.hasProof
+        ?` <button class="btn sm primary" data-action="confirm-payment" data-id="${esc(o.orderId)}">ยืนยันรับเงิน</button>`:'';
+      let management='—';
+      if(actions&&isPending){
+        management=`<button type="button" class="btn sm primary nova-order-confirm-btn" data-action="confirm-order" data-id="${esc(o.orderId)}"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> ยืนยันออเดอร์</button>`;
+      }else if(actions&&canPinAndPrint){
+        management=`<div class="nova-order-actions"><button type="button" class="btn sm nova-order-pin-btn${o.isPinned?' is-pinned':''}" data-action="toggle-order-pin" data-id="${esc(o.orderId)}" aria-pressed="${o.isPinned?'true':'false'}" title="${o.isPinned?'ยกเลิกปักหมุด':'ปักหมุดคำสั่งซื้อ'}" aria-label="${o.isPinned?'ยกเลิกปักหมุด':'ปักหมุดคำสั่งซื้อ'}"><i class="fa-solid fa-thumbtack" aria-hidden="true"></i></button><button type="button" class="btn sm nova-order-print-btn" data-action="print-shipping-label" data-id="${esc(o.orderId)}"><i class="fa-solid fa-print" aria-hidden="true"></i> พิมพ์ใบปะหน้าพัสดุ</button></div>`;
+      }
+      const statusCell=actions&&canEditStatus
+        ?`<button type="button" class="nova-order-status-edit" data-action="update-order" data-id="${esc(o.orderId)}" title="คลิกเพื่ออัปเดตสถานะและข้อมูลจัดส่ง">${badge(o.status)}</button>`
+        :badge(o.status);
+      return `<tr class="${o.isPinned?'nova-order-pinned':''}"><td><b>${esc(o.orderId)}</b></td><td><b>${esc(o.shippingName||'-')}</b></td><td>${esc(o.shippingPhone||'-')}</td><td>${esc(paymentMethodLabel(o.paymentMethod))}</td><td>${paymentStatusBadge(o.paymentStatus)}${paymentAction}</td><td>${statusCell}</td><td>${adminDate(o.createdAt)}</td><td class="nova-numeric-cell"><b>${cash(o.total)}</b></td><td>${actions?management:`${esc(o.trackingNumber||'-')}${o.paymentMethod==='bank_transfer'&&o.paymentStatus!=='paid'?(o.hasProof?` <span class="status pending">ส่งหลักฐานแล้ว</span>`:` <button class="btn sm primary" data-action="upload-payment-proof" data-id="${esc(o.orderId)}">อัปโหลดสลิป</button>`):''}${o.status==='completed'?` <button class="btn sm" data-action="request-return" data-id="${esc(o.orderId)}">ขอคืนสินค้า</button>`:''}${o.status==='completed'?(o.items||[]).map(i=>` <button class="btn sm" data-action="write-review" data-id="${esc(o.orderId)}" data-product-id="${esc(i.productId)}">รีวิว ${esc(i.name)}</button>`).join(''):''}`}</td></tr>`;
+    }).join(''));
+  }
+
+
 
   function customerOrderDate(value){
     if(!value)return '-';
@@ -4559,7 +4681,7 @@
     const backdrop=document.querySelector('#modal-root .drawer-backdrop');if(backdrop)backdrop.style.pointerEvents='none';
   }
 
-  function orderUpdateModal(orderId){const o=(state.account?.orders||[]).concat(state.adminData?.orders||state.adminData?.recentOrders||[]).find(x=>x.orderId===orderId);if(!o)return;openModal(`<div class="modal-head"><h2>อัปเดตคำสั่งซื้อ</h2><button class="close-btn" data-action="close-modal">×</button></div><div class="modal-body"><p class="small muted">${esc(o.orderId)} · ${cash(o.total)}</p><form id="order-update-form"><input type="hidden" name="orderId" value="${esc(o.orderId)}"><div class="form-group"><label class="field-label">สถานะคำสั่งซื้อ</label><select class="field" name="status">${[['new','รอดำเนินการ'],['confirmed','ยืนยันแล้ว'],['packing','กำลังเตรียมสินค้า'],['shipped','กำลังจัดส่ง'],['completed','จัดส่งสำเร็จ'],['cancelled','ยกเลิก']].map(x=>`<option value="${x[0]}" ${o.status===x[0]?'selected':''}>${x[1]}</option>`).join('')}</select></div><div class="form-group"><label class="field-label">บริษัทขนส่ง</label><input class="field" name="shippingCarrier" maxlength="100" value="${esc(o.shippingCarrier||'')}" placeholder="เช่น ไปรษณีย์ไทย, Flash, J&T"></div><div class="form-group"><label class="field-label">เลขพัสดุ</label><input class="field" name="tracking" maxlength="100" value="${esc(o.trackingNumber||'')}" placeholder="กรอกหมายเลขติดตามพัสดุ"></div><button class="btn primary block">บันทึกสถานะและข้อมูลขนส่ง</button></form></div>`)}
+  function orderUpdateModal(orderId){const o=findWorkspaceOrder(orderId);if(!o)return;openModal(`<div class="modal-head"><h2>อัปเดตคำสั่งซื้อ</h2><button class="close-btn" data-action="close-modal">×</button></div><div class="modal-body"><p class="small muted">${esc(o.orderId)} · ${cash(o.total)}</p><form id="order-update-form"><input type="hidden" name="orderId" value="${esc(o.orderId)}"><div class="form-group"><label class="field-label">สถานะคำสั่งซื้อ</label><select class="field" name="status">${[['new','รอดำเนินการ'],['confirmed','ยืนยันแล้ว'],['packing','กำลังเตรียมสินค้า'],['shipped','กำลังจัดส่ง'],['completed','จัดส่งสำเร็จ'],['cancelled','ยกเลิก']].map(x=>`<option value="${x[0]}" ${o.status===x[0]?'selected':''}>${x[1]}</option>`).join('')}</select></div><div class="form-group"><label class="field-label">บริษัทขนส่ง</label><input class="field" name="shippingCarrier" maxlength="100" value="${esc(o.shippingCarrier||'')}" placeholder="เช่น ไปรษณีย์ไทย, Flash, J&T"></div><div class="form-group"><label class="field-label">เลขพัสดุ</label><input class="field" name="tracking" maxlength="100" value="${esc(o.trackingNumber||'')}" placeholder="กรอกหมายเลขติดตามพัสดุ"></div><button class="btn primary block">บันทึกสถานะและข้อมูลขนส่ง</button></form></div>`)}
   function categoryModal(category=null){
     const editing=!!category;
     openModal(`<div class="modal-head"><div><h2>${editing?'แก้ไขหมวดหมู่สินค้า':'เพิ่มหมวดหมู่สินค้า'}</h2><div class="small muted" style="margin-top:4px">กำหนดชื่อและลำดับการแสดงหมวดหมู่</div></div></div><div class="modal-body"><form id="admin-category-form">${editing?`<input type="hidden" name="categoryId" value="${esc(category.category_id)}">`:''}<div class="form-group"><label class="field-label">ชื่อหมวดหมู่ *</label><input class="field" name="name" required maxlength="100" value="${esc(category?.name||'')}" placeholder="ระบุชื่อหมวดหมู่"></div><div class="form-group"><label class="field-label">ลำดับการแสดง</label><input class="field" name="sortOrder" type="number" min="0" value="${esc(category?.sort_order??0)}" placeholder="0"></div></form></div>`);
@@ -4926,6 +5048,29 @@
       if(a==='view-payment-proof'){const r=await run('getPaymentProofData',state.token,id);openModal(`<div class="modal-head"><h2>หลักฐานการชำระเงิน · ${esc(id)}</h2><button class="close-btn" data-action="close-modal">×</button></div><div class="modal-body"><img src="${r.dataUrl}" alt="หลักฐานการชำระเงิน" style="display:block;max-width:100%;max-height:70vh;margin:auto;object-fit:contain"></div>`);return}
       if(a==='refund-cancelled-order'){const note=await showInputDialog({title:'บันทึกการคืนเงินจริง',description:'ระบุหมายเหตุหรือเลขอ้างอิงสำหรับตรวจสอบย้อนหลัง',label:'หมายเหตุ / เลขอ้างอิง',placeholder:'กรอกหมายเหตุหรือเลขอ้างอิง (ไม่บังคับ)',value:''});if(note===null)return;if(!await showConfirmDialog({title:'ยืนยันการคืนเงินจริง',description:'ยืนยันว่าคุณได้คืนเงินจริงให้ลูกค้าแล้วใช่หรือไม่?',confirmLabel:'ยืนยันคืนเงิน',danger:true}))return;await run('processCancelledOrderRefund',state.token,id,note||'');await loadAdminModule('payments');render();toast('บันทึกคืนเงินแล้ว');return}
       if(a==='confirm-payment'){if(await showConfirmDialog({title:'ยืนยันการรับชำระเงิน',description:'ยืนยันว่าตรวจสอบยอดเงินจริงและได้รับเงินโอนแล้วใช่หรือไม่?',confirmLabel:'ยืนยันรับเงิน'})){await run('confirmOrderPayment',state.token,id);await refreshAccount();if(state.view==='admin')await loadAdminModule(state.adminTab);render();toast('ยืนยันรับชำระเงินแล้ว')}return}
+      if(a==='confirm-order'){
+        const order=findWorkspaceOrder(id);
+        if(!order||String(order.status||'new')!=='new')throw new Error('คำสั่งซื้อนี้ไม่อยู่ในสถานะรอยืนยัน');
+        if(!await showConfirmDialog({title:'ยืนยันออเดอร์',description:'ยืนยันรับคำสั่งซื้อจากลูกค้ารายนี้ใช่หรือไม่?',confirmLabel:'ยืนยันออเดอร์'}))return;
+        await run('updateOrderStatus',state.token,id,'confirmed',order.trackingNumber||'',order.shippingCarrier||'');
+        if(state.view==='admin'){await loadAdminModule(state.adminTab);render();}
+        else await activateVendorModule(state.vendorTab,true);
+        toast('ยืนยันออเดอร์เรียบร้อยแล้ว');return;
+      }
+      if(a==='toggle-order-pin'){
+        const order=findWorkspaceOrder(id);
+        if(!order)throw new Error('ไม่พบคำสั่งซื้อ');
+        const nextPinned=!order.isPinned;
+        await run('toggleOrderPin',state.token,id);
+        if(state.view==='admin'){await loadAdminModule(state.adminTab);render();}
+        else await activateVendorModule(state.vendorTab,true);
+        toast(nextPinned?'ปักหมุดคำสั่งซื้อแล้ว':'ยกเลิกปักหมุดคำสั่งซื้อแล้ว');return;
+      }
+      if(a==='print-shipping-label'){shippingLabelModal(id);return}
+      if(a==='print-shipping-label-now'){
+        if(typeof window.JsBarcode!=='function')throw new Error('บาร์โค้ดยังไม่พร้อม กรุณาลองอีกครั้ง');
+        window.print();return;
+      }
       if(a==='update-order'){orderUpdateModal(id);return}
       if(a==='refresh-admin'){await fetchAdminModuleFresh(state.adminTab);replaceWorkspaceModuleOnly();toast('รีเฟรชข้อมูลแล้ว');return}
       if(a==='refresh-vendor'){await activateVendorModule(state.vendorTab,true);toast('รีเฟรชข้อมูลแล้ว');return}
