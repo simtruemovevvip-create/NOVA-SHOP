@@ -1066,25 +1066,35 @@
   function nav(){
     const userName=String(state.user?.name||state.user?.username||state.user?.email||'สมาชิก').trim();
     const userEmail=String(state.user?.email||state.user?.username||'บัญชี NOVA SHOP').trim();
-    const trends=['มือถือ','แฟชั่น','เครื่องใช้ไฟฟ้า','ความงาม','สินค้าเกษตร'];
+    const settings=state.data?.settings||{};
+    const logoSource=normalizeProductImageSource(
+      settings.platform_logo_url||settings.platformLogoUrl||settings.logo_url||settings.logoUrl||settings.logo||''
+    );
+    const logoMarkup=logoSource
+      ? `<img src="${esc(logoSource.url)}" alt="Online Store" loading="eager">`
+      : '<span class="nova-store-brand-fallback" aria-hidden="true"><i class="fa-solid fa-store"></i></span>';
     return `<header class="nova-store-header">
       <div class="nova-store-topbar">
         <div class="wrap nova-store-topbar-inner">
-          <div class="nova-store-topbar-links">
-            <button type="button" data-action="store-seller-centre">Seller Centre</button>
-            <span class="nova-topbar-divider"></span>
-            <a href="#footer-app">ดาวน์โหลดแอป</a>
-            <span class="nova-topbar-divider"></span>
-            <a href="#footer-social">ติดตามเรา</a>
+          <div class="nova-store-topbar-links nova-store-topbar-links-left">
+            <button type="button" data-action="store-seller-centre">ศูนย์ผู้ขาย</button>
+            <button type="button" data-action="store-seller-centre">เปิดร้านค้า</button>
+            <a href="#footer-app">ดาวน์โหลด</a>
+            <span class="nova-store-social-label">ติดตามเราบน</span>
+            <span class="nova-store-social-links" aria-label="ติดตามเราบนโซเชียลมีเดีย">
+              <a href="#footer-social" aria-label="Facebook" title="Facebook"><i class="fa-brands fa-facebook-f" aria-hidden="true">f</i></a>
+              <a href="#footer-social" aria-label="Telegram" title="Telegram"><i class="fa-brands fa-telegram" aria-hidden="true">➤</i></a>
+              <a href="#footer-social" aria-label="LINE" title="LINE"><b aria-hidden="true">L</b></a>
+            </span>
           </div>
-          <div class="nova-store-topbar-links right">
-            <button type="button" data-action="store-notifications">การแจ้งเตือน</button>
-            <a href="#footer-help">ช่วยเหลือ</a>
-            <span class="nova-topbar-divider"></span>
+          <div class="nova-store-topbar-links nova-store-topbar-links-right">
+            <button type="button" data-action="store-notifications"><i class="fa-regular fa-bell" aria-hidden="true"></i><span>การแจ้งเตือน</span></button>
+            <span class="nova-store-language"><i class="fa-solid fa-globe" aria-hidden="true"></i><span>ภาษา</span></span>
             ${state.user?`<div class="nova-store-profile">
               <button type="button" class="nova-store-top-profile" data-action="store-profile-toggle" aria-haspopup="menu" aria-expanded="${storeProfileMenuOpen?'true':'false'}">
                 <span class="nova-store-top-avatar">${esc((userName||'N').charAt(0).toUpperCase())}</span>
-                <span class="nova-store-top-profile-copy"><b>${esc(userEmail)}</b><small>${esc(userName)}</small></span><span>▾</span>
+                <span class="nova-store-top-profile-copy"><b>${esc(userName)}</b></span>
+                <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
               </button>
               ${storeProfileMenuOpen?`<div class="nova-store-profile-menu" role="menu">
                 <button type="button" role="menuitem" data-action="account">บัญชีของฉัน</button>
@@ -1092,34 +1102,39 @@
                 <div class="nova-store-profile-divider"></div>
                 <button type="button" role="menuitem" class="logout" data-action="logout">ออกจากระบบ</button>
               </div>`:''}
-            </div>`:`<div class="nova-store-auth-links"><button type="button" data-action="store-auth-register">สมัครใหม่</button><span aria-hidden="true"></span><button type="button" data-action="store-auth-login">เข้าสู่ระบบ</button></div>`}
+            </div>`:`<div class="nova-store-auth-links">
+              <button type="button" data-action="store-auth-register">สมัครใหม่</button>
+              <span aria-hidden="true"></span>
+              <button type="button" data-action="store-auth-login">เข้าสู่ระบบ</button>
+            </div>`}
           </div>
         </div>
       </div>
       <div class="nova-store-mainbar">
         <div class="wrap nova-store-main-inner">
-          <button class="nova-store-logo" data-view="store" aria-label="NOVA SHOP">NOVA<span>SHOP</span></button>
+          <button type="button" class="nova-store-brand" data-view="store" aria-label="กลับหน้าหลัก Online Store">
+            <span class="nova-store-brand-logo">${logoMarkup}</span>
+            <span class="nova-store-brand-copy"><b>Online Store</b><small>ร้านค้าออนไลน์</small></span>
+          </button>
           <div class="nova-store-search">
             <div class="nova-store-search-control">
-              <input id="search-box" class="field" placeholder="ค้นหาสินค้า แบรนด์ หรือร้านค้า..." value="${esc(state.query)}" aria-label="ค้นหาสินค้า">
-              <button class="search-symbol" type="button" data-action="search-submit" aria-label="ค้นหา"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> ค้นหา</button>
+              <input id="search-box" class="field" placeholder="ค้นหาสินค้า ชื่อสินค้า หรือ SKU..." value="${esc(state.query)}" aria-label="ค้นหาสินค้า ชื่อสินค้า หรือ SKU">
+              <button class="search-symbol" type="button" data-action="search-submit" aria-label="ค้นหา"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></button>
             </div>
-            <div class="nova-search-trends"><span>คำค้นหายอดนิยม:</span>${trends.map(term=>`<button type="button" data-action="store-hot-search" data-query="${esc(term)}">${esc(term)}</button>`).join('')}</div>
           </div>
-          <button type="button" class="nova-store-cart" data-action="cart" aria-label="ตะกร้าสินค้า">
-            <span class="nova-store-cart-icon"><i class="fa-solid fa-cart-shopping" aria-hidden="true"></i><em id="cart-count">${cartCount()}</em></span>
-            <span class="nova-store-cart-label">ตะกร้าสินค้า</span>
-          </button>
+          <div class="nova-store-header-actions">
+            <a class="nova-store-header-action" href="#flash-sale-section" aria-label="รายการโปร">
+              <i class="fa-solid fa-bolt" aria-hidden="true"></i>
+              <span>รายการโปร</span>
+            </a>
+            <button type="button" class="nova-store-header-action nova-store-cart" data-action="cart" aria-label="ตะกร้าสินค้า">
+              <span class="nova-store-cart-icon"><i class="fa-solid fa-cart-shopping" aria-hidden="true"></i><em id="cart-count">${cartCount()}</em></span>
+              <span>ตะกร้าสินค้า</span>
+            </button>
+          </div>
         </div>
       </div>
-    </header>
-    <div class="main-nav"><div class="wrap nav-inner">
-      <button class="nav-link ${state.view==='store'?'active':''}" data-view="store">หน้าร้านค้า</button>
-      ${state.user?.role==='vendor'?`<button class="nav-link ${state.view==='vendor'?'active':''}" data-view="vendor">🏪 ร้านค้าของฉัน</button>`:''}
-      ${state.user?.role==='admin'?`<button class="nav-link ${state.view==='admin'?'active':''}" data-view="admin">⚙ เจ้าของระบบ</button>`:''}
-      ${state.user?`<button class="nav-link ${state.view==='account'?'active':''}" data-view="account">บัญชีของฉัน</button><button class="nav-link mobile-only" data-action="logout">ออกจากระบบ</button>`:''}
-      <span class="nav-spacer"></span><span class="small muted desktop-only">Marketplace · ${esc(state.data?.settings?.platform_name||'NOVA SHOP')}</span>
-    </div></div>`;
+    </header>`;
   }
   function accountBackOnlyBar(){return `<header class="account-back-only-bar"><div class="wrap account-back-only-inner"><button type="button" data-action="account-back-store"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>ย้อนกลับ</span></button></div></header>`}
   function cartCount(){return (state.account?.cart||[]).reduce((s,x)=>s+Number(x.quantity),0)}
