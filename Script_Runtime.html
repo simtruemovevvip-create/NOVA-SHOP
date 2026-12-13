@@ -974,7 +974,6 @@
   let storeHeroTimer=null;
   let flashSaleTimer=null;
   let storeHeroPaused=false;
-  let storeCategoryPage=0;
 
   function renderStoreAuthModal(){
     const root=$('#modal-root');
@@ -1033,66 +1032,28 @@
     if(next)next.disabled=slides.length<2;
   }
   function updateStoreCategoryCarousel(){
-    const track=$('#nova-category-pages-track');
-    if(!track)return;
-    const viewport=track.parentElement;
-    const section=track.closest('.nova-category-section');
-    const pages=Array.from(track.children);
-    if(!viewport||!section||!pages.length)return;
-    storeCategoryPage=Math.max(0,Math.min(storeCategoryPage,pages.length-1));
+    const viewport=$('#nova-category-viewport');
+    const track=$('#nova-category-track');
+    if(!viewport||!track)return;
+    const visibleColumns=window.matchMedia('(max-width:700px)').matches?5:10;
+    const columnWidth=Math.max(1,viewport.clientWidth/visibleColumns);
+    track.style.gridAutoColumns=columnWidth+'px';
 
-    const mobile=window.matchMedia('(max-width:700px)').matches;
-    const maxColumns=mobile?5:10;
-    const rowCount=mobile?4:2;
-    const sectionStyle=window.getComputedStyle(section);
-    const horizontalChrome=
-      (parseFloat(sectionStyle.paddingLeft)||0)+
-      (parseFloat(sectionStyle.paddingRight)||0)+
-      (parseFloat(sectionStyle.borderLeftWidth)||0)+
-      (parseFloat(sectionStyle.borderRightWidth)||0);
-    const availableWidth=Math.max(0,section.parentElement.clientWidth-horizontalChrome);
-    const isCompactLastPage=pages.length>1&&storeCategoryPage===pages.length-1&&pages[pages.length-1].children.length<20;
-    const lastPageColumns=isCompactLastPage
-      ?Math.max(1,Math.min(maxColumns,Math.ceil(pages[pages.length-1].children.length/rowCount)))
-      :maxColumns;
-    const activeColumns=isCompactLastPage?lastPageColumns:maxColumns;
-    const activeWidth=availableWidth*activeColumns/maxColumns;
-    const sectionWidth=activeWidth+horizontalChrome;
-
-    section.style.boxSizing='border-box';
-    section.style.width=Math.min(section.parentElement.clientWidth,sectionWidth)+'px';
-    section.style.maxWidth='100%';
-    viewport.style.width=activeWidth+'px';
-    viewport.style.maxWidth='100%';
-    track.style.width='max-content';
-
-    let totalWidth=0;
-    pages.forEach((page,index)=>{
-      const compact=index===pages.length-1&&isCompactLastPage;
-      const columns=compact?lastPageColumns:maxColumns;
-      const pageWidth=availableWidth*columns/maxColumns;
-      page.style.flex=`0 0 ${pageWidth}px`;
-      page.style.width=pageWidth+'px';
-      page.style.gridTemplateColumns=`repeat(${columns},minmax(0,1fr))`;
-      page.dataset.columns=String(columns);
-      totalWidth+=pageWidth;
-    });
-    track.style.width=totalWidth+'px';
-    const offset=pages.slice(0,storeCategoryPage).reduce((sum,page)=>sum+page.getBoundingClientRect().width,0);
-    track.style.transform=`translate3d(-${offset}px,0,0)`;
-
+    const maxScroll=Math.max(0,viewport.scrollWidth-viewport.clientWidth);
+    const current=Math.max(0,viewport.scrollLeft);
     const previous=$('[data-action="store-category-prev"]');
     const next=$('[data-action="store-category-next"]');
-    if(previous)previous.disabled=storeCategoryPage<=0;
-    if(next)next.disabled=storeCategoryPage>=pages.length-1;
+    if(previous)previous.disabled=current<=1;
+    if(next)next.disabled=current>=maxScroll-1;
   }
-  let storeCategoryResizeBound=false;
-  function bindStoreCategoryResize(){
-    if(storeCategoryResizeBound)return;
-    storeCategoryResizeBound=true;
-    window.addEventListener('resize',()=>{
-      if($('#nova-category-pages-track'))updateStoreCategoryCarousel();
-    },{passive:true});
+  function scrollStoreCategoryRail(direction){
+    const viewport=$('#nova-category-viewport');
+    if(!viewport)return;
+    const maxScroll=Math.max(0,viewport.scrollWidth-viewport.clientWidth);
+    const current=Math.max(0,viewport.scrollLeft);
+    const step=Math.max(1,viewport.clientWidth*0.8);
+    const target=direction>0?Math.min(maxScroll,current+step):Math.max(0,current-step);
+    viewport.scrollTo({left:target,behavior:'smooth'});
   }
   function initStorefrontWidgets(){
     if(storeHeroTimer){clearInterval(storeHeroTimer);storeHeroTimer=null;}
@@ -1113,8 +1074,11 @@
         },4000);
       }
     }
-    bindStoreCategoryResize();
-    updateStoreCategoryCarousel();
+    const categoryViewport=$('#nova-category-viewport');
+    if(categoryViewport){
+      categoryViewport.addEventListener('scroll',updateStoreCategoryCarousel,{passive:true});
+      updateStoreCategoryCarousel();
+    }
     if(flashSaleTimer){clearInterval(flashSaleTimer);flashSaleTimer=null;}
     updateFlashSaleCountdown();
     if($('#flash-sale-countdown')&&(state.data?.products||[]).some(product=>product.flashDeal===true))flashSaleTimer=window.setInterval(updateFlashSaleCountdown,1000);
@@ -1293,8 +1257,6 @@
     const categories=(state.data?.categories||[])
       .filter(category=>category&&String(category.name||'').trim())
       .filter((category,index,list)=>list.findIndex(item=>String(item.name||'').trim().toLocaleLowerCase()===String(category.name||'').trim().toLocaleLowerCase())===index);
-    const categoryPages=[];
-    for(let i=0;i<categories.length;i+=20)categoryPages.push(categories.slice(i,i+20));
     const bannerItems=(state.data?.banners||[]).filter(item=>item&&(item.imageUrl||item.title||item.subtitle));
     const heroSlides=bannerItems.length?bannerItems:[{title:'ทุกสิ่งที่คุณต้องการ อยู่ที่นี่แล้ว',subtitle:state.data?.settings?.store_announcement||'รวมสินค้าหลากหลายประเภทจากร้านค้าคุณภาพ ช้อปง่าย สะดวก ครบ จบในที่เดียว'}];
     const sidePromos=[bannerItems[1]||{title:'โปรโมชั่นพิเศษ',subtitle:'ช้อปสินค้าและรับข้อเสนอสุดคุ้ม'},bannerItems[2]||{title:'ร้านค้าคุณภาพ',subtitle:'เลือกชมสินค้าจากร้านค้าที่ได้รับอนุมัติ'}];
@@ -1383,10 +1345,10 @@
         <div class="nova-category-heading"><h2>หมวดหมู่สินค้า</h2><span></span></div>
         <div class="nova-category-carousel">
           <button type="button" class="nova-category-arrow prev" data-action="store-category-prev" aria-label="หมวดหมู่ก่อนหน้า" disabled>‹</button>
-          <div class="nova-category-viewport">
-            <div class="nova-category-pages-track" id="nova-category-pages-track">${categoryPages.map(page=>`<div class="nova-category-page">${page.map(category=>categoryCard(category.name)).join('')}</div>`).join('')}</div>
+          <div class="nova-category-viewport" id="nova-category-viewport">
+            <div class="nova-category-track" id="nova-category-track">${categories.map(category=>categoryCard(category.name)).join('')}</div>
           </div>
-          <button type="button" class="nova-category-arrow next" data-action="store-category-next" aria-label="หมวดหมู่ถัดไป" ${categoryPages.length<=1?'disabled':''}>›</button>
+          <button type="button" class="nova-category-arrow next" data-action="store-category-next" aria-label="หมวดหมู่ถัดไป">›</button>
         </div>
       </section>`:''}
 
@@ -4460,8 +4422,8 @@
       if(a==='store-hero-prev'){storeHeroIndex--;updateStoreHeroCarousel();return;}
       if(a==='store-hero-next'){storeHeroIndex++;updateStoreHeroCarousel();return;}
       if(a==='store-hero-dot'){storeHeroIndex=Number(b.dataset.index)||0;updateStoreHeroCarousel();return;}
-      if(a==='store-category-prev'){storeCategoryPage--;updateStoreCategoryCarousel();return;}
-      if(a==='store-category-next'){storeCategoryPage++;updateStoreCategoryCarousel();return;}
+      if(a==='store-category-prev'){scrollStoreCategoryRail(-1);return;}
+      if(a==='store-category-next'){scrollStoreCategoryRail(1);return;}
       if(a==='store-seller-centre'){
         if(!state.user){openStoreAuthModal('vendor');return;}
         if(state.user.role==='vendor'){storeProfileMenuOpen=false;state.view='vendor';activateVendorModule(state.vendorTab,false).catch(()=>{});return;}
