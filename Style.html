@@ -5347,22 +5347,42 @@ body:not(.nova-workspace-mode){font-family:"Kanit",Tahoma,Arial,sans-serif}
 }
 .nova-auth-brand b{color:#111827;font-weight:850}
 
-/* Compact the final category carousel page to the actual remaining category cards. */
-.nova-category-pages-track{
-  display:flex;
-  width:max-content;
-  transition:transform .35s ease;
-}
-.nova-category-page{
-  flex:0 0 auto;
-  width:auto;
-  min-width:0;
-}
+/* Full-width two-row category rail: only overflow beyond the viewport is scrollable. */
+.nova-category-carousel{position:relative;width:100%;min-width:0}
 .nova-category-viewport{
-  transition:width .25s ease;
-}
-.nova-category-section{
-  transition:width .25s ease;
+  display:block;
+  width:100%;
   max-width:100%;
-  box-sizing:border-box;
+  overflow-x:auto;
+  overflow-y:hidden;
+  scrollbar-width:none;
+  overscroll-behavior-x:contain;
+  -webkit-overflow-scrolling:touch;
+  scroll-behavior:smooth;
+}
+.nova-category-viewport::-webkit-scrollbar{display:none}
+.nova-category-track{
+  display:grid;
+  grid-auto-flow:column;
+  grid-template-rows:repeat(2,minmax(116px,auto));
+  grid-auto-columns:var(--nova-category-column-width,10%);
+  width:max-content;
+  min-width:100%;
+}
+.nova-category-track .nova-category-card{
+  width:100%;
+  min-width:0;
+  min-height:116px;
+}
+.nova-category-arrow{z-index:5}
+.nova-category-arrow:disabled{opacity:0;pointer-events:none}
+@media(max-width:700px){
+  .nova-category-section{width:100%;max-width:100%}
+  .nova-category-track{grid-template-rows:repeat(2,minmax(88px,auto))}
+  .nova-category-track .nova-category-card{min-height:88px;padding:8px 4px}
+  .nova-category-track .nova-category-icon{width:38px;height:38px;flex-basis:38px;font-size:19px}
+  .nova-category-track .nova-category-name{font-size:9px}
+}
+@media(prefers-reduced-motion:reduce){
+  .nova-category-viewport{scroll-behavior:auto}
 }
