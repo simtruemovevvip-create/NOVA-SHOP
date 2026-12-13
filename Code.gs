@@ -358,7 +358,7 @@ function getPlatformIdentity() {
     const ss=db_();
     const settings=settingsObject_(ss);
     const official=records_(ss,'Shops').find(shop=>String(shop.is_official)==='true'&&String(shop.status)==='approved')||null;
-    return {ok:true,name:platformBrandName_(ss),logoUrl:String(official&&official.logo_url||settings.platform_logo_url||'').trim()};
+    return {ok:true,name:platformBrandName_(ss),logoUrl:normalizeDriveImageUrl_(official&&official.logo_url||settings.platform_logo_url||'')};
   }catch(err){return {ok:false,name:'',logoUrl:''};}
 }
 function getSessionIdentity(token) {
@@ -734,7 +734,7 @@ function getAccountData(token) {
         data.products = records_(ss,'Products').filter(p=>p.shop_id===shop.shop_id).sort(descDate_).map(publicProductBasic_);
         data.orders = mapOrders(allOrders.filter(o=>o.shop_id===shop.shop_id).sort(descDate_));
         const messages=chatMessagesVisibleToAccount_(ss,user,shop);
-        const people=records_(ss,'Users');data.chats=messages.map(m=>Object.assign({},m,{customerName:(people.find(x=>String(x.user_id)===String(m.customer_id))||{}).name||(m.conversation_type==='vendor_admin'?'ฝ่ายดูแล NOVA SHOP':'ลูกค้า')}));
+        const people=records_(ss,'Users');data.chats=messages.map(m=>Object.assign({},m,{customerName:(people.find(x=>String(x.user_id)===String(m.customer_id))||{}).name||(m.conversation_type==='vendor_admin'?'ฝ่ายดูแล '+(platformBrandName_(ss)||''):'ลูกค้า')}));
         data.payouts=records_(ss,'Payouts').filter(p=>p.shop_id===shop.shop_id).sort(descDate_);
       }
     } else if (user.role === 'admin') {
@@ -4010,8 +4010,11 @@ function deleteById_(ss,table,key,id){
 function settingsObject_(ss){const out={};records_(ss,'Settings').forEach(x=>out[x.key]=String(x.value));return out;}
 function platformBrandName_(ss){
   const settings=settingsObject_(ss);
+  const configured=String(settings.platform_name||'').trim();
+  if(configured)return configured;
   const official=records_(ss,'Shops').find(shop=>String(shop.is_official)==='true'&&String(shop.status)==='approved')||null;
-  return String(settings.platform_name||official&&official.shop_name||'').trim();
+  const savedName=String(official&&official.shop_name||'').trim();
+  return savedName==='NOVA Official Store'?'':savedName;
 }
 function setSetting_(ss,key,value){const r=findBy_(ss,'Settings','key',key);if(r)updateById_(ss,'Settings','key',key,{value,updated_at:now_()});else append_(ss,'Settings',{key,value,updated_at:now_()});}
 function auth_(token,allowRequiredPasswordChange){
