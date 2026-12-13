@@ -5753,9 +5753,9 @@ body:not(.nova-workspace-mode){font-family:"Kanit",Tahoma,Arial,sans-serif}
 .nova-label-carrier{min-width:0;display:flex;flex-direction:column;gap:1mm}
 .nova-label-carrier>small,.nova-label-sort>small,.nova-label-address-box>small{font-size:7pt;font-weight:800;letter-spacing:.25px}
 .nova-label-carrier>b{font-size:13pt;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nova-label-store{display:flex;align-items:center;gap:1.5mm;font-size:8pt;font-weight:700}
-.nova-label-store-logo{width:9mm;height:9mm;object-fit:contain;border:1px solid #ddd;border-radius:1mm;flex:none}
-.nova-label-store-initial{display:grid;place-items:center;background:#f3f4f6;font-size:12pt}
+.nova-label-store{display:flex;align-items:center;gap:1mm;min-height:6mm;font-size:7pt;font-weight:700;line-height:1.1}
+.nova-label-store-logo{display:block;width:6mm!important;height:6mm!important;max-width:6mm!important;max-height:6mm!important;object-fit:contain;border:0;border-radius:.7mm;flex:0 0 6mm}
+.nova-label-store-initial{display:grid;place-items:center;background:#f3f4f6;font-size:9pt}
 .nova-label-sort{border:2px solid #111;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:1mm;text-align:center}
 .nova-label-sort strong{font-size:13pt;line-height:1.15;overflow-wrap:anywhere}
 .nova-label-barcode{min-height:24mm;border-bottom:1.5px solid #111;padding:1mm 0 2mm;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4mm}
@@ -5794,10 +5794,14 @@ body:not(.nova-workspace-mode){font-family:"Kanit",Tahoma,Arial,sans-serif}
 }
 @media print{
   @page{size:100mm 150mm;margin:0}
-  html,body{width:100mm!important;height:150mm!important;min-width:100mm!important;margin:0!important;padding:0!important;overflow:hidden!important;background:#fff!important}
+  html,body{width:100mm!important;height:150mm!important;min-width:100mm!important;max-width:100mm!important;min-height:150mm!important;margin:0!important;padding:0!important;overflow:hidden!important;background:#fff!important}
   body *{visibility:hidden!important}
+  #app,#toast-root{display:none!important}
+  #modal-root{position:static!important;display:block!important;width:100mm!important;height:150mm!important;margin:0!important;padding:0!important;overflow:visible!important}
+  #modal-root .drawer-backdrop,#modal-root .form-drawer-header,#modal-root .form-drawer-actions,#modal-root .nova-label-print-controls{display:none!important}
+  #modal-root .form-drawer{position:static!important;inset:auto!important;display:block!important;width:100mm!important;min-width:100mm!important;max-width:100mm!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;overflow:visible!important;transform:none!important;animation:none!important;box-shadow:none!important;border:0!important;background:#fff!important}
+  #modal-root .form-drawer-body{display:block!important;width:100mm!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;overflow:visible!important;background:#fff!important}
+  #modal-root .nova-shipping-label-dialog,#modal-root .nova-shipping-label-preview{display:contents!important;visibility:visible!important;margin:0!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;overflow:visible!important}
   #nova-shipping-label-print,#nova-shipping-label-print *{visibility:visible!important}
-  #nova-shipping-label-print{position:fixed!important;left:0!important;top:0!important;display:flex!important;width:100mm!important;min-width:100mm!important;max-width:100mm!important;height:150mm!important;margin:0!important;box-shadow:none!important;border:1px solid #111!important;border-radius:0!important;transform:none!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
-  #modal-root{position:static!important}
-  #modal-root .drawer-backdrop,#modal-root .form-drawer-header,#modal-root .form-drawer-actions,#toast-root{display:none!important}
+  #nova-shipping-label-print{position:fixed!important;left:0!important;top:0!important;display:flex!important;width:100mm!important;min-width:100mm!important;max-width:100mm!important;height:150mm!important;min-height:150mm!important;max-height:150mm!important;margin:0!important;padding:3mm!important;box-sizing:border-box!important;overflow:hidden!important;box-shadow:none!important;border:1px solid #111!important;border-radius:0!important;transform:none!important;background:#fff!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
 }
