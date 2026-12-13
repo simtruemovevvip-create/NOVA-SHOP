@@ -291,7 +291,6 @@
     if(id==='auth-form')return 'กำลังตรวจสอบสิทธิ์...';
     if(id==='forgot-request-form')return 'กำลังส่งรหัสยืนยัน...';
     if(id==='reset-password-form')return 'กำลังเปลี่ยนรหัสผ่าน...';
-    if(id==='newsletter-form')return 'กำลังสมัคร...';
     if(id==='checkout-form')return 'กำลังสั่งซื้อ...';
     if(id==='vendor-chat-form'||id==='admin-chat-form'||id==='chat-composer-form'||id==='customer-chat-composer-form')return 'กำลังส่ง...';
     if(id==='payment-proof-form')return 'กำลังส่งหลักฐาน...';
@@ -1064,13 +1063,18 @@
   }
 
   function storefrontBrandIdentity(){
-    const settings=state.data?.settings||{};
-    const shops=Array.isArray(state.data?.shops)?state.data.shops:[];
+    const settings=state.data?.settings||state.account?.settings||state.adminData?.settings||{};
+    const shops=[...(Array.isArray(state.data?.shops)?state.data.shops:[]),...(Array.isArray(state.adminData?.shops)?state.adminData.shops:[])];
+    if(state.adminData?.shop)shops.push(state.adminData.shop);
     const officialShop=shops.find(shop=>shop.isOfficial===true||String(shop.shopId||'')===String(settings.official_shop_id||''));
     const name=String(officialShop?.name||settings.platform_name||'').trim();
     const description=String(officialShop?.description||'').trim();
     const logoValue=officialShop?.logoUrl||settings.platform_logo_url||settings.platformLogoUrl||settings.logo_url||settings.logoUrl||settings.logo||'';
     const logoSource=normalizeProductImageSource(logoValue);
+    if(name&&typeof document!=='undefined'){
+      const suffix=state.user?.role==='admin'?'Owner Console':state.user?.role==='vendor'?'Shop Center':'Marketplace';
+      document.title=name+' | '+suffix;
+    }
     return {name,description,logoSource,officialShop:officialShop||null};
   }
   function nav(){
@@ -4776,7 +4780,6 @@
     try{
       await waitForImageUploads(f);
       const fd=new FormData(f);
-      if(f.id==='newsletter-form'){const r=await call('subscribeNewsletter',f.elements.email.value);if(!r.ok)throw new Error(r.message);f.reset();toast(r.message||'สมัครรับข่าวสารแล้ว');return}
       if(f.id==='required-password-form'){const data=Object.fromEntries(fd.entries());if(data.newPassword!==data.confirmPassword)throw new Error('ยืนยันรหัสผ่านใหม่ไม่ตรงกัน');await run('completeRequiredPasswordChange',state.token,data.newPassword);state.passwordChangeRequired=false;document.body.classList.remove('nova-password-required');closeModal();await afterAuth(state.token,false);toast('ตั้งรหัสผ่านใหม่เรียบร้อย');return}
       if(f.id==='member-edit-form'){const data=Object.fromEntries(fd.entries()),id=String(data.userId||'');await run('adminUpdateMember',state.token,id,data);closeModal();await loadAdminModule('roles',true);if(state.memberDetail)await refreshMemberDetail(id);render();toast('บันทึกข้อมูลผู้ใช้งานแล้ว');return;}
       if(f.id==='admin-shop-edit-form'){
