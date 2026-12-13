@@ -29,8 +29,8 @@ function invalidateRequestRecordCache_(ss, table) {
 
 const APP_CONFIG = {
   NAME: 'NOVA SHOP',
-  APP_VERSION: '1.8.10',
-  VERSION: '1.7.0', // Structured customer shipping address fields.
+  APP_VERSION: '1.8.11',
+  VERSION: '1.7.1', // Shipping labels and persistent order pinning.
   SESSION_HOURS: 24,
   MAX_IMAGE_BYTES: 3 * 1024 * 1024,
   DEFAULT_COMMISSION: 5,
@@ -48,7 +48,7 @@ const TABLES = {
   Categories: ['category_id','name','slug','parent_id','status','sort_order','created_at'],
   Products: ['product_id','shop_id','category_id','category_name','name','slug','description','price','compare_at_price','stock','sku','image_url','video_url','gallery_json','status','featured','is_demo','created_at','updated_at'],
   CartItems: ['cart_item_id','user_id','product_id','quantity','updated_at'],
-  Orders: ['order_id','checkout_group_id','customer_id','shop_id','subtotal','shipping_fee','discount_amount','total_amount','commission_amount','vendor_net_amount','shipping_name','shipping_phone','shipping_address','payment_method','payment_status','status','shipping_carrier','tracking_number','note','balance_credited','created_at','updated_at'],
+  Orders: ['order_id','checkout_group_id','customer_id','shop_id','subtotal','shipping_fee','discount_amount','total_amount','commission_amount','vendor_net_amount','shipping_name','shipping_phone','shipping_address','payment_method','payment_status','status','shipping_carrier','tracking_number','is_pinned','note','balance_credited','created_at','updated_at'],
   OrderStatusHistory: ['history_id','order_id','status','note','created_by','created_role','created_at'],
   OrderItems: ['order_item_id','order_id','product_id','product_name','product_image','unit_price','quantity','line_total','created_at'],
   Payments: ['payment_id','order_id','method','amount','status','reference','proof_url','created_at','updated_at'],
@@ -127,7 +127,7 @@ function doGet(e) {
   // Load the shared workspace stylesheet only after login/session validation.
   if (asset === 'stylejs') {
     const css = HtmlService.createHtmlOutputFromFile('Style').getContent();
-    const source = '(function(){var s=document.createElement("style");s.textContent=' + JSON.stringify(css) + ';document.head.appendChild(s);var f=document.createElement("link");f.rel="stylesheet";f.href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700;800&display=swap";document.head.appendChild(f);})();';
+    const source = '(function(){var s=document.createElement("style");s.textContent=' + JSON.stringify(css) + ';document.head.appendChild(s);var f=document.createElement("link");f.rel="stylesheet";f.href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700;800&family=Sarabun:wght@300;400;500;600;700;800&display=swap";document.head.appendChild(f);})();';
     return ContentService.createTextOutput(source).setMimeType(ContentService.MimeType.JAVASCRIPT);
   }
   // Role workspaces use a small login/session bootstrap before loading the SPA runtime.
@@ -1455,6 +1455,26 @@ function updateOrderStatus(token, orderId, status, trackingNumber, shippingCarri
     logActivity_(ss,user.user_id,user.role,'UPDATE_ORDER_STATUS',{orderId:order.order_id,status,trackingNumber:nextTracking,shippingCarrier:nextCarrier});
     return ok_({message:'อัปเดตคำสั่งซื้อแล้ว'});
   }catch(err){return fail_(err);}
+}
+
+function toggleOrderPin(token, orderId) {
+  const lock=LockService.getScriptLock();let locked=false;
+  try {
+    lock.waitLock(15000);locked=true;
+    const ss=db_(),user=auth_(token);requireRole_(user,['vendor','admin']);
+    const order=findBy_(ss,'Orders','order_id',String(orderId));
+    if(!order)throw new Error('ไม่พบคำสั่งซื้อ');
+    if(user.role==='vendor'){
+      const shop=findBy_(ss,'Shops','owner_user_id',user.user_id);
+      if(!shop||String(shop.shop_id)!==String(order.shop_id))throw new Error('ไม่มีสิทธิ์ปักหมุดคำสั่งซื้อนี้');
+    }
+    const isPinned=String(order.is_pinned||'').toLowerCase()==='true';
+    const nextPinned=!isPinned,now=now_();
+    updateById_(ss,'Orders','order_id',order.order_id,{is_pinned:nextPinned,updated_at:now});
+    logActivity_(ss,user.user_id,user.role,'TOGGLE_ORDER_PIN',{orderId:order.order_id,isPinned:nextPinned});
+    return ok_({isPinned:nextPinned,message:nextPinned?'ปักหมุดคำสั่งซื้อแล้ว':'ยกเลิกปักหมุดคำสั่งซื้อแล้ว'});
+  }catch(err){return fail_(err);}
+  finally{if(locked)try{lock.releaseLock();}catch(ignore){}}
 }
 
 function confirmOrderReceived(token,orderId){
@@ -4201,6 +4221,7 @@ function publicOrders_(orders,ss,allItems,allShops,allPayments,allHistory){
       shippingName:o.shipping_name,shippingPhone:normalizePhone_(o.shipping_phone),address:o.shipping_address,
       paymentMethod:o.payment_method,paymentStatus:o.payment_status,hasProof:!!payment.proof_url,
       balanceCredited:String(o.balance_credited)==='true',status:o.status,
+      isPinned:String(o.is_pinned||'').toLowerCase()==='true',
       shippingCarrier:String(o.shipping_carrier||''),trackingNumber:o.tracking_number,
       createdAt:o.created_at,updatedAt:o.updated_at,events,
       items:itemsByOrder[key]||[]
