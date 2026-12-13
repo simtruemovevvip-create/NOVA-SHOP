@@ -91,7 +91,7 @@ const DEFAULT_SETTINGS = {
   shipping_flat: '0',
   allow_vendor_registration: 'true',
   allow_customer_registration: 'true',
-  store_announcement: 'ยินดีต้อนรับสู่ NOVA SHOP Marketplace',
+  store_announcement: '',
   support_email: '',
   bank_transfer_instructions: '',
   maintenance_mode: 'false'
@@ -156,7 +156,7 @@ function doGet(e) {
   template.webAppUrl = serviceUrl;
 
   return template.evaluate()
-    .setTitle(APP_CONFIG.NAME + ' | ' + (appRole === 'admin' ? 'Owner' : appRole === 'shop' ? 'Shop' : 'Marketplace'))
+    .setTitle(appRole === 'admin' ? 'Owner Console' : appRole === 'shop' ? 'Shop Center' : 'Marketplace')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1');
 }
 
@@ -358,7 +358,7 @@ function getPlatformIdentity() {
     const ss=db_();
     const settings=settingsObject_(ss);
     const official=records_(ss,'Shops').find(shop=>String(shop.is_official)==='true'&&String(shop.status)==='approved')||null;
-    return {ok:true,name:String(official&&official.shop_name||settings.platform_name||'').trim(),logoUrl:String(official&&official.logo_url||settings.platform_logo_url||'').trim()};
+    return {ok:true,name:platformBrandName_(ss),logoUrl:String(official&&official.logo_url||settings.platform_logo_url||'').trim()};
   }catch(err){return {ok:false,name:'',logoUrl:''};}
 }
 function getSessionIdentity(token) {
@@ -1068,7 +1068,7 @@ function beginTwoFactorSetup(token){
     const ss=db_(),user=auth_(token);requireRole_(user,['admin']);
     const secret=base32Encode_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,Utilities.getUuid()+randomToken_()).slice(0,20));
     PropertiesService.getScriptProperties().setProperty(twoFactorPendingKey_(user.user_id),secret);
-    const issuer='NOVA SHOP',label=encodeURIComponent(issuer+':'+user.email);
+    const issuer=platformBrandName_(ss)||'Authenticator',label=encodeURIComponent(issuer+':'+user.email);
     return ok_({secret,otpauthUri:'otpauth://totp/'+label+'?secret='+secret+'&issuer='+encodeURIComponent(issuer)+'&algorithm=SHA1&digits=6&period=30'});
   }catch(err){return fail_(err);}
 }
@@ -2559,7 +2559,7 @@ function getChatWorkspaceData(token,scope,selectedThreadId,historyBefore,history
         let unread=0;rows.forEach(message=>{if(message.sender_role==='admin'&&!chatBool_(message.read_by_vendor))unread++;});
         supportThread={
           threadId:supportEntry,customerId:u.user_id,shopId:context.shopId,
-          shopName:'ฝ่ายดูแล NOVA SHOP',customerName:admin.name||'ฝ่ายดูแล NOVA SHOP',
+          shopName:'ฝ่ายดูแล '+(platformBrandName_(ss)||'ระบบ'),customerName:admin.name||'ฝ่ายดูแล '+(platformBrandName_(ss)||'ระบบ'),
           customerPhone:'',customerEmail:'',customerBalance:0,avatarUrl:adminAvatar,
           participantRole:'admin',conversationType:'vendor_admin',
           latestText:String(last.message||'').trim()||(last.attachment_url?'ส่งรูปภาพ':'ข้อความ'),
@@ -4006,6 +4006,11 @@ function deleteById_(ss,table,key,id){
   return true;
 }
 function settingsObject_(ss){const out={};records_(ss,'Settings').forEach(x=>out[x.key]=String(x.value));return out;}
+function platformBrandName_(ss){
+  const settings=settingsObject_(ss);
+  const official=records_(ss,'Shops').find(shop=>String(shop.is_official)==='true'&&String(shop.status)==='approved')||null;
+  return String(official&&official.shop_name||settings.platform_name||'').trim();
+}
 function setSetting_(ss,key,value){const r=findBy_(ss,'Settings','key',key);if(r)updateById_(ss,'Settings','key',key,{value,updated_at:now_()});else append_(ss,'Settings',{key,value,updated_at:now_()});}
 function auth_(token,allowRequiredPasswordChange){
   if(!token)throw new Error('กรุณาเข้าสู่ระบบ');
