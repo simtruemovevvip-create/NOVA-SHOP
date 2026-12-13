@@ -5346,3 +5346,23 @@ body:not(.nova-workspace-mode){font-family:"Kanit",Tahoma,Arial,sans-serif}
   border-radius:8px;
 }
 .nova-auth-brand b{color:#111827;font-weight:850}
+
+/* Compact the final category carousel page to the actual remaining category cards. */
+.nova-category-pages-track{
+  display:flex;
+  width:max-content;
+  transition:transform .35s ease;
+}
+.nova-category-page{
+  flex:0 0 auto;
+  width:auto;
+  min-width:0;
+}
+.nova-category-viewport{
+  transition:width .25s ease;
+}
+.nova-category-section{
+  transition:width .25s ease;
+  max-width:100%;
+  box-sizing:border-box;
+}
