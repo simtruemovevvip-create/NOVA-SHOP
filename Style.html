@@ -5308,3 +5308,41 @@ body:not(.nova-workspace-mode){font-family:"Kanit",Tahoma,Arial,sans-serif}
   .nova-store-header .nova-store-header-action{min-width:43px}
   .nova-store-header .nova-store-brand-copy b{font-size:15px}
 }
+
+
+/* v1.9.1 — Remove header divider and only render stored brand assets */
+.nova-store-header .nova-store-topbar{border-bottom:0}
+.nova-store-header .nova-store-brand.is-empty{display:none}
+.nova-store-footer-brand{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-height:48px;
+  color:#1F2937;
+}
+.nova-store-footer-brand img{
+  display:block;
+  width:48px;
+  height:48px;
+  flex:0 0 48px;
+  object-fit:cover;
+  border:1px solid #E5E7EB;
+  border-radius:8px;
+  background:#FFFFFF;
+}
+.nova-store-footer-brand b{
+  color:#111827;
+  font-size:18px;
+  font-weight:800;
+  line-height:1.3;
+}
+.nova-auth-brand{display:inline-flex;align-items:center;gap:9px;color:#111827}
+.nova-auth-brand .auth-brand-logo{
+  display:block;
+  width:40px;
+  height:40px;
+  object-fit:cover;
+  border:1px solid #E5E7EB;
+  border-radius:8px;
+}
+.nova-auth-brand b{color:#111827;font-weight:850}
