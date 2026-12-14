@@ -4518,7 +4518,6 @@ function getAdminShopfrontData(token,shopId){
       ownerName:String(owner.name||owner.username||'')
     });
     const categories=records_(ss,'Categories').filter(row=>String(row.status)==='active').map(row=>({id:row.category_id,name:row.name}));
-    const now=Date.now();
     const shopBanners=records_(ss,'ShopBanners').filter(row=>String(row.shop_id)===id&&String(row.status)==='active'&&(String(row.is_always)==='true'||((!row.start_at||new Date(row.start_at).getTime()<=now)&&(!row.end_at||new Date(row.end_at).getTime()>=now)))).sort((a,b)=>Number(a.sort_order)-Number(b.sort_order)).map(shopBannerPublic_);
     const appearance=findBy_(ss,'ShopAppearanceSettings','shop_id',id)||{};
     publicShop.banners=shopBanners;
