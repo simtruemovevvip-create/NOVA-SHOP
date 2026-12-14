@@ -510,7 +510,7 @@ function getAppData(token) {
     });
     publicShops.forEach(shop=>{
       shop.banners=shopBannersByShop[String(shop.shopId||'')]||[];
-      shop.appearance=shopAppearanceByShop[String(shop.shopId||'')]||{freeShippingBadge:false,bestSellerBadge:false,newArrivalBadge:false,frameImageUrl:''};
+      shop.appearance=shopAppearanceByShop[String(shop.shopId||'')]||{freeShippingBadge:true,bestSellerBadge:false,newArrivalBadge:false,frameImageUrl:''};
     });
     const banners=records_(ss,'Banners').filter(b=>b.status==='active'&&(!b.start_at||new Date(b.start_at).getTime()<=now)&&(!b.end_at||new Date(b.end_at).getTime()>=now)).sort((a,b)=>Number(a.sort_order)-Number(b.sort_order)).map(b=>({title:b.title,subtitle:b.subtitle,imageUrl:b.image_url,targetUrl:b.target_url}));
     const viewerAudience=user&&user.role==='vendor'?'vendor':'customer';
@@ -849,9 +849,9 @@ function getVendorModuleData(token,module){
           .map(shopBannerPublic_);
         const appearance=findBy_(ss,'ShopAppearanceSettings','shop_id',shop.shop_id)||{};
         data.shopAppearance={
-          freeShippingBadge:String(appearance.free_shipping_badge)!=='false',
-          bestSellerBadge:String(appearance.best_seller_badge)!=='false',
-          newArrivalBadge:String(appearance.new_arrival_badge)!=='false',
+          freeShippingBadge:appearance.free_shipping_badge===undefined||String(appearance.free_shipping_badge)!=='false',
+          bestSellerBadge:String(appearance.best_seller_badge)==='true',
+          newArrivalBadge:String(appearance.new_arrival_badge)==='true',
           frameImageUrl:String(appearance.frame_image_url||'')
         };
         break;
@@ -2162,7 +2162,7 @@ function saveShopAppearanceSettings(token,form){
 function setShopAppearanceBadge(token,badgeKey,enabled){
   const keys={freeShippingBadge:'free_shipping_badge',bestSellerBadge:'best_seller_badge',newArrivalBadge:'new_arrival_badge'};
   const col=keys[String(badgeKey||'')];if(!col)return fail_(new Error('ประเภทป้ายกำกับไม่ถูกต้อง'));
-  try{const ss=db_(),user=auth_(token);requireRole_(user,['vendor']);const shop=vendorShopForBanner_(ss,user);const current=findBy_(ss,'ShopAppearanceSettings','shop_id',shop.shop_id)||{};const obj={free_shipping_badge:String(current.free_shipping_badge)!=='false'?'true':'false',best_seller_badge:String(current.best_seller_badge)!=='false'?'true':'false',new_arrival_badge:String(current.new_arrival_badge)!=='false'?'true':'false',frame_image_url:String(current.frame_image_url||''),updated_at:now_()};obj[col]=enabled?'true':'false';if(current.shop_id)updateById_(ss,'ShopAppearanceSettings','shop_id',shop.shop_id,obj);else append_(ss,'ShopAppearanceSettings',Object.assign({shop_id:shop.shop_id},obj));return ok_({});}catch(err){return fail_(err);}
+  try{const ss=db_(),user=auth_(token);requireRole_(user,['vendor']);const shop=vendorShopForBanner_(ss,user);const current=findBy_(ss,'ShopAppearanceSettings','shop_id',shop.shop_id)||{};const obj={free_shipping_badge:current.free_shipping_badge===undefined?'true':(String(current.free_shipping_badge)==='true'?'true':'false'),best_seller_badge:String(current.best_seller_badge)==='true'?'true':'false',new_arrival_badge:String(current.new_arrival_badge)==='true'?'true':'false',frame_image_url:String(current.frame_image_url||''),updated_at:now_()};obj[col]=enabled?'true':'false';if(current.shop_id)updateById_(ss,'ShopAppearanceSettings','shop_id',shop.shop_id,obj);else append_(ss,'ShopAppearanceSettings',Object.assign({shop_id:shop.shop_id},obj));return ok_({});}catch(err){return fail_(err);}
 }
 function updateUserRole(token,userId,role){
   try{
@@ -4522,7 +4522,7 @@ function getAdminShopfrontData(token,shopId){
     const shopBanners=records_(ss,'ShopBanners').filter(row=>String(row.shop_id)===id&&String(row.status)==='active'&&(String(row.is_always)==='true'||((!row.start_at||new Date(row.start_at).getTime()<=now)&&(!row.end_at||new Date(row.end_at).getTime()>=now)))).sort((a,b)=>Number(a.sort_order)-Number(b.sort_order)).map(shopBannerPublic_);
     const appearance=findBy_(ss,'ShopAppearanceSettings','shop_id',id)||{};
     publicShop.banners=shopBanners;
-    publicShop.appearance={freeShippingBadge:String(appearance.free_shipping_badge)==='true',bestSellerBadge:String(appearance.best_seller_badge)==='true',newArrivalBadge:String(appearance.new_arrival_badge)==='true',frameImageUrl:String(appearance.frame_image_url||'')};
+    publicShop.appearance={freeShippingBadge:appearance.free_shipping_badge===undefined||String(appearance.free_shipping_badge)==='true',bestSellerBadge:String(appearance.best_seller_badge)==='true',newArrivalBadge:String(appearance.new_arrival_badge)==='true',frameImageUrl:String(appearance.frame_image_url||'')};
     return ok_({data:{shop:publicShop,products:productRows,categories,serverTime:now_()}});
   }catch(err){return fail_(err);}
 }
