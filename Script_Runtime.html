@@ -1702,7 +1702,7 @@
     const discount=oldPrice>price&&oldPrice>0?Math.round((1-price/oldPrice)*100):0;
     const image=p.imageUrl?'<img src="'+esc(p.imageUrl)+'" alt="'+esc(p.name||'สินค้า')+'" loading="lazy" onerror="this.remove()">':'<span class="nova-shop-product-placeholder">📦</span>';
     const shopMeta=(state.data?.shops||[]).find(x=>String(x.shopId)===String(p.shopId||''))||(String(state.adminShopfrontData?.shop?.shopId||'')===String(p.shopId||'')?state.adminShopfrontData.shop:null);
-    const appearance=shopMeta?.appearance||null,shippingFree=appearance?!!appearance.freeShippingBadge:Number(state.data?.settings?.shipping_flat||0)<=0;
+    const appearance=shopMeta?.appearance||null,shippingFree=Number(state.data?.settings?.shipping_flat||0)<=0&&(!appearance||!!appearance.freeShippingBadge);
     const created=p.createdAt||p.created_at||'',isNew=!!created&&Date.now()-new Date(created).getTime()<30*86400000;
     const ribbons=(p.flashDeal?'<span>⚡ แคมเปญ</span>':'')+(shippingFree?'<span>ส่งฟรี</span>':'')+(appearance?.bestSellerBadge&&(Number(p.soldCount||0)>=10||p.featured)?'<span>ขายดี</span>':'')+(appearance?.newArrivalBadge&&isNew?'<span>สินค้าใหม่</span>':'');
     const frameOverlay=appearance?.frameImageUrl?'<img class="nova-shop-product-frame-overlay" src="'+esc(appearance.frameImageUrl)+'" alt="" loading="lazy" onerror="this.remove()">':'';
