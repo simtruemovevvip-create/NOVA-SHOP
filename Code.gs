@@ -29,8 +29,8 @@ function invalidateRequestRecordCache_(ss, table) {
 
 const APP_CONFIG = {
   NAME: 'NOVA SHOP',
-  APP_VERSION: '1.9.2',
-  VERSION: '1.9.2',
+  APP_VERSION: '1.9.3',
+  VERSION: '1.9.3',
   SESSION_HOURS: 24,
   MAX_IMAGE_BYTES: 3 * 1024 * 1024,
   DEFAULT_COMMISSION: 5,
@@ -521,6 +521,68 @@ function getAppData(token) {
     return ok_({settings, categories: categories.map(c => ({id:c.category_id,name:c.name})), products, shops:publicShops, banners, announcements, promotions, user, maintenanceMode:String(settings.maintenance_mode||'false')==='true', webAppUrl: configuredWebAppUrl_()});
   } catch (err) { return fail_(err); }
 }
+
+/**
+ * Lightweight public snapshot for live banner refresh.
+ * Unlike getAppData(), this reads only banner and shop-appearance tables so
+ * storefront tabs can stay current without repeatedly reloading the catalogue.
+ */
+function getLiveBannerData() {
+  resetRequestRecordCache_();
+  try {
+    const ss = db_();
+    const now = Date.now();
+    const activeInWindow = row => {
+      if (String(row.status || '') !== 'active') return false;
+      if (String(row.is_always || '') === 'true') return true;
+      const start = row.start_at ? new Date(row.start_at).getTime() : null;
+      const end = row.end_at ? new Date(row.end_at).getTime() : null;
+      return (!row.start_at || (Number.isFinite(start) && start <= now)) &&
+        (!row.end_at || (Number.isFinite(end) && end >= now));
+    };
+
+    const banners = records_(ss, 'Banners')
+      .filter(activeInWindow)
+      .sort((a, b) => Number(a.sort_order) - Number(b.sort_order))
+      .map(row => ({
+        title: String(row.title || ''),
+        subtitle: String(row.subtitle || ''),
+        imageUrl: String(row.image_url || ''),
+        targetUrl: String(row.target_url || '')
+      }));
+
+    const approvedShopIds = new Set(records_(ss, 'Shops')
+      .filter(row => String(row.status) === 'approved')
+      .map(row => String(row.shop_id)));
+    const shopBannersByShop = Object.create(null);
+    records_(ss, 'ShopBanners')
+      .filter(row => approvedShopIds.has(String(row.shop_id || '')) && activeInWindow(row))
+      .sort((a, b) => Number(a.sort_order) - Number(b.sort_order))
+      .forEach(row => {
+        const shopId = String(row.shop_id || '');
+        if (!shopId) return;
+        if (!shopBannersByShop[shopId]) shopBannersByShop[shopId] = [];
+        shopBannersByShop[shopId].push(shopBannerPublic_(row));
+      });
+
+    const shopAppearanceByShop = Object.create(null);
+    records_(ss, 'ShopAppearanceSettings').forEach(row => {
+      const shopId = String(row.shop_id || '');
+      if (!shopId || !approvedShopIds.has(shopId)) return;
+      shopAppearanceByShop[shopId] = {
+        freeShippingBadge: row.free_shipping_badge === undefined || String(row.free_shipping_badge) !== 'false',
+        bestSellerBadge: String(row.best_seller_badge) === 'true',
+        newArrivalBadge: String(row.new_arrival_badge) === 'true',
+        frameImageUrl: String(row.frame_image_url || '')
+      };
+    });
+
+    return ok_({ banners, shopBannersByShop, shopAppearanceByShop, serverTime: now_() });
+  } catch (err) {
+    return fail_(err);
+  }
+}
+
 
 
 /** Toggle a member's follow state for an approved shop. Follows are stored in Google Sheets. */
