@@ -2666,7 +2666,7 @@ function sendChatMessage(token, form){
         if(!existingRows.length&&threadId!==canonicalSupportId)throw new Error('ไม่สามารถสร้างบทสนทนาด้วยรหัสที่ไม่ถูกต้อง');
       }else{
         conversationType='customer_shop';
-        if(!peer||peer.role!=='customer')throw new Error('ไม่พบลูกค้า');
+        if(!chatPeerWasCustomer_(peer))throw new Error('ไม่พบลูกค้าหรือประวัติบทสนทนาไม่ถูกต้อง');
         if(!threadId)throw new Error('ร้านค้าตอบกลับได้เฉพาะลูกค้าที่เริ่มทักเข้ามาก่อน');
         existingRows=chatRowsForThread_(ss,threadId);
         if(!chatThreadSendersAreValid_(ss,existingRows,own)||!chatThreadIsCustomerInitiated_(existingRows)||String(existingRows[0].shop_id)!==shopId||String(existingRows[0].customer_id)!==customerId)throw new Error('ร้านค้าสามารถตอบกลับได้เฉพาะลูกค้าที่เริ่มทักเข้ามาหาเท่านั้น');
@@ -2688,7 +2688,7 @@ function sendChatMessage(token, form){
         if(!isOfficial)throw new Error('เจ้าของระบบตอบลูกค้าได้เฉพาะบทสนทนาของร้านค้าทางการ ร้านค้าอื่นต้องเป็นฝ่ายติดต่อเจ้าของระบบก่อน');
         if(!chatThreadIsCustomerInitiated_(existingRows)||String(existingRows[0].customer_id)!==customerId)throw new Error('เจ้าของระบบตอบกลับได้เฉพาะลูกค้าที่เริ่มติดต่อร้านค้าทางการ');
         peer=customerId?findBy_(ss,'Users','user_id',customerId):null;
-        if(!peer||peer.role!=='customer')throw new Error('ไม่พบข้อมูลลูกค้า');
+        if(!chatPeerWasCustomer_(peer))throw new Error('ไม่พบข้อมูลลูกค้าหรือประวัติบทสนทนาไม่ถูกต้อง');
       }
     }else throw new Error('ไม่มีสิทธิ์ส่งข้อความ');
 
