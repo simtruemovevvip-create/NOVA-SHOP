@@ -1,4 +1,13 @@
-# NOVA SHOP v1.9.1 — Configured Brand Identity and Header Cleanup
+# NOVA SHOP v1.9.2 — Shop Banner Request and Approval Workflow
+
+## v1.9.2 — Owner-managed shop banners with request queue
+- Added a Google Sheets `BannerRequests` table, created automatically through the schema-version migration.
+- Shops can submit a banner request with an image, headline, target link, placement, preferred display period, and a note; each shop can see only its own request history.
+- Added an owner-only review queue. Approving a request creates an active `ShopBanners` record; rejecting requires a reason that is visible in the shop's request history.
+- Kept all shop-banner publishing, status changes, deletion, and appearance settings restricted to the platform owner at the server API layer.
+- Recorded submission and review actions in the activity log.
+
+## Previous release — NOVA SHOP v1.9.1 — Configured Brand Identity and Header Cleanup
 
 ## v1.9.1 — Storefront brand identity and cleanup
 - Removed the Featured/Promo action from the sticky header and removed the horizontal divider between the utility and main header bars.
