@@ -1,4 +1,11 @@
-# NOVA SHOP v1.9.3 — Live Banners and Store Preview
+# NOVA SHOP v1.9.4 — Vendor Customer Chat Role Compatibility
+
+## What's New in v1.9.4
+
+- Fixed vendor inbox filtering for customers who later open their own shop and are promoted to the vendor role.
+- Existing `customer_shop` conversations continue to identify the original customer by the sender role and ID recorded when the conversation started.
+- Preserved ownership checks: vendors can still access only conversations belonging to their own shop, and customer-initiated conversations remain required.
+
 
 ## What's New in v1.9.3
 
