@@ -2104,10 +2104,6 @@
   }
   // Sidebar navigation follows the v1.1.0 interaction model: switch locally, use cached data,
   // and fetch an unseen module silently without a full-screen loading overlay.
-  function adminModuleContentMarkup(){
-    if(state.adminData?.module==='__error__'){
-      return '<div class="panel"><b>ไม่สามารถโหลดข้อมูลหน้านี้ได้</b><p class="panel-sub">'+esc(state.adminData.error||'เกิดข้อผิดพลาด')+'</p><button type="button" class="btn primary" data-action="refresh-admin">ลองอีกครั้ง</button></div>';
-    }
   function dataTableLoadingSkeletonMarkup(){
     const rows=Array.from({length:5},()=>'<tr class="nova-data-skeleton-row"><td><div class="nova-data-skeleton-customer"><span class="nova-data-skeleton-avatar nova-data-skeleton-block"></span><span class="nova-data-skeleton-copy"><i class="nova-data-skeleton-block"></i><i class="nova-data-skeleton-block"></i></span></div></td><td><span class="nova-data-skeleton-block nova-data-skeleton-category"></span></td><td><span class="nova-data-skeleton-block nova-data-skeleton-amount"></span></td><td><span class="nova-data-skeleton-block nova-data-skeleton-pill"></span></td><td><div class="nova-data-skeleton-actions"><span class="nova-data-skeleton-block"></span><span class="nova-data-skeleton-block"></span></div></td></tr>').join('');
     return '<section class="table-panel nova-data-table-skeleton" role="status" aria-live="polite" aria-busy="true" aria-label="กำลังเตรียมตารางข้อมูล">'+
@@ -2122,6 +2118,10 @@
     const bubbles=Array.from({length:4},(_,i)=>'<div class="chat-loading-bubble '+(i%2?'is-mine':'')+'"><i class="nova-data-skeleton-block"></i><i class="nova-data-skeleton-block"></i></div>').join('');
     return '<div class="chat-inbox-shell chat-workspace-loading-skeleton" role="status" aria-busy="true" aria-label="กำลังเตรียมบทสนทนา"><aside class="chat-inbox-panel"><nav class="chat-inbox-rail"><span class="nova-data-skeleton-block"></span><span class="nova-data-skeleton-block"></span><span class="nova-data-skeleton-block"></span></nav><div class="chat-inbox-main"><div class="chat-inbox-filter-row"><span class="nova-data-skeleton-block"></span></div><div class="chat-loading-search nova-data-skeleton-block"></div><div class="chat-thread-list-body">'+threadRows+'</div></div></aside><section class="chat-conversation-panel"><div class="chat-loading-conversation-head"><span class="nova-data-skeleton-block"></span><span><i class="nova-data-skeleton-block"></i><i class="nova-data-skeleton-block"></i></span></div><div class="chat-message-list chat-live-messages">'+bubbles+'</div><div class="chat-loading-composer nova-data-skeleton-block"></div></section></div>';
   }
+  function adminModuleContentMarkup(){
+    if(state.adminData?.module==='__error__'){
+      return '<div class="panel"><b>ไม่สามารถโหลดข้อมูลหน้านี้ได้</b><p class="panel-sub">'+esc(state.adminData.error||'เกิดข้อผิดพลาด')+'</p><button type="button" class="btn primary" data-action="refresh-admin">ลองอีกครั้ง</button></div>';
+    }
     if(state.adminLoadingModule===state.adminTab&&!state.adminCache[state.adminTab]){
       if(state.adminTab==='chats'||state.adminTab==='official-chats')return chatWorkspaceLoadingSkeletonMarkup();
       return dataTableLoadingSkeletonMarkup();
