@@ -352,6 +352,7 @@
     if(id==='vendor-chat-form'||id==='admin-chat-form'||id==='chat-composer-form'||id==='customer-chat-composer-form')return 'กำลังส่ง...';
     if(id==='payment-proof-form')return 'กำลังส่งหลักฐาน...';
     if(id==='vendor-payout-form')return 'กำลังส่งคำขอ...';
+    if(id==='banner-request-form')return 'กำลังส่งคำขอขึ้นป้าย...';
     if(id==='account-profile-form')return 'กำลังบันทึกข้อมูล...';
     if(id==='account-bank-form')return 'กำลังบันทึกบัญชี...';
     if(id==='account-address-form')return 'กำลังบันทึกที่อยู่...';
@@ -520,6 +521,7 @@
     deleteTenantStorage:['store-settings'],
     deleteAnnouncement:['announcements'],
     deleteBanner:['banners'],
+    reviewShopBannerRequest:['banners'],
     saveShopBanner:['banners'],deleteShopBanner:['banners'],setShopBannerStatus:['banners'],moveShopBanner:['banners'],saveShopAppearanceSettings:['banners'],setShopAppearanceBadge:['banners'],
     deleteChatMessage:['chats','official-chats'],
     deleteChatNote:['chats','official-chats'],
@@ -576,6 +578,7 @@
     processCancelledOrderRefund:['orders','overview'],
     requestVendorPayout:['payouts','overview'],
     updateShopProfile:['shop','overview'],
+    submitShopBannerRequest:['banners'],
     updateMyAccountProfile:['overview','shop'],
     updateAccountPreferences:['overview','shop'],
     sendChatMessage:['chats'],
@@ -664,7 +667,7 @@
       preferences:data?.preferences||previous.preferences||{},
       supportEmail:data&&Object.prototype.hasOwnProperty.call(data,'supportEmail')?String(data.supportEmail||''):(previous.supportEmail||'')
     };
-    ['products','orders','payouts'].forEach(key=>{
+    ['products','orders','payouts','bannerRequests'].forEach(key=>{
       if(data&&Object.prototype.hasOwnProperty.call(data,key))next[key]=data[key];
     });
     state.account=next;
@@ -2226,6 +2229,14 @@
       case 'coupons': body=`<div class="panel admin-form-panel"><b>สร้างคูปองส่วนลด</b><form id="coupon-form" class="admin-form-grid"><label>รหัสคูปอง<input class="field" name="code" required placeholder="เช่น NOVA10"></label><label>ประเภทส่วนลด<select class="field" name="discountType"><option value="percent">เปอร์เซ็นต์ (%)</option><option value="fixed">จำนวนเงิน</option></select></label><label>มูลค่าส่วนลด<input class="field" name="discountValue" type="number" min="0.01" required></label><label>ยอดซื้อขั้นต่ำ<input class="field" name="minOrder" type="number" min="0" value="0"></label><label>วันเริ่มต้น<input class="field" name="startAt" type="datetime-local"></label><label>วันสิ้นสุด<input class="field" name="endAt" type="datetime-local"></label><label>จำกัดจำนวนใช้ (0 = ไม่จำกัด)<input class="field" name="usageLimit" type="number" min="0" value="0"></label><div class="span2"><button class="btn primary">＋ บันทึกคูปอง</button></div></form></div>`+adminPanel('คูปองทั้งหมด','รหัสคูปองที่ใช้ได้ในขั้นตอนสั่งซื้อ',table(['รหัส','ส่วนลด','ขั้นต่ำ','ใช้แล้ว/จำกัด','ระยะเวลา','สถานะ','จัดการ'],(d.coupons||[]).map(c=>`<tr><td><b>${esc(c.code)}</b></td><td>${c.discount_type==='percent'?fmt(c.discount_value)+'%':cash(c.discount_value)}</td><td>${cash(c.min_order)}</td><td>${fmt(c.used_count)} / ${Number(c.usage_limit)||'ไม่จำกัด'}</td><td>${adminDate(c.start_at)} – ${adminDate(c.end_at)}</td><td>${badge(c.status)}</td><td><button class="btn sm danger" data-action="delete-coupon" data-id="${esc(c.coupon_id)}">ลบ</button></td></tr>`).join('')));break;
       case 'reviews': body=adminPanel('รีวิวสินค้า','ตรวจสอบและแสดง/ซ่อนรีวิว',table(['สินค้า','ผู้รีวิว','คะแนน','ความคิดเห็น','วันเวลา','สถานะ','จัดการ'],(d.reviews||[]).map(r=>`<tr><td>${esc(r.productName)}</td><td>${esc(r.customerName)}</td><td><span class="star">★</span> ${fmt(r.rating)}</td><td class="admin-address">${esc(r.comment)}</td><td>${adminDate(r.created_at)}</td><td>${badge(r.status)}</td><td><button class="btn sm" data-action="review-status" data-id="${esc(r.review_id)}" data-status="approved">เผยแพร่</button> <button class="btn sm danger" data-action="review-status" data-id="${esc(r.review_id)}" data-status="hidden">ซ่อน</button></td></tr>`).join('')));break;
       case 'banners': {
+        const pendingRequests=(d.bannerRequests||[]).filter(r=>r.status==='pending');
+        const bannerRequestRows=(d.bannerRequests||[]).map(r=>{
+          const requestStatus=r.status==='pending'?'รอตรวจสอบ':r.status==='approved'?'อนุมัติแล้ว':'ปฏิเสธแล้ว';
+          const actions=r.status==='pending'
+            ?'<button class="btn sm primary" data-action="admin-banner-request-approve" data-id="'+esc(r.requestId)+'">อนุมัติและเผยแพร่</button> <button class="btn sm danger" data-action="admin-banner-request-reject" data-id="'+esc(r.requestId)+'">ปฏิเสธ</button>'
+            :(r.bannerId?'<small>แบนเนอร์: '+esc(r.bannerId)+'</small>':'—');
+          return '<tr><td><b>'+esc(r.shopName||'-')+'</b><small>'+esc(r.submitterName||'')+'</small></td><td>'+(r.imageUrl?'<img src="'+esc(r.imageUrl)+'" alt="" style="width:90px;height:52px;object-fit:cover;border-radius:7px">':'-')+'</td><td><b>'+esc(r.title)+'</b><small>'+esc(r.requestNote||r.subtitle||'')+'</small></td><td>'+esc(r.position)+'</td><td>'+adminDate(r.createdAt)+'</td><td>'+badge(r.status)+'</td><td>'+(r.adminNote?esc(r.adminNote):requestStatus)+'</td><td>'+actions+'</td></tr>';
+        }).join('');
         const platformBannerRows=(d.banners||[]).map(b=>'<tr><td>'+(b.image_url?'<img src="'+esc(b.image_url)+'" style="width:75px;height:38px;object-fit:cover;border-radius:6px">':'-')+'</td><td>'+esc(b.title)+'</td><td>'+esc(b.subtitle)+'</td><td>'+esc(b.position)+'</td><td>'+fmt(b.sort_order)+'</td><td>'+badge(b.status)+'</td><td><button class="btn sm danger" data-action="delete-banner" data-id="'+esc(b.banner_id)+'">ลบ</button></td></tr>').join('');
         const shopBannerRows=(d.shopBanners||[]).map(b=>'<tr><td><b>'+esc(b.shopName||'-')+'</b></td><td>'+(b.imageUrl?'<img src="'+esc(b.imageUrl)+'" style="width:75px;height:42px;object-fit:cover;border-radius:6px">':'-')+'</td><td><b>'+esc(b.title)+'</b><small>'+esc(b.targetValue||b.targetUrl||'')+'</small></td><td>'+esc(b.position)+'</td><td>'+(b.isAlways?'ตลอดเวลา':(b.startAt?adminDate(b.startAt):'—')+' ถึง '+(b.endAt?adminDate(b.endAt):'—'))+'</td><td><label class="nova-announcement-switch"><input type="checkbox" data-admin-shop-banner-status="'+esc(b.bannerId)+'" '+(b.status==='active'?'checked':'')+'><span></span></label></td><td><button class="btn sm" data-action="admin-shop-banner-edit" data-id="'+esc(b.bannerId)+'">แก้ไข</button> <button class="btn sm danger" data-action="admin-shop-banner-delete" data-id="'+esc(b.bannerId)+'">ลบ</button></td></tr>').join('');
         const shopAppearanceRows=(d.shops||[]).map(s=>{
@@ -2233,9 +2244,10 @@
           const flags=[a.freeShippingBadge?'ส่งฟรี':'',a.bestSellerBadge?'ขายดี':'',a.newArrivalBadge?'สินค้าใหม่':''].filter(Boolean).join(' · ')||'ไม่มีป้ายกำกับ';
           return '<tr><td><b>'+esc(s.name||'-')+'</b><small>'+esc(s.status||'')+'</small></td><td>'+esc(flags)+'</td><td>'+(a.frameImageUrl?'มีกรอบโปรโมชัน':'ไม่มีกรอบ')+'</td><td><button class="btn sm" data-action="admin-shop-appearance-edit" data-shop-id="'+esc(s.shopId)+'">จัดการป้าย</button></td></tr>';
         }).join('');
-        body='<div class="panel admin-form-panel"><b>เพิ่มแบนเนอร์แพลตฟอร์ม</b><form id="banner-form" class="admin-form-grid"><label>หัวข้อ<input class="field" name="title" required></label><label>ข้อความรอง<input class="field" name="subtitle"></label><div class="span2"><span class="field-label">รูปภาพแบนเนอร์</span>'+imageUploadField('imageUrl','รูปภาพแบนเนอร์','',{hint:'รองรับไฟล์ JPG, PNG, WEBP แนะนำภาพแนวนอน ระบบแสดงตัวอย่างทันทีและอัปโหลดลง Google Drive อัตโนมัติ'})+'</div><label class="span2">ลิงก์ปลายทาง<input class="field" name="targetUrl" placeholder="https:&#47;&#47;..."></label><label>ตำแหน่ง<select class="field" name="position"><option value="home">หน้าแรก</option><option value="category">หมวดหมู่</option></select></label><label>ลำดับ<input class="field" name="sortOrder" type="number" value="1"></label><div class="span2"><button class="btn primary">บันทึกแบนเนอร์</button></div></form></div>'+
+        body='<section class="panel"><div class="table-top"><div><b>คิวคำขอขึ้นป้ายจากร้านค้า</b><div class="panel-sub">ตรวจสอบรูปภาพและรายละเอียด ก่อนอนุมัติให้เผยแพร่บนหน้าร้าน</div></div><span class="status pending">'+fmt(pendingRequests.length)+' คำขอรอตรวจสอบ</span></div>'+table(['ร้านค้า','ภาพที่ส่งมา','หัวข้อ / รายละเอียด','ตำแหน่ง','ส่งเมื่อ','สถานะ','หมายเหตุ','การพิจารณา'],bannerRequestRows)+'</section>'+
+          '<div class="panel admin-form-panel" style="margin-top:14px"><b>เพิ่มแบนเนอร์แพลตฟอร์ม</b><form id="banner-form" class="admin-form-grid"><label>หัวข้อ<input class="field" name="title" required></label><label>ข้อความรอง<input class="field" name="subtitle"></label><div class="span2"><span class="field-label">รูปภาพแบนเนอร์</span>'+imageUploadField('imageUrl','รูปภาพแบนเนอร์','',{hint:'รองรับไฟล์ JPG, PNG, WEBP แนะนำภาพแนวนอน ระบบแสดงตัวอย่างทันทีและอัปโหลดลง Google Drive อัตโนมัติ'})+'</div><label class="span2">ลิงก์ปลายทาง<input class="field" name="targetUrl" placeholder="https:&#47;&#47;..."></label><label>ตำแหน่ง<select class="field" name="position"><option value="home">หน้าแรก</option><option value="category">หมวดหมู่</option></select></label><label>ลำดับ<input class="field" name="sortOrder" type="number" value="1"></label><div class="span2"><button class="btn primary">บันทึกแบนเนอร์</button></div></form></div>'+
           adminPanel('แบนเนอร์แพลตฟอร์ม','เจ้าของระบบเป็นผู้ควบคุมการแสดงผลบนหน้า Marketplace',table(['ภาพ','หัวข้อ','ข้อความ','ตำแหน่ง','ลำดับ','สถานะ','จัดการ'],platformBannerRows))+
-          '<section class="panel" style="margin-top:14px"><div class="table-top"><div><b>แบนเนอร์ประจำร้านค้า</b><div class="panel-sub">ร้านค้าไม่สามารถจัดการเองได้ เจ้าของระบบเป็นผู้เพิ่ม อนุมัติ แก้ไข และเผยแพร่</div></div><button type="button" class="btn primary" data-action="admin-shop-banner-add">＋ เพิ่มแบนเนอร์ให้ร้านค้า</button></div>'+table(['ร้านค้า','ภาพ','หัวข้อ / ลิงก์','ตำแหน่ง','ช่วงเวลา','สถานะ','จัดการ'],shopBannerRows)+'</section>'+
+          '<section class="panel" style="margin-top:14px"><div class="table-top"><div><b>แบนเนอร์ประจำร้านค้า</b><div class="panel-sub">รายการที่เผยแพร่แล้ว สามารถแก้ไข ปิด หรือเปิดใช้งานได้</div></div><button type="button" class="btn primary" data-action="admin-shop-banner-add">＋ เพิ่มแบนเนอร์ให้ร้านค้า</button></div>'+table(['ร้านค้า','ภาพ','หัวข้อ / ลิงก์','ตำแหน่ง','ช่วงเวลา','สถานะ','จัดการ'],shopBannerRows)+'</section>'+
           '<section class="panel" style="margin-top:14px"><div class="table-top"><div><b>ป้ายกำกับและกรอบโปรโมชันร้านค้า</b><div class="panel-sub">ตั้งค่าป้ายส่งฟรี ขายดี สินค้าใหม่ และกรอบรูปสินค้าแทนร้านค้า</div></div></div>'+table(['ร้านค้า','ป้ายที่เปิดใช้','กรอบโปรโมชัน','จัดการ'],shopAppearanceRows)+'</section>';
         break;
       }
@@ -3500,9 +3512,18 @@
   function vendorBannerRequestMarkup(a,shop){
     const supportEmail=String(a.supportEmail||'').trim();
     const validEmail=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail);
-    const subject=encodeURIComponent('ขอขึ้นป้าย/แบนเนอร์ร้าน '+String(shop?.name||''));
-    const contact=validEmail?'<a class="btn primary" href="mailto:'+esc(supportEmail)+'?subject='+subject+'">ติดต่อเจ้าของระบบ</a>':'<div class="notice warning">ยังไม่ได้กำหนดอีเมลฝ่ายสนับสนุน กรุณาติดต่อเจ้าของระบบผ่านช่องทางที่ได้รับแจ้งจากแพลตฟอร์ม</div>';
-    return '<section class="panel" style="max-width:820px"><div class="nova-bm-header"><div><small>PLATFORM PROMOTION</small><h2>ขอขึ้นป้ายและแบนเนอร์ร้านค้า</h2><p>เจ้าของระบบเป็นผู้ดูแลการสร้าง แก้ไข อนุมัติ และเผยแพร่ป้าย/แบนเนอร์ทั้งหมด</p></div><span class="nova-connection-icon">🏷</span></div><div class="notice" style="margin:18px 0">ร้านค้าไม่สามารถเพิ่ม แก้ไข ลบ หรือเปิด/ปิดป้ายได้ด้วยตนเอง หากต้องการประชาสัมพันธ์ร้านค้า กรุณาติดต่อเจ้าของระบบเพื่อให้ตรวจสอบและดำเนินการให้</div><h3>ข้อมูลที่ควรเตรียมส่ง</h3><ol><li>ชื่อร้านค้าและชื่อแคมเปญ</li><li>รูปภาพป้าย/แบนเนอร์ที่ต้องการเผยแพร่</li><li>ข้อความและลิงก์ปลายทาง เช่น หน้าร้านหรือสินค้า</li><li>ตำแหน่งและช่วงเวลาที่ต้องการให้แสดง</li></ol><div class="notice" style="margin:16px 0">การเผยแพร่จะเริ่มหลังเจ้าของระบบตรวจสอบและเปิดใช้งานเท่านั้น</div>'+contact+'</section>';
+    const subject=encodeURIComponent('สอบถามการขอขึ้นป้าย/แบนเนอร์ร้าน '+String(shop?.name||''));
+    const contact=validEmail?'<a class="btn" href="mailto:'+esc(supportEmail)+'?subject='+subject+'">ติดต่อเจ้าของระบบ</a>':'';
+    const rows=(a.bannerRequests||[]).map(x=>'<tr><td><b>'+esc(x.title)+'</b><small>'+esc(x.requestId)+'</small></td><td>'+(x.imageUrl?'<img src="'+esc(x.imageUrl)+'" alt="" style="width:76px;height:42px;object-fit:cover;border-radius:7px">':'-')+'</td><td>'+esc(x.position)+'</td><td>'+adminDate(x.createdAt)+'</td><td>'+badge(x.status)+'</td><td>'+(x.adminNote?'<span>'+esc(x.adminNote)+'</span>':(x.status==='pending'?'รอเจ้าของระบบตรวจสอบ':'—'))+'</td></tr>').join('');
+    return '<section class="panel" style="max-width:940px"><div class="nova-bm-header"><div><small>PLATFORM PROMOTION</small><h2>ขอขึ้นป้ายและแบนเนอร์ร้านค้า</h2><p>ส่งข้อมูลให้เจ้าของระบบตรวจสอบก่อนนำขึ้นแสดงบนหน้าร้าน</p></div><span class="nova-connection-icon">🏷</span></div><div class="notice" style="margin:16px 0">ร้านค้าไม่สามารถเผยแพร่หรือแก้ไขป้ายเองได้ เมื่อส่งคำขอแล้ว เจ้าของระบบจะตรวจสอบและเป็นผู้อนุมัติก่อนเผยแพร่</div>'+
+      '<form id="banner-request-form" class="admin-form-grid"><label class="span2">รูปภาพป้าย/แบนเนอร์ *'+imageUploadField('imageUrl','รูปภาพป้าย','',{hint:'รองรับ JPG, PNG, WEBP ไม่เกิน 3 MB รูปภาพจะถูกอัปโหลดไปยัง Google Drive'})+'</label><label>ชื่อแคมเปญ / หัวข้อ *<input class="field" name="title" maxlength="120" required placeholder="ระบุข้อความบนป้าย"></label><label>ข้อความรอง<input class="field" name="subtitle" maxlength="300" placeholder="รายละเอียดเพิ่มเติม (ถ้ามี)"></label><label>ตำแหน่งที่ต้องการ<select class="field" name="position"><option value="main-carousel">แบนเนอร์สไลด์หลัก</option><option value="side-top">แบนเนอร์ด้านข้างบน</option><option value="side-bottom">แบนเนอร์ด้านข้างล่าง</option><option value="middle-strip">แบนเนอร์คั่นกลางหน้า</option><option value="quick-link">ป้ายไอคอนทางลัด</option></select></label><label>ประเภทลิงก์<select class="field" name="targetType"><option value="url">URL ภายนอก</option><option value="product">หน้าสินค้า</option><option value="category">หน้าหมวดหมู่</option><option value="coupon">หน้าคูปอง</option></select></label><label class="span2">ลิงก์หรือรหัสปลายทาง *<input class="field" name="targetValue" required placeholder="วาง URL หรือระบุรหัสสินค้า/หมวดหมู่/คูปอง"></label><label class="span2" style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="banner-request-always" name="isAlways"> ต้องการให้แสดงตลอดเวลา</label><label>วันที่-เวลาเริ่มต้น<input class="field" type="datetime-local" id="banner-request-start" name="startAt"></label><label>วันที่-เวลาสิ้นสุด<input class="field" type="datetime-local" id="banner-request-end" name="endAt"></label><label class="span2">รายละเอียดเพิ่มเติม<textarea class="field" name="requestNote" rows="3" maxlength="1000" placeholder="แจ้งเงื่อนไข ช่วงเวลา หรือรายละเอียดที่ต้องการให้เจ้าของระบบทราบ"></textarea></label><div class="span2" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn primary" type="submit">ส่งคำขอให้เจ้าของระบบตรวจสอบ</button>'+contact+'</div></form></section>'+
+      '<section class="panel" style="margin-top:16px"><div class="table-top"><div><b>ประวัติคำขอขึ้นป้ายของร้านค้า</b><div class="panel-sub">ตรวจสอบผลการพิจารณาจากเจ้าของระบบ</div></div><span class="status pending">'+fmt((a.bannerRequests||[]).filter(x=>x.status==='pending').length)+' รายการรอตรวจสอบ</span></div>'+table(['หัวข้อคำขอ','ภาพตัวอย่าง','ตำแหน่ง','ส่งเมื่อ','สถานะ','หมายเหตุจากเจ้าของระบบ'],rows)+'</section>';
+  }
+  function toggleBannerRequestDateFields(){
+    const always=$('#banner-request-always'),start=$('#banner-request-start'),end=$('#banner-request-end');
+    if(!always||!start||!end)return;
+    start.disabled=end.disabled=always.checked;
+    if(always.checked){start.value='';end.value='';}
   }
   function vendorPage(){const a=state.account||{},shop=a.shop||{},tab=state.vendorTab;let body='';
     if(tab==='overview'){let orders=a.orders||[],items=a.products||[],sales=orders.reduce((s,o)=>s+Number(o.total),0);body=statCards([{icon:'💰',label:'ยอดขายรวม',value:cash(sales),note:'ยอดจากคำสั่งซื้อของร้าน'},{icon:'📦',label:'คำสั่งซื้อ',value:fmt(orders.length),note:'รายการทั้งหมด'},{icon:'🛍️',label:'สินค้า',value:fmt(items.length),note:'รายการสินค้าในร้าน'},{icon:'💳',label:'ยอดเงินร้านค้า',value:cash(shop.balance||0),note:'ยอดสุทธิที่ผ่านเงื่อนไขรับเงินแล้ว'}])+`<div class="panel" style="margin-top:14px"><h3 class="panel-title">สถานะร้านค้า</h3><p class="panel-sub">${shop.status==='approved'?'ร้านค้าของคุณได้รับอนุมัติแล้ว สามารถลงขายสินค้าได้':'ร้านค้าของคุณกำลังรอเจ้าของระบบตรวจสอบและอนุมัติ ก่อนเพิ่มสินค้าเพื่อเปิดขาย'}</p><div style="margin-top:12px">${badge(shop.status||'pending')}</div></div>`;}
@@ -5176,6 +5197,18 @@
         window.print();return;
       }
       if(a==='update-order'){orderUpdateModal(id);return}
+      if(a==='admin-banner-request-approve'){
+        if(!await showConfirmDialog({title:'อนุมัติคำขอขึ้นป้าย',description:'อนุมัติและเผยแพร่แบนเนอร์นี้บนหน้าร้านใช่หรือไม่?',confirmLabel:'อนุมัติและเผยแพร่'}))return;
+        await run('reviewShopBannerRequest',state.token,id,'approved','');
+        await loadAdminModule('banners',true);render();toast('อนุมัติคำขอและเผยแพร่แบนเนอร์แล้ว');return;
+      }
+      if(a==='admin-banner-request-reject'){
+        const note=await showInputDialog({title:'ปฏิเสธคำขอขึ้นป้าย',description:'กรุณาระบุเหตุผลเพื่อให้ร้านค้าทราบ',label:'เหตุผลในการปฏิเสธ',placeholder:'ระบุเหตุผลการปฏิเสธ'});
+        if(note===null)return;
+        if(!String(note||'').trim())throw new Error('กรุณาระบุเหตุผลในการปฏิเสธ');
+        await run('reviewShopBannerRequest',state.token,id,'rejected',String(note).trim());
+        await loadAdminModule('banners',true);render();toast('ปฏิเสธคำขอแล้ว');return;
+      }
       if(a==='admin-shop-banner-add'){shopBannerModal(null);return}
       if(a==='admin-shop-banner-edit'){const row=(state.adminData?.shopBanners||[]).find(x=>String(x.bannerId)===String(id));if(row)shopBannerModal(row);return}
       if(a==='admin-shop-banner-delete'){if(!await showConfirmDialog({title:'ลบแบนเนอร์ร้านค้า',description:'ลบแบนเนอร์นี้ออกจากหน้าร้านใช่หรือไม่?',confirmLabel:'ลบแบนเนอร์',danger:true}))return;await run('deleteShopBanner',state.token,id);await loadAdminModule('banners',true);render();toast('ลบแบนเนอร์ร้านค้าแล้ว');return}
@@ -5328,6 +5361,7 @@
   document.addEventListener('change',e=>{
     if(e.target?.matches?.('[data-admin-shop-banner-status]')){const input=e.target,id=input.dataset.adminShopBannerStatus;input.disabled=true;run('setShopBannerStatus',state.token,id,input.checked?'active':'inactive').then(async()=>{await loadAdminModule('banners',true);render();toast(input.checked?'เปิดแบนเนอร์ร้านค้าแล้ว':'ปิดแบนเนอร์ร้านค้าแล้ว')}).catch(err=>{input.checked=!input.checked;toast(err.message||'เปลี่ยนสถานะไม่สำเร็จ','error')}).finally(()=>{if(input.isConnected)input.disabled=false;});}
     if(e.target?.matches?.('#shop-banner-always'))toggleShopBannerDateFields();
+    if(e.target?.matches?.('#banner-request-always'))toggleBannerRequestDateFields();
     if(e.target?.matches?.('#shop-banner-position'))updateShopBannerModalPosition();
     if(e.target?.matches?.('#shop-banner-target-type'))updateShopBannerTargetType();
   });
@@ -5506,7 +5540,13 @@
       if(f.id==='connection-settings-form'){const data=Object.fromEntries(fd.entries());await run('saveConnectionSettings',state.token,data);await loadAdminModule('store-settings',true);replaceWorkspaceModuleOnly();toast('บันทึกการเชื่อมต่อ Google Sheets และ Web App แล้ว');return}
        if(f.id==='admin-password-settings-form'){const data=Object.fromEntries(fd.entries());if(data.newPassword!==data.confirmPassword)throw new Error('ยืนยันรหัสผ่านใหม่ไม่ตรงกัน');await run('changePassword',state.token,data.currentPassword,data.newPassword);f.reset();toast('เปลี่ยน ADMIN_PASSWORD เรียบร้อย');return}
        if(f.id==='general-settings-form'){const data=Object.fromEntries(fd.entries());data.allow_vendor_registration=f.elements.allow_vendor_registration.checked;data.allow_customer_registration=f.elements.allow_customer_registration.checked;await run('updatePlatformSettings',state.token,data);await finishWorkspaceSave({moduleId:'general-settings',refreshAccountData:true,refreshPublicData:true,message:'บันทึกการตั้งค่าทั่วไปแล้ว'});return}
-      if(f.id==='shop-banner-form'){const data=Object.fromEntries(fd.entries());data.isAlways=!!f.elements.isAlways?.checked;await run('saveShopBanner',state.token,data);closeModal();await loadAdminModule('banners',true);render();toast('บันทึกแบนเนอร์ร้านค้าแล้ว');return}
+      if(f.id==='banner-request-form'){
+         const data=Object.fromEntries(fd.entries());data.isAlways=!!f.elements.isAlways?.checked;
+         await run('submitShopBannerRequest',state.token,data);
+         await activateVendorModule('banners',true);
+         toast('ส่งคำขอขึ้นป้ายให้เจ้าของระบบแล้ว');return;
+       }
+       if(f.id==='shop-banner-form'){const data=Object.fromEntries(fd.entries());data.isAlways=!!f.elements.isAlways?.checked;await run('saveShopBanner',state.token,data);closeModal();await loadAdminModule('banners',true);render();toast('บันทึกแบนเนอร์ร้านค้าแล้ว');return}
       if(f.id==='shop-appearance-form'){const data=Object.fromEntries(fd.entries());data.freeShippingBadge=!!f.elements.freeShippingBadge?.checked;data.bestSellerBadge=!!f.elements.bestSellerBadge?.checked;data.newArrivalBadge=!!f.elements.newArrivalBadge?.checked;await run('saveShopAppearanceSettings',state.token,data);closeModal();await loadAdminModule('banners',true);render();toast('บันทึกป้ายกำกับร้านค้าแล้ว');return}
       if(f.id==='shop-profile-form'){await run('updateShopProfile',state.token,Object.fromEntries(fd.entries()));await finishWorkspaceSave({refreshAccountData:true,refreshPublicData:true,message:'บันทึกข้อมูลร้านค้าแล้ว'});return}
       if(f.id==='password-form'){const data=Object.fromEntries(fd.entries());await run('changePassword',state.token,data.currentPassword,data.newPassword);closeModal();toast('เปลี่ยนรหัสผ่านเรียบร้อย');return}
