@@ -29,8 +29,8 @@ function invalidateRequestRecordCache_(ss, table) {
 
 const APP_CONFIG = {
   NAME: 'NOVA SHOP',
-  APP_VERSION: '1.8.12',
-  VERSION: '1.7.2', // Shop-specific banners, signage and appearance settings.
+  APP_VERSION: '1.8.13',
+  VERSION: '1.8.13',
   SESSION_HOURS: 24,
   MAX_IMAGE_BYTES: 3 * 1024 * 1024,
   DEFAULT_COMMISSION: 5,
@@ -842,18 +842,9 @@ function getVendorModuleData(token,module){
         data.payouts=records_(ss,'Payouts').filter(p=>String(p.shop_id)===String(shop.shop_id)).sort(descDate_);
         break;
       case 'banners': {
-        const now=Date.now();
-        data.shopBanners=records_(ss,'ShopBanners')
-          .filter(row=>String(row.shop_id)===String(shop.shop_id))
-          .sort((a,b)=>String(a.position||'').localeCompare(String(b.position||''))||Number(a.sort_order)-Number(b.sort_order))
-          .map(shopBannerPublic_);
-        const appearance=findBy_(ss,'ShopAppearanceSettings','shop_id',shop.shop_id)||{};
-        data.shopAppearance={
-          freeShippingBadge:appearance.free_shipping_badge===undefined||String(appearance.free_shipping_badge)!=='false',
-          bestSellerBadge:String(appearance.best_seller_badge)==='true',
-          newArrivalBadge:String(appearance.new_arrival_badge)==='true',
-          frameImageUrl:String(appearance.frame_image_url||'')
-        };
+        // Sellers can view the request instructions only. Banner and shop-signage
+        // records are managed by the platform owner in the Admin workspace.
+        data.supportEmail=String(settingsObject_(ss).support_email||'').trim();
         break;
       }
       case 'shop':
@@ -1939,9 +1930,24 @@ function getAdminModuleData(token, module) {
           return Object.assign({},r,{productName:p.name||'',customerName:u.name||''});
         });
         break;
-      case 'banners':
+      case 'banners': {
+        const shopRows=shops();
+        const shopNames=Object.create(null);
+        shopRows.forEach(row=>{shopNames[String(row.shop_id)]=String(row.shop_name||'');});
         data.banners=table('Banners').slice().sort((a,b)=>Number(a.sort_order)-Number(b.sort_order));
+        data.shops=shopRows.slice().sort((a,b)=>String(a.shop_name||'').localeCompare(String(b.shop_name||''))).map(adminShop_);
+        data.shopBanners=table('ShopBanners').map(row=>Object.assign(shopBannerPublic_(row),{
+          shopName:shopNames[String(row.shop_id)]||'ไม่พบร้านค้า'
+        })).sort((a,b)=>String(a.shopName).localeCompare(String(b.shopName))||String(a.position).localeCompare(String(b.position))||Number(a.sortOrder)-Number(b.sortOrder));
+        data.shopAppearances=table('ShopAppearanceSettings').map(row=>({
+          shopId:String(row.shop_id||''),
+          freeShippingBadge:row.free_shipping_badge===undefined||String(row.free_shipping_badge)!=='false',
+          bestSellerBadge:String(row.best_seller_badge)==='true',
+          newArrivalBadge:String(row.new_arrival_badge)==='true',
+          frameImageUrl:String(row.frame_image_url||'')
+        }));
         break;
+      }
       case 'announcements':
         data.announcements=table('Announcements').slice().sort(
           (a,b)=>Number(a.sort_order)-Number(b.sort_order)||descDate_(a,b)
@@ -2086,11 +2092,6 @@ function deleteAnnouncement(token, announcementId) {
 function saveBanner(token,form){try{const ss=db_(),u=auth_(token);requireRole_(u,['admin']);const title=clean_(form.title,120);if(!title)throw new Error('กรุณาระบุชื่อแบนเนอร์');const imageUrl=clean_(form.imageUrl,1500),targetUrl=clean_(form.targetUrl,1500);if(imageUrl&&!/^https:\/\//i.test(imageUrl))throw new Error('URL รูปภาพต้องเริ่มด้วย https://');if(targetUrl&&!/^https?:\/\//i.test(targetUrl))throw new Error('ลิงก์ปลายทางต้องเป็น http:// หรือ https://');const obj={title,subtitle:clean_(form.subtitle,300),image_url:imageUrl,target_url:targetUrl,position:clean_(form.position,30)||'home',sort_order:Number(form.sortOrder)||0,start_at:form.startAt?new Date(form.startAt).toISOString():'',end_at:form.endAt?new Date(form.endAt).toISOString():'',status:form.status==='inactive'?'inactive':'active',updated_at:now_()};const id=String(form.bannerId||'');if(id)updateById_(ss,'Banners','banner_id',id,obj);else append_(ss,'Banners',Object.assign({banner_id:id_('BAN'),created_at:now_()},obj));logActivity_(ss,u.user_id,u.role,'SAVE_BANNER',{title});return ok_({});}catch(e){return fail_(e);}}
 function deleteBanner(token,id){try{const ss=db_(),u=auth_(token);requireRole_(u,['admin']);deleteById_(ss,'Banners','banner_id',String(id));return ok_({});}catch(e){return fail_(e);}}
 
-function vendorShopForBanner_(ss,user){
-  const shop=findBy_(ss,'Shops','owner_user_id',user.user_id);
-  if(!shop)throw new Error('ไม่พบร้านค้าที่เชื่อมโยงกับบัญชีนี้');
-  return shop;
-}
 function shopBannerPublic_(row){
   return {
     bannerId:String(row.banner_id||''),shopId:String(row.shop_id||''),title:String(row.title||''),
@@ -2102,12 +2103,16 @@ function shopBannerPublic_(row){
     createdAt:String(row.created_at||''),updatedAt:String(row.updated_at||'')
   };
 }
+
+/** Shop banners and appearance settings are owner-managed. Vendor tokens are rejected. */
 function saveShopBanner(token,form){
   const lock=LockService.getScriptLock();let locked=false;
   try{
     lock.waitLock(8000);locked=true;
-    const ss=db_(),user=auth_(token);requireRole_(user,['vendor']);const shop=vendorShopForBanner_(ss,user);
+    const ss=db_(),user=auth_(token);requireRole_(user,['admin']);
     form=form||{};
+    const shopId=String(form.shopId||'').trim(),shop=findBy_(ss,'Shops','shop_id',shopId);
+    if(!shop)throw new Error('กรุณาเลือกร้านค้าที่ต้องการลงแบนเนอร์');
     const title=clean_(form.title,120),imageUrl=clean_(form.imageUrl,1500);
     if(!title)throw new Error('กรุณาระบุชื่อแคมเปญหรือหัวข้อแบนเนอร์');
     if(!/^https:\/\//i.test(imageUrl))throw new Error('กรุณาอัปโหลดรูปภาพหรือระบุ URL รูปภาพ HTTPS');
@@ -2127,43 +2132,117 @@ function saveShopBanner(token,form){
     const id=String(form.bannerId||'');
     let sortOrder=Number(form.sortOrder);
     if(!Number.isFinite(sortOrder)||String(form.sortOrder||'').trim()===''){
-      sortOrder=records_(ss,'ShopBanners').filter(x=>String(x.shop_id)===String(shop.shop_id)&&String(x.position)===position).reduce((max,x)=>Math.max(max,Number(x.sort_order)||0),0)+1;
+      sortOrder=records_(ss,'ShopBanners').filter(x=>String(x.shop_id)===shopId&&String(x.position)===position).reduce((max,x)=>Math.max(max,Number(x.sort_order)||0),0)+1;
     }
-    const obj={shop_id:shop.shop_id,title,subtitle:clean_(form.subtitle,300),image_url:imageUrl,
+    const obj={shop_id:shopId,title,subtitle:clean_(form.subtitle,300),image_url:imageUrl,
       target_type:targetType,target_value:targetValue,target_url:targetType==='url'?targetValue:'',
       position,sort_order:sortOrder,start_at:startAt,end_at:endAt,is_always:isAlways?'true':'false',
       status:form.status==='inactive'?'inactive':'active',updated_at:now_()};
+    const bannerId=id||id_('SBAN');
     if(id){
-      const existing=findBy_(ss,'ShopBanners','banner_id',id);
-      if(!existing||String(existing.shop_id)!==String(shop.shop_id))throw new Error('ไม่พบแบนเนอร์ของร้านค้านี้');
+      if(!findBy_(ss,'ShopBanners','banner_id',id))throw new Error('ไม่พบแบนเนอร์ที่ต้องการแก้ไข');
       updateById_(ss,'ShopBanners','banner_id',id,obj);
-    }else append_(ss,'ShopBanners',Object.assign({banner_id:id_('SBAN'),created_at:now_()},obj));
-    logActivity_(ss,user.user_id,user.role,'SAVE_SHOP_BANNER',{shopId:shop.shop_id,bannerId:id||'',title});
-    return ok_({});
+    }else append_(ss,'ShopBanners',Object.assign({banner_id:bannerId,created_at:now_()},obj));
+    logActivity_(ss,user.user_id,user.role,'SAVE_SHOP_BANNER',{shopId,bannerId,title});
+    return ok_({bannerId});
   }catch(err){return fail_(err);}
   finally{if(locked)try{lock.releaseLock();}catch(e){}}
 }
 function deleteShopBanner(token,bannerId){
   const lock=LockService.getScriptLock();let locked=false;
-  try{lock.waitLock(8000);locked=true;const ss=db_(),user=auth_(token);requireRole_(user,['vendor']);const shop=vendorShopForBanner_(ss,user);const row=findBy_(ss,'ShopBanners','banner_id',String(bannerId||''));if(!row||String(row.shop_id)!==String(shop.shop_id))throw new Error('ไม่พบแบนเนอร์ของร้านค้านี้');deleteById_(ss,'ShopBanners','banner_id',String(bannerId));logActivity_(ss,user.user_id,user.role,'DELETE_SHOP_BANNER',{shopId:shop.shop_id,bannerId});return ok_({});}catch(err){return fail_(err);}finally{if(locked)try{lock.releaseLock();}catch(e){}}
+  try{
+    lock.waitLock(8000);locked=true;
+    const ss=db_(),user=auth_(token);requireRole_(user,['admin']);
+    const id=String(bannerId||''),row=findBy_(ss,'ShopBanners','banner_id',id);
+    if(!row)throw new Error('ไม่พบแบนเนอร์ของร้านค้า');
+    deleteById_(ss,'ShopBanners','banner_id',id);
+    logActivity_(ss,user.user_id,user.role,'DELETE_SHOP_BANNER',{shopId:row.shop_id,bannerId:id});
+    return ok_({});
+  }catch(err){return fail_(err);}
+  finally{if(locked)try{lock.releaseLock();}catch(e){}}
 }
 function setShopBannerStatus(token,bannerId,status){
   const lock=LockService.getScriptLock();let locked=false;
-  try{lock.waitLock(8000);locked=true;const ss=db_(),user=auth_(token);requireRole_(user,['vendor']);const shop=vendorShopForBanner_(ss,user);const row=findBy_(ss,'ShopBanners','banner_id',String(bannerId||''));if(!row||String(row.shop_id)!==String(shop.shop_id))throw new Error('ไม่พบแบนเนอร์ของร้านค้านี้');const next=String(status)==='active'?'active':'inactive';updateById_(ss,'ShopBanners','banner_id',String(bannerId),{status:next,updated_at:now_()});logActivity_(ss,user.user_id,user.role,'SET_SHOP_BANNER_STATUS',{bannerId,status:next});return ok_({});}catch(err){return fail_(err);}finally{if(locked)try{lock.releaseLock();}catch(e){}}
+  try{
+    lock.waitLock(8000);locked=true;
+    const ss=db_(),user=auth_(token);requireRole_(user,['admin']);
+    const id=String(bannerId||''),row=findBy_(ss,'ShopBanners','banner_id',id);
+    if(!row)throw new Error('ไม่พบแบนเนอร์ของร้านค้า');
+    const next=String(status)==='active'?'active':'inactive';
+    updateById_(ss,'ShopBanners','banner_id',id,{status:next,updated_at:now_()});
+    logActivity_(ss,user.user_id,user.role,'SET_SHOP_BANNER_STATUS',{shopId:row.shop_id,bannerId:id,status:next});
+    return ok_({});
+  }catch(err){return fail_(err);}
+  finally{if(locked)try{lock.releaseLock();}catch(e){}}
 }
 function moveShopBanner(token,bannerId,direction){
   const lock=LockService.getScriptLock();let locked=false;
-  try{lock.waitLock(8000);locked=true;const ss=db_(),user=auth_(token);requireRole_(user,['vendor']);const shop=vendorShopForBanner_(ss,user);const row=findBy_(ss,'ShopBanners','banner_id',String(bannerId||''));if(!row||String(row.shop_id)!==String(shop.shop_id))throw new Error('ไม่พบแบนเนอร์ของร้านค้านี้');const rows=records_(ss,'ShopBanners').filter(x=>String(x.shop_id)===String(shop.shop_id)&&String(x.position)===String(row.position)).sort((a,b)=>Number(a.sort_order)-Number(b.sort_order));const index=rows.findIndex(x=>String(x.banner_id)===String(bannerId));const next=index+(String(direction)==='up'?-1:1);if(index<0||next<0||next>=rows.length)return ok_({});const current=rows[index],other=rows[next],temp=Number(current.sort_order)||0;updateById_(ss,'ShopBanners','banner_id',current.banner_id,{sort_order:Number(other.sort_order)||0,updated_at:now_()});updateById_(ss,'ShopBanners','banner_id',other.banner_id,{sort_order:temp,updated_at:now_()});return ok_({});}catch(err){return fail_(err);}finally{if(locked)try{lock.releaseLock();}catch(e){}}
+  try{
+    lock.waitLock(8000);locked=true;
+    const ss=db_(),user=auth_(token);requireRole_(user,['admin']);
+    const id=String(bannerId||''),row=findBy_(ss,'ShopBanners','banner_id',id);
+    if(!row)throw new Error('ไม่พบแบนเนอร์ของร้านค้า');
+    const rows=records_(ss,'ShopBanners').filter(x=>String(x.shop_id)===String(row.shop_id)&&String(x.position)===String(row.position)).sort((a,b)=>Number(a.sort_order)-Number(b.sort_order));
+    const index=rows.findIndex(x=>String(x.banner_id)===id),next=index+(String(direction)==='up'?-1:1);
+    if(index<0||next<0||next>=rows.length)return ok_({});
+    const current=rows[index],other=rows[next],temp=Number(current.sort_order)||0;
+    updateById_(ss,'ShopBanners','banner_id',current.banner_id,{sort_order:Number(other.sort_order)||0,updated_at:now_()});
+    updateById_(ss,'ShopBanners','banner_id',other.banner_id,{sort_order:temp,updated_at:now_()});
+    logActivity_(ss,user.user_id,user.role,'MOVE_SHOP_BANNER',{shopId:row.shop_id,bannerId:id,direction});
+    return ok_({});
+  }catch(err){return fail_(err);}
+  finally{if(locked)try{lock.releaseLock();}catch(e){}}
 }
 function saveShopAppearanceSettings(token,form){
   const lock=LockService.getScriptLock();let locked=false;
-  try{lock.waitLock(8000);locked=true;const ss=db_(),user=auth_(token);requireRole_(user,['vendor']);const shop=vendorShopForBanner_(ss,user);form=form||{};const frameUrl=clean_(form.frameImageUrl,1500);if(frameUrl&&!/^https:\/\//i.test(frameUrl))throw new Error('URL กรอบโปรโมชันต้องเริ่มด้วย https://');const current=findBy_(ss,'ShopAppearanceSettings','shop_id',shop.shop_id);const obj={free_shipping_badge:form.freeShippingBadge===true||String(form.freeShippingBadge)==='true'||String(form.freeShippingBadge)==='on'?'true':'false',best_seller_badge:form.bestSellerBadge===true||String(form.bestSellerBadge)==='true'||String(form.bestSellerBadge)==='on'?'true':'false',new_arrival_badge:form.newArrivalBadge===true||String(form.newArrivalBadge)==='true'||String(form.newArrivalBadge)==='on'?'true':'false',frame_image_url:frameUrl,updated_at:now_()};if(current)updateById_(ss,'ShopAppearanceSettings','shop_id',shop.shop_id,obj);else append_(ss,'ShopAppearanceSettings',Object.assign({shop_id:shop.shop_id},obj));logActivity_(ss,user.user_id,user.role,'SAVE_SHOP_APPEARANCE',{shopId:shop.shop_id});return ok_({});}catch(err){return fail_(err);}finally{if(locked)try{lock.releaseLock();}catch(e){}}
+  try{
+    lock.waitLock(8000);locked=true;
+    const ss=db_(),user=auth_(token);requireRole_(user,['admin']);
+    form=form||{};
+    const shopId=String(form.shopId||'').trim();
+    if(!findBy_(ss,'Shops','shop_id',shopId))throw new Error('กรุณาเลือกร้านค้าที่ต้องการตั้งค่าป้าย');
+    const frameUrl=clean_(form.frameImageUrl,1500);
+    if(frameUrl&&!/^https:\/\//i.test(frameUrl))throw new Error('URL กรอบโปรโมชันต้องเริ่มด้วย https://');
+    const current=findBy_(ss,'ShopAppearanceSettings','shop_id',shopId);
+    const obj={
+      free_shipping_badge:form.freeShippingBadge===true||String(form.freeShippingBadge)==='true'||String(form.freeShippingBadge)==='on'?'true':'false',
+      best_seller_badge:form.bestSellerBadge===true||String(form.bestSellerBadge)==='true'||String(form.bestSellerBadge)==='on'?'true':'false',
+      new_arrival_badge:form.newArrivalBadge===true||String(form.newArrivalBadge)==='true'||String(form.newArrivalBadge)==='on'?'true':'false',
+      frame_image_url:frameUrl,updated_at:now_()
+    };
+    if(current)updateById_(ss,'ShopAppearanceSettings','shop_id',shopId,obj);
+    else append_(ss,'ShopAppearanceSettings',Object.assign({shop_id:shopId},obj));
+    logActivity_(ss,user.user_id,user.role,'SAVE_SHOP_APPEARANCE',{shopId});
+    return ok_({});
+  }catch(err){return fail_(err);}
+  finally{if(locked)try{lock.releaseLock();}catch(e){}}
 }
-function setShopAppearanceBadge(token,badgeKey,enabled){
+function setShopAppearanceBadge(token,shopId,badgeKey,enabled){
+  const lock=LockService.getScriptLock();let locked=false;
   const keys={freeShippingBadge:'free_shipping_badge',bestSellerBadge:'best_seller_badge',newArrivalBadge:'new_arrival_badge'};
-  const col=keys[String(badgeKey||'')];if(!col)return fail_(new Error('ประเภทป้ายกำกับไม่ถูกต้อง'));
-  try{const ss=db_(),user=auth_(token);requireRole_(user,['vendor']);const shop=vendorShopForBanner_(ss,user);const current=findBy_(ss,'ShopAppearanceSettings','shop_id',shop.shop_id)||{};const obj={free_shipping_badge:current.free_shipping_badge===undefined?'true':(String(current.free_shipping_badge)==='true'?'true':'false'),best_seller_badge:String(current.best_seller_badge)==='true'?'true':'false',new_arrival_badge:String(current.new_arrival_badge)==='true'?'true':'false',frame_image_url:String(current.frame_image_url||''),updated_at:now_()};obj[col]=enabled?'true':'false';if(current.shop_id)updateById_(ss,'ShopAppearanceSettings','shop_id',shop.shop_id,obj);else append_(ss,'ShopAppearanceSettings',Object.assign({shop_id:shop.shop_id},obj));return ok_({});}catch(err){return fail_(err);}
+  const col=keys[String(badgeKey||'')];
+  if(!col)return fail_(new Error('ประเภทป้ายกำกับไม่ถูกต้อง'));
+  try{
+    lock.waitLock(8000);locked=true;
+    const ss=db_(),user=auth_(token);requireRole_(user,['admin']);
+    const id=String(shopId||'');
+    if(!findBy_(ss,'Shops','shop_id',id))throw new Error('ไม่พบร้านค้าที่ต้องการตั้งค่าป้าย');
+    const current=findBy_(ss,'ShopAppearanceSettings','shop_id',id)||{};
+    const obj={
+      free_shipping_badge:current.free_shipping_badge===undefined?'true':(String(current.free_shipping_badge)==='true'?'true':'false'),
+      best_seller_badge:String(current.best_seller_badge)==='true'?'true':'false',
+      new_arrival_badge:String(current.new_arrival_badge)==='true'?'true':'false',
+      frame_image_url:String(current.frame_image_url||''),updated_at:now_()
+    };
+    obj[col]=enabled?'true':'false';
+    if(current.shop_id)updateById_(ss,'ShopAppearanceSettings','shop_id',id,obj);
+    else append_(ss,'ShopAppearanceSettings',Object.assign({shop_id:id},obj));
+    logActivity_(ss,user.user_id,user.role,'SET_SHOP_APPEARANCE_BADGE',{shopId:id,badgeKey,enabled:!!enabled});
+    return ok_({});
+  }catch(err){return fail_(err);}
+  finally{if(locked)try{lock.releaseLock();}catch(e){}}
 }
+
 function updateUserRole(token,userId,role){
   try{
     const ss=db_(),u=auth_(token);requireRole_(u,['admin']);
