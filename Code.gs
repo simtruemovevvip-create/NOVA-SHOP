@@ -29,7 +29,7 @@ function invalidateRequestRecordCache_(ss, table) {
 
 const APP_CONFIG = {
   NAME: 'NOVA SHOP',
-  APP_VERSION: '1.8.13',
+  APP_VERSION: '1.8.14',
   VERSION: '1.8.13',
   SESSION_HOURS: 24,
   MAX_IMAGE_BYTES: 3 * 1024 * 1024,
@@ -68,6 +68,7 @@ const TABLES = {
   Banners: ['banner_id','title','subtitle','image_url','target_url','position','sort_order','start_at','end_at','status','created_at','updated_at'],
   ShopBanners: ['banner_id','shop_id','title','subtitle','image_url','target_type','target_value','target_url','position','sort_order','start_at','end_at','is_always','status','created_at','updated_at'],
   ShopAppearanceSettings: ['shop_id','free_shipping_badge','best_seller_badge','new_arrival_badge','frame_image_url','updated_at'],
+  BannerRequests: ['request_id','shop_id','submitted_by','title','subtitle','image_url','target_type','target_value','target_url','position','start_at','end_at','is_always','request_note','status','admin_note','banner_id','reviewed_by','reviewed_at','created_at','updated_at'],
   Announcements: ['announcement_id','title','message','type','display_mode','image_url','target_url','audience','page_target','sort_order','start_at','end_at','status','created_at','updated_at'],
   Subscribers: ['subscriber_id','email','status','source','created_at','updated_at'],
   Backups: ['backup_id','file_id','file_name','size_bytes','created_at','created_by','status'],
@@ -842,9 +843,12 @@ function getVendorModuleData(token,module){
         data.payouts=records_(ss,'Payouts').filter(p=>String(p.shop_id)===String(shop.shop_id)).sort(descDate_);
         break;
       case 'banners': {
-        // Sellers can view the request instructions only. Banner and shop-signage
-        // records are managed by the platform owner in the Admin workspace.
+        // Vendors can submit requests and view only their own request history.
         data.supportEmail=String(settingsObject_(ss).support_email||'').trim();
+        data.bannerRequests=records_(ss,'BannerRequests')
+          .filter(row=>String(row.shop_id)===String(shop.shop_id))
+          .sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||'')))
+          .map(bannerRequestPublic_);
         break;
       }
       case 'shop':
@@ -1946,6 +1950,12 @@ function getAdminModuleData(token, module) {
           newArrivalBadge:String(row.new_arrival_badge)==='true',
           frameImageUrl:String(row.frame_image_url||'')
         }));
+        const userNames=Object.create(null);
+        users().forEach(row=>{userNames[String(row.user_id)]=String(row.name||row.username||row.email||'');});
+        data.bannerRequests=table('BannerRequests').map(row=>Object.assign(bannerRequestPublic_(row),{
+          shopName:shopNames[String(row.shop_id)]||'ไม่พบร้านค้า',
+          submitterName:userNames[String(row.submitted_by)]||'ร้านค้า'
+        })).sort((a,b)=>(a.status==='pending'?-1:1)-(b.status==='pending'?-1:1)||String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
         break;
       }
       case 'announcements':
@@ -2102,6 +2112,111 @@ function shopBannerPublic_(row){
     isAlways:String(row.is_always)==='true',status:String(row.status||'inactive'),
     createdAt:String(row.created_at||''),updatedAt:String(row.updated_at||'')
   };
+}
+
+function bannerRequestPublic_(row){
+  return {
+    requestId:String(row.request_id||''),shopId:String(row.shop_id||''),
+    submittedBy:String(row.submitted_by||''),title:String(row.title||''),
+    subtitle:String(row.subtitle||''),imageUrl:String(row.image_url||''),
+    targetType:String(row.target_type||'url'),targetValue:String(row.target_value||''),
+    targetUrl:String(row.target_url||''),position:String(row.position||'main-carousel'),
+    startAt:String(row.start_at||''),endAt:String(row.end_at||''),
+    isAlways:String(row.is_always)==='true',requestNote:String(row.request_note||''),
+    status:String(row.status||'pending'),adminNote:String(row.admin_note||''),
+    bannerId:String(row.banner_id||''),reviewedBy:String(row.reviewed_by||''),
+    reviewedAt:String(row.reviewed_at||''),createdAt:String(row.created_at||''),
+    updatedAt:String(row.updated_at||'')
+  };
+}
+
+/** A vendor can submit a request for its own approved shop, but cannot publish it. */
+function submitShopBannerRequest(token,form){
+  const lock=LockService.getScriptLock();let locked=false;
+  try{
+    lock.waitLock(8000);locked=true;
+    const ss=db_(),user=auth_(token);requireRole_(user,['vendor']);
+    const shop=findBy_(ss,'Shops','owner_user_id',user.user_id);
+    if(!shop||String(shop.status)!=='approved')throw new Error('ร้านค้าต้องได้รับอนุมัติก่อนส่งคำขอขึ้นป้าย');
+    form=form||{};
+    const title=clean_(form.title,120),imageUrl=clean_(form.imageUrl,1500);
+    if(!title)throw new Error('กรุณาระบุชื่อแคมเปญหรือหัวข้อป้าย');
+    if(!/^https:\/\//i.test(imageUrl))throw new Error('กรุณาอัปโหลดรูปภาพป้ายก่อนส่งคำขอ');
+    const positions=['main-carousel','side-top','side-bottom','middle-strip','quick-link'];
+    const position=String(form.position||'main-carousel');
+    if(!positions.includes(position))throw new Error('ตำแหน่งแสดงผลไม่ถูกต้อง');
+    const targetType=String(form.targetType||'url');
+    if(!['product','category','coupon','url'].includes(targetType))throw new Error('ประเภทลิงก์ปลายทางไม่ถูกต้อง');
+    const targetValue=clean_(form.targetValue,1500);
+    if(!targetValue)throw new Error('กรุณาระบุลิงก์หรือรหัสปลายทาง');
+    if(targetType==='url'&&!/^https?:\/\//i.test(targetValue))throw new Error('ลิงก์ภายนอกต้องเริ่มด้วย http:// หรือ https://');
+    const isAlways=form.isAlways===true||String(form.isAlways)==='true'||String(form.isAlways)==='on';
+    const parseDate=(value,label)=>{
+      if(!value)return '';
+      const date=new Date(value);
+      if(!Number.isFinite(date.getTime()))throw new Error(label+'ไม่ถูกต้อง');
+      return date.toISOString();
+    };
+    const startAt=isAlways?'':parseDate(form.startAt,'วันที่เริ่มต้น');
+    const endAt=isAlways?'':parseDate(form.endAt,'วันที่สิ้นสุด');
+    if(startAt&&endAt&&new Date(endAt).getTime()<=new Date(startAt).getTime())throw new Error('วันที่สิ้นสุดต้องอยู่หลังวันที่เริ่มต้น');
+    const requestId=id_('BREQ'),now=now_();
+    append_(ss,'BannerRequests',{
+      request_id:requestId,shop_id:shop.shop_id,submitted_by:user.user_id,
+      title,subtitle:clean_(form.subtitle,300),image_url:imageUrl,
+      target_type:targetType,target_value:targetValue,target_url:targetType==='url'?targetValue:'',
+      position,start_at:startAt,end_at:endAt,is_always:isAlways?'true':'false',
+      request_note:clean_(form.requestNote,1000),status:'pending',admin_note:'',
+      banner_id:'',reviewed_by:'',reviewed_at:'',created_at:now,updated_at:now
+    });
+    logActivity_(ss,user.user_id,user.role,'SUBMIT_BANNER_REQUEST',{shopId:shop.shop_id,requestId,title});
+    return ok_({requestId});
+  }catch(err){return fail_(err);}
+  finally{if(locked)try{lock.releaseLock();}catch(e){}}
+}
+
+/** Owner review: approving a request creates the actual published ShopBanners row. */
+function reviewShopBannerRequest(token,requestId,decision,adminNote){
+  const lock=LockService.getScriptLock();let locked=false;
+  try{
+    lock.waitLock(8000);locked=true;
+    const ss=db_(),user=auth_(token);requireRole_(user,['admin']);
+    const id=String(requestId||''),request=findBy_(ss,'BannerRequests','request_id',id);
+    if(!request)throw new Error('ไม่พบคำขอขึ้นป้าย');
+    if(String(request.status||'pending')!=='pending')throw new Error('คำขอนี้ได้รับการพิจารณาแล้ว');
+    const next=String(decision||'').toLowerCase();
+    if(!['approved','rejected'].includes(next))throw new Error('สถานะการพิจารณาไม่ถูกต้อง');
+    const note=clean_(adminNote,1000);
+    if(next==='rejected'&&!note)throw new Error('กรุณาระบุเหตุผลที่ปฏิเสธคำขอ');
+    const now=now_();
+    let bannerId='';
+    if(next==='approved'){
+      const shop=findBy_(ss,'Shops','shop_id',String(request.shop_id||''));
+      if(!shop)throw new Error('ไม่พบร้านค้าของคำขอนี้');
+      const sortOrder=records_(ss,'ShopBanners')
+        .filter(row=>String(row.shop_id)===String(request.shop_id)&&String(row.position)===String(request.position))
+        .reduce((max,row)=>Math.max(max,Number(row.sort_order)||0),0)+1;
+      bannerId=id_('SBAN');
+      append_(ss,'ShopBanners',{
+        banner_id:bannerId,shop_id:request.shop_id,title:request.title,
+        subtitle:request.subtitle||'',image_url:request.image_url,
+        target_type:request.target_type||'url',target_value:request.target_value||'',
+        target_url:request.target_url||'',position:request.position||'main-carousel',
+        sort_order:sortOrder,start_at:request.start_at||'',end_at:request.end_at||'',
+        is_always:String(request.is_always)==='true'?'true':'false',
+        status:'active',created_at:now,updated_at:now
+      });
+    }
+    updateById_(ss,'BannerRequests','request_id',id,{
+      status:next,admin_note:note,banner_id:bannerId,
+      reviewed_by:user.user_id,reviewed_at:now,updated_at:now
+    });
+    logActivity_(ss,user.user_id,user.role,next==='approved'?'APPROVE_BANNER_REQUEST':'REJECT_BANNER_REQUEST',{
+      requestId:id,shopId:request.shop_id,bannerId,adminNote:note
+    });
+    return ok_({status:next,bannerId});
+  }catch(err){return fail_(err);}
+  finally{if(locked)try{lock.releaseLock();}catch(e){}}
 }
 
 /** Shop banners and appearance settings are owner-managed. Vendor tokens are rejected. */
