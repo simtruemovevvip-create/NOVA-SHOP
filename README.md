@@ -1,4 +1,13 @@
-# NOVA SHOP v1.9.2 — Shop Banner Request and Approval Workflow
+# NOVA SHOP v1.9.3 — Live Banners and Store Preview
+
+## What's New in v1.9.3
+
+- Added a lightweight public banner snapshot endpoint for active platform and shop banners.
+- Storefront and shop pages refresh published banners automatically; banner changes propagate without a full page reload.
+- Owner banner-request queue and vendor request history refresh automatically while their banner pages are open.
+- Owner preview of a shop refreshes the shop profile, products, and banners automatically.
+- Added a **ดูหน้าร้าน** action to the owner-side product detail panel.
+
 
 ## v1.9.2 — Owner-managed shop banners with request queue
 - Added a Google Sheets `BannerRequests` table, created automatically through the schema-version migration.
