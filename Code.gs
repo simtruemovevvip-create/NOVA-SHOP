@@ -2193,6 +2193,8 @@ function reviewShopBannerRequest(token,requestId,decision,adminNote){
     if(next==='approved'){
       const shop=findBy_(ss,'Shops','shop_id',String(request.shop_id||''));
       if(!shop)throw new Error('ไม่พบร้านค้าของคำขอนี้');
+      if(String(shop.status)!=='approved')throw new Error('ร้านค้านี้ไม่ได้อยู่ในสถานะอนุมัติ จึงยังเผยแพร่แบนเนอร์ไม่ได้');
+      if(!/^https:\/\//i.test(String(request.image_url||'')))throw new Error('รูปภาพคำขอนี้ไม่ถูกต้อง กรุณาให้ร้านค้าส่งคำขอใหม่');
       const sortOrder=records_(ss,'ShopBanners')
         .filter(row=>String(row.shop_id)===String(request.shop_id)&&String(row.position)===String(request.position))
         .reduce((max,row)=>Math.max(max,Number(row.sort_order)||0),0)+1;
