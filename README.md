@@ -1,4 +1,11 @@
-# NOVA SHOP v1.9.4 — Vendor Customer Chat Role Compatibility
+# NOVA SHOP v1.9.5 — Chat Loading Scope Fix
+
+## What's New in v1.9.5
+
+- Fixed the scope of `chatWorkspaceLoadingSkeletonMarkup()` and `dataTableLoadingSkeletonMarkup()`; they are now available to both vendor and owner workspaces.
+- Fixed the admin module renderer structure so loading states do not cause a `ReferenceError` before the chat API is called.
+- No database schema migration is required for this fix.
+
 
 ## What's New in v1.9.4
 
