@@ -29,8 +29,8 @@ function invalidateRequestRecordCache_(ss, table) {
 
 const APP_CONFIG = {
   NAME: 'NOVA SHOP',
-  APP_VERSION: '1.9.3',
-  VERSION: '1.9.3',
+  APP_VERSION: '1.9.4',
+  VERSION: '1.9.4',
   SESSION_HOURS: 24,
   MAX_IMAGE_BYTES: 3 * 1024 * 1024,
   DEFAULT_COMMISSION: 5,
@@ -2563,17 +2563,26 @@ function chatThreadIsVendorSupport_(rows){
   if(chatConversationType_(first)!=='vendor_admin'||String(first.sender_role)!=='vendor'||String(first.sender_id)!==vendorId)return false;
   return rows.every(m=>['vendor','admin'].includes(String(m.sender_role))&&(String(m.sender_role)!=='vendor'||String(m.sender_id)===vendorId));
 }
+/**
+ * A customer account may later be promoted to vendor after opening an approved shop.
+ * Existing customer_shop conversations must retain the sender's historical role, so
+ * the current role may be either customer or vendor for the original customer peer.
+ */
+function chatPeerWasCustomer_(user){
+  return !!user&&['customer','vendor'].includes(String(user.role||''));
+}
+
 function chatThreadSendersMatchMap_(rows,shop,peer,userById){
   if(!chatRowsConsistent_(rows)||!shop||!peer)return false;
   const type=chatConversationType_(rows[0]);
   if(type==='customer_shop'){
-    if(String(peer.role)!=='customer'||String(rows[0].sender_role)!=='customer'||String(rows[0].sender_id)!==String(peer.user_id))return false;
+    if(!chatPeerWasCustomer_(peer)||String(rows[0].sender_role)!=='customer'||String(rows[0].sender_id)!==String(peer.user_id))return false;
     return rows.every(m=>{
       const sender=userById[String(m.sender_id)];
-      if(!sender||String(sender.role)!==String(m.sender_role))return false;
-      if(m.sender_role==='customer')return String(m.sender_id)===String(peer.user_id);
-      if(m.sender_role==='vendor')return String(m.sender_id)===String(shop.owner_user_id);
-      return m.sender_role==='admin';
+      if(!sender)return false;
+      if(m.sender_role==='customer')return String(m.sender_id)===String(peer.user_id)&&chatPeerWasCustomer_(sender);
+      if(m.sender_role==='vendor')return String(sender.role)==='vendor'&&String(m.sender_id)===String(shop.owner_user_id);
+      return m.sender_role==='admin'&&String(sender.role)==='admin';
     });
   }
   if(type==='vendor_admin'){
@@ -2593,12 +2602,13 @@ function chatThreadSendersAreValid_(ss,rows,shop){
   const type=chatConversationType_(rows[0]),peerId=String(rows[0].customer_id||''),users=records_(ss,'Users');
   const peer=users.find(x=>String(x.user_id)===peerId);
   if(type==='customer_shop'){
-    if(!chatThreadIsCustomerInitiated_(rows)||!peer||peer.role!=='customer')return false;
+    if(!chatThreadIsCustomerInitiated_(rows)||!chatPeerWasCustomer_(peer))return false;
     return rows.every(m=>{
       const sender=users.find(x=>String(x.user_id)===String(m.sender_id));
-      if(m.sender_role==='customer')return String(m.sender_id)===peerId;
-      if(m.sender_role==='vendor')return !!sender&&sender.role==='vendor'&&String(shop.owner_user_id)===String(sender.user_id);
-      if(m.sender_role==='admin')return !!sender&&sender.role==='admin';
+      if(!sender)return false;
+      if(m.sender_role==='customer')return String(m.sender_id)===peerId&&chatPeerWasCustomer_(sender);
+      if(m.sender_role==='vendor')return sender.role==='vendor'&&String(shop.owner_user_id)===String(sender.user_id);
+      if(m.sender_role==='admin')return sender.role==='admin';
       return false;
     });
   }
@@ -2906,7 +2916,7 @@ function getChatWorkspaceData(token,scope,selectedThreadId,historyBefore,history
       if(!shop||!peer)return;
       const consistent=chatRowsConsistent_(rows);
       const validParticipants=consistent&&chatThreadSendersMatchMap_(rows,shop,peer,userById);
-      const isCustomer=validParticipants&&chatThreadIsCustomerInitiated_(rows)&&peer.role==='customer';
+      const isCustomer=validParticipants&&chatThreadIsCustomerInitiated_(rows)&&chatPeerWasCustomer_(peer);
       const isVendorSupport=validParticipants&&chatThreadIsVendorSupport_(rows)&&peer.role==='vendor'&&String(peer.user_id)===String(shop.owner_user_id);
       if(context.role==='vendor'&&!isCustomer)return;
       if(context.role==='admin'&&mode==='official'){
