@@ -641,6 +641,112 @@
     return result;
   }
   async function refreshPublic(){const r=await run('getAppData',state.token);state.data=r;state.user=r.user||null;return r}
+
+  let liveContentSyncTimer=null;
+  let liveContentSyncBusy=false;
+  const LIVE_CONTENT_SYNC_INTERVAL_MS=12000;
+
+  function applyLiveBannerSnapshot(snapshot){
+    if(!snapshot)return false;
+    state.data=state.data||emptyAppData();
+    const byShop=snapshot.shopBannersByShop||{};
+    const appearanceByShop=snapshot.shopAppearanceByShop||{};
+    const before=JSON.stringify({
+      banners:state.data.banners||[],
+      shops:(state.data.shops||[]).map(shop=>[shop.shopId,shop.banners||[],shop.appearance||{}]),
+      accountShop:state.account?.shop?[state.account.shop.shopId,state.account.shop.banners||[],state.account.shop.appearance||{}]:null
+    });
+    state.data.banners=Array.isArray(snapshot.banners)?snapshot.banners:[];
+    const applyShop=(shop)=>{
+      if(!shop)return;
+      const id=String(shop.shopId||shop.shop_id||'');
+      if(!id)return;
+      shop.banners=Array.isArray(byShop[id])?byShop[id]:[];
+      shop.appearance=appearanceByShop[id]||{freeShippingBadge:true,bestSellerBadge:false,newArrivalBadge:false,frameImageUrl:''};
+    };
+    (state.data.shops||[]).forEach(applyShop);
+    applyShop(state.account?.shop);
+    applyShop(state.memberDetail?.shop);
+    (state.adminData?.shops||[]).forEach(applyShop);
+    const after=JSON.stringify({
+      banners:state.data.banners||[],
+      shops:(state.data.shops||[]).map(shop=>[shop.shopId,shop.banners||[],shop.appearance||{}]),
+      accountShop:state.account?.shop?[state.account.shop.shopId,state.account.shop.banners||[],state.account.shop.appearance||{}]:null
+    });
+    return before!==after;
+  }
+
+  function repaintRealtimePage(){
+    const scrollY=Math.max(0,Number(window.scrollY||window.pageYOffset||0));
+    render();
+    requestAnimationFrame(()=>window.scrollTo(0,scrollY));
+  }
+
+  async function refreshLiveContentRealtime(){
+    if(liveContentSyncBusy||document.hidden)return;
+    const wantsStorefront=['store','shop','product'].includes(String(state.view||''));
+    const wantsAdminQueue=state.view==='admin'&&state.adminTab==='banners'&&!state.modal&&!state.cartOpen;
+    const wantsVendorHistory=state.view==='vendor'&&state.vendorTab==='banners'&&!state.modal&&!state.cartOpen;
+    if(!wantsStorefront&&!wantsAdminQueue&&!wantsVendorHistory)return;
+    liveContentSyncBusy=true;
+    try{
+      if(wantsStorefront&&state.view==='shop'&&state.user?.role==='admin'&&state.shopId){
+        const previous=JSON.stringify(state.adminShopfrontData||{});
+        const latest=await call('getAdminShopfrontData',state.token,String(state.shopId));
+        if(latest?.ok&&latest.data){
+          state.adminShopfrontData=latest.data;
+          const changed=previous!==JSON.stringify(latest.data);
+          if(changed&&state.view==='shop'&&!state.modal&&!state.cartOpen)repaintRealtimePage();
+        }
+      }else if(wantsStorefront){
+        const latest=await call('getLiveBannerData');
+        if(latest?.ok){
+          const changed=applyLiveBannerSnapshot(latest);
+          if(changed&&['store','shop'].includes(String(state.view||''))&&!state.modal&&!state.cartOpen)repaintRealtimePage();
+        }
+      }
+
+      if(wantsAdminQueue&&state.view==='admin'&&state.adminTab==='banners'&&!state.modal&&!state.cartOpen){
+        const previous=JSON.stringify(state.adminData||{});
+        await fetchAdminModuleFresh('banners');
+        const changed=previous!==JSON.stringify(state.adminData||{});
+        if(changed&&state.view==='admin'&&state.adminTab==='banners'&&!state.modal&&!state.cartOpen)replaceWorkspaceModuleOnly();
+      }
+
+      if(wantsVendorHistory&&state.view==='vendor'&&state.vendorTab==='banners'&&!state.modal&&!state.cartOpen){
+        const previous=JSON.stringify(state.account?.bannerRequests||[]);
+        const latest=await loadVendorModuleData('banners',true);
+        const changed=previous!==JSON.stringify(latest?.bannerRequests||[]);
+        if(changed&&state.view==='vendor'&&state.vendorTab==='banners'&&!state.modal&&!state.cartOpen){
+          applyVendorModuleData(latest);
+          replaceWorkspaceModuleOnly();
+        }
+      }
+    }catch(error){
+      console.debug('[NOVA LIVE CONTENT] refresh skipped:',error?.message||error);
+    }finally{
+      liveContentSyncBusy=false;
+    }
+  }
+
+  function syncLiveContentRealtime(){
+    const active=['store','shop','product'].includes(String(state.view||''))||
+      (state.view==='admin'&&state.adminTab==='banners')||
+      (state.view==='vendor'&&state.vendorTab==='banners');
+    if(!active){
+      if(liveContentSyncTimer){clearInterval(liveContentSyncTimer);liveContentSyncTimer=null;}
+      return;
+    }
+    if(liveContentSyncTimer)return;
+    refreshLiveContentRealtime();
+    liveContentSyncTimer=setInterval(refreshLiveContentRealtime,LIVE_CONTENT_SYNC_INTERVAL_MS);
+  }
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden&&liveContentSyncTimer)refreshLiveContentRealtime();
+  });
+  window.addEventListener('focus',()=>{
+    if(liveContentSyncTimer)refreshLiveContentRealtime();
+  });
   async function loadVendorModuleData(id=state.vendorTab,force=false){
     const mod=String(id||'overview');
     const cached=state.vendorCache[mod];
@@ -4269,6 +4375,7 @@
 
   function render(options={}){
     if(!state.data)return;
+    syncLiveContentRealtime();
     if(state.view!=='auth'&&String(window.location.hash||'').startsWith('#product=')){
       let hashProductId='';
       try{hashProductId=decodeURIComponent(String(window.location.hash).slice(9));}catch(e){}
@@ -4748,8 +4855,9 @@
     const description=productDescriptionText(p);
     const detail=(label,value)=>`<div class="inventory-detail-item"><span class="inventory-detail-label">${label}</span><div class="inventory-detail-value">${value||'-'}</div></div>`;
     const adminActions=state.user?.role==='admin'?`<button class="btn primary" data-action="adjust-stock" data-id="${esc(p.productId)}" data-name="${esc(safeDisplayText(p.name,'สินค้า'))}" data-stock="${stock}">ปรับสต็อกสินค้า</button>`:'';
+    const shopPreviewAction=state.user?.role==='admin'&&p.shopId?`<button class="btn" data-action="view-shopfront" data-id="${esc(p.shopId)}">ดูหน้าร้าน</button>`:'';
     const vendorActions=state.user?.role==='vendor'?`<button class="btn primary" data-action="edit-product" data-id="${esc(p.productId)}">แก้ไขสินค้า</button>`:'';
-    openModal(`<div class="modal-head"><div><h2>รายละเอียดสินค้า</h2><div class="small muted" style="margin-top:4px">ตรวจสอบข้อมูลสินค้าและสต็อกทั้งหมด</div></div><button class="close-btn" data-action="close-modal" aria-label="ปิด">×</button></div><div class="modal-body"><div class="inventory-detail-hero"><div class="inventory-detail-image">${imageUrl?`<img src="${esc(imageUrl)}" alt="${esc(safeDisplayText(p.name,'สินค้า'))}" referrerpolicy="no-referrer">`:lineIcon('package',54)}</div><div><div class="small muted">${esc(p.shopName||'ร้านค้า')}</div><h2 style="font-size:20px;margin:7px 0 8px">${esc(safeDisplayText(p.name,'ไม่ระบุชื่อสินค้า'))}</h2><div style="font-size:22px;font-weight:800;color:var(--primary)">${cash(p.price)}</div><div class="small muted" style="margin-top:5px">${p.compareAtPrice?`ราคาเดิม ${cash(p.compareAtPrice)}`:'ไม่มีราคาเดิม'}</div><div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:12px">${badge(p.status)}<span class="status ${stock<=0?'rejected':stock<=5?'pending':''}">${stockLabel}</span></div></div></div><div class="inventory-detail-grid">${detail('รหัสสินค้า',esc(p.productId))}${detail('รหัส SKU',esc(safeDisplayText(p.sku,'ยังไม่มี SKU')))}${detail('ร้านค้า',esc(p.shopName||'-'))}${detail('หมวดหมู่',esc(p.categoryName||'-'))}${detail('สต็อกคงเหลือ',fmt(stock)+' ชิ้น')}${detail('สินค้าแนะนำ',p.featured?'ใช่':'ไม่ใช่')}${detail('เพิ่มเมื่อ',adminDate(p.createdAt))}${detail('แก้ไขล่าสุด',adminDate(p.updatedAt||p.createdAt))}</div><div style="margin-top:16px"><span class="inventory-detail-label">รายละเอียดสินค้า</span><p style="font-size:13px;line-height:1.8;white-space:pre-wrap;margin:6px 0 0">${esc(description)}</p></div><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px">${vendorActions}${adminActions}</div></div>`,true);
+    openModal(`<div class="modal-head"><div><h2>รายละเอียดสินค้า</h2><div class="small muted" style="margin-top:4px">ตรวจสอบข้อมูลสินค้าและสต็อกทั้งหมด</div></div><button class="close-btn" data-action="close-modal" aria-label="ปิด">×</button></div><div class="modal-body"><div class="inventory-detail-hero"><div class="inventory-detail-image">${imageUrl?`<img src="${esc(imageUrl)}" alt="${esc(safeDisplayText(p.name,'สินค้า'))}" referrerpolicy="no-referrer">`:lineIcon('package',54)}</div><div><div class="small muted">${esc(p.shopName||'ร้านค้า')}</div><h2 style="font-size:20px;margin:7px 0 8px">${esc(safeDisplayText(p.name,'ไม่ระบุชื่อสินค้า'))}</h2><div style="font-size:22px;font-weight:800;color:var(--primary)">${cash(p.price)}</div><div class="small muted" style="margin-top:5px">${p.compareAtPrice?`ราคาเดิม ${cash(p.compareAtPrice)}`:'ไม่มีราคาเดิม'}</div><div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:12px">${badge(p.status)}<span class="status ${stock<=0?'rejected':stock<=5?'pending':''}">${stockLabel}</span></div></div></div><div class="inventory-detail-grid">${detail('รหัสสินค้า',esc(p.productId))}${detail('รหัส SKU',esc(safeDisplayText(p.sku,'ยังไม่มี SKU')))}${detail('ร้านค้า',esc(p.shopName||'-'))}${detail('หมวดหมู่',esc(p.categoryName||'-'))}${detail('สต็อกคงเหลือ',fmt(stock)+' ชิ้น')}${detail('สินค้าแนะนำ',p.featured?'ใช่':'ไม่ใช่')}${detail('เพิ่มเมื่อ',adminDate(p.createdAt))}${detail('แก้ไขล่าสุด',adminDate(p.updatedAt||p.createdAt))}</div><div style="margin-top:16px"><span class="inventory-detail-label">รายละเอียดสินค้า</span><p style="font-size:13px;line-height:1.8;white-space:pre-wrap;margin:6px 0 0">${esc(description)}</p></div><div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:18px">${shopPreviewAction}${vendorActions}${adminActions}</div></div>`,true);
   }
   function cartSelectedIds(){
     const rows=state.account?.cart||[],valid=rows.map(x=>String(x.product?.productId||'')).filter(Boolean);
