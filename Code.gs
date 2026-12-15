@@ -30,7 +30,7 @@ function invalidateRequestRecordCache_(ss, table) {
 const APP_CONFIG = {
   NAME: 'NOVA SHOP',
   APP_VERSION: '1.8.14',
-  VERSION: '1.8.13',
+  VERSION: '1.8.14',
   SESSION_HOURS: 24,
   MAX_IMAGE_BYTES: 3 * 1024 * 1024,
   DEFAULT_COMMISSION: 5,
